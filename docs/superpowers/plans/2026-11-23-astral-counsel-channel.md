@@ -115,6 +115,7 @@ deploy/
 - Create: `.gitignore`
 - Create: `services/astral-oracle/pyproject.toml`
 - Create: `plugin/luckplusone-astral-oracle/luckplusone-astral-oracle.php`
+- Create: `plugin/luckplusone-astral-oracle/includes/class-plugin.php`
 - Create: `tests/scaffold/test_layout.py`
 - Create: `deploy/scripts/backup-luckplusone.sh`
 - Create: `tests/e2e/package.json`
@@ -137,6 +138,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 def test_required_project_files_exist():
     required = [
         "plugin/luckplusone-astral-oracle/luckplusone-astral-oracle.php",
+        "plugin/luckplusone-astral-oracle/includes/class-plugin.php",
         "services/astral-oracle/pyproject.toml",
         "deploy/scripts/backup-luckplusone.sh",
         "tests/e2e/package.json",
@@ -150,7 +152,13 @@ def test_backup_script_declares_all_targets():
     script = (PROJECT_ROOT / "deploy/scripts/backup-luckplusone.sh").read_text(
         encoding="utf-8"
     )
-    for token in ["wp-content", "mysqldump", "nginx", "woocommerce", "comment_registration"]:
+    for token in [
+        "wp-content",
+        "/usr/local/bin/wp db export",
+        "nginx.conf",
+        "woocommerce_enable_guest_checkout",
+        "comment_registration",
+    ]:
         assert token in script
 ```
 
@@ -202,6 +210,26 @@ register_deactivation_hook(__FILE__, ['LPO_Astral_Plugin', 'deactivate']);
 add_action('plugins_loaded', static function (): void {
     LPO_Astral_Plugin::instance()->boot();
 });
+```
+
+`includes/class-plugin.php` 提供可加载的最小生命周期外壳；Task 4 再扩展其数据逻辑：
+
+```php
+<?php
+
+defined('ABSPATH') || exit;
+
+final class LPO_Astral_Plugin {
+    private static ?self $instance = null;
+
+    public static function instance(): self {
+        return self::$instance ??= new self();
+    }
+
+    public static function activate(): void {}
+    public static function deactivate(): void {}
+    public function boot(): void {}
+}
 ```
 
 `services/astral-oracle/pyproject.toml`：
@@ -278,6 +306,7 @@ Expected: `2 passed` 和 `No syntax errors detected`。
 
 ```bash
 git add .gitignore services plugin tests/scaffold deploy tests/e2e/package.json
+git update-index --chmod=+x deploy/scripts/backup-luckplusone.sh
 git commit -m "chore: scaffold astral counsel project"
 ```
 
@@ -886,7 +915,7 @@ git commit -m "feat: add constrained model orchestration"
 ### Task 4: 实现 WordPress 会话表和匿名 REST
 
 **Files:**
-- Create: `plugin/luckplusone-astral-oracle/includes/class-plugin.php`
+- Modify: `plugin/luckplusone-astral-oracle/includes/class-plugin.php`
 - Create: `plugin/luckplusone-astral-oracle/includes/class-session-repository.php`
 - Create: `plugin/luckplusone-astral-oracle/includes/class-rest-controller.php`
 - Create: `tests/plugin/test-session-repository.php`
