@@ -160,6 +160,27 @@ def test_backup_script_declares_all_targets():
         "comment_registration",
     ]:
         assert token in script
+
+
+def test_backup_script_dry_run_lists_all_targets():
+    import subprocess
+
+    script = PROJECT_ROOT / "deploy/scripts/backup-luckplusone.sh"
+    result = subprocess.run(
+        ["bash", str(script), "--dry-run"],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    output = result.stdout
+    for token in [
+        "wp-content.tar.gz",
+        "database.sql",
+        "nginx.conf",
+        "guest-checkout.txt",
+        "comment-registration.txt",
+    ]:
+        assert token in output
 ```
 
 - [ ] **Step 2: 运行测试并确认失败**
@@ -267,14 +288,30 @@ BACKUP_ROOT="${BACKUP_ROOT:-/home/ubuntu/backups/luckplusone}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 TARGET="$BACKUP_ROOT/$STAMP"
 
-mkdir -p "$TARGET"
-tar -C "$SITE_ROOT" -czf "$TARGET/wp-content.tar.gz" wp-content
-/usr/local/bin/wp db export "$TARGET/database.sql" --path="$SITE_ROOT"
-cp /etc/nginx/nginx.conf "$TARGET/nginx.conf"
-/usr/local/bin/wp option get woocommerce_enable_guest_checkout \
-  --path="$SITE_ROOT" > "$TARGET/guest-checkout.txt" 2>/dev/null || true
-/usr/local/bin/wp option get comment_registration \
-  --path="$SITE_ROOT" > "$TARGET/comment-registration.txt" 2>/dev/null || true
+DRY_RUN=0
+if [ "${1:-}" = "--dry-run" ]; then
+  DRY_RUN=1
+fi
+
+if [ "$DRY_RUN" -eq 0 ]; then
+  mkdir -p "$TARGET"
+  tar -C "$SITE_ROOT" -czf "$TARGET/wp-content.tar.gz" wp-content
+  /usr/local/bin/wp db export "$TARGET/database.sql" --path="$SITE_ROOT"
+  cp /etc/nginx/nginx.conf "$TARGET/nginx.conf"
+  /usr/local/bin/wp option get woocommerce_enable_guest_checkout \
+    --path="$SITE_ROOT" > "$TARGET/guest-checkout.txt" 2>/dev/null || true
+  /usr/local/bin/wp option get comment_registration \
+    --path="$SITE_ROOT" > "$TARGET/comment-registration.txt" 2>/dev/null || true
+else
+  printf '+ mkdir -p %s\n' "$TARGET"
+  printf '+ tar -> %s\n' "$TARGET/wp-content.tar.gz"
+  printf '+ wp db export -> %s\n' "$TARGET/database.sql"
+  printf '+ cp nginx -> %s\n' "$TARGET/nginx.conf"
+  printf '+ wp option get woocommerce_enable_guest_checkout -> %s\n' \
+    "$TARGET/guest-checkout.txt"
+  printf '+ wp option get comment_registration -> %s\n' \
+    "$TARGET/comment-registration.txt"
+fi
 printf '%s\n' "$TARGET"
 ```
 
@@ -300,7 +337,7 @@ python -m pytest tests/scaffold/test_layout.py -v
 php -l plugin/luckplusone-astral-oracle/luckplusone-astral-oracle.php
 ```
 
-Expected: `2 passed` 和 `No syntax errors detected`。
+Expected: `3 passed` 和 `No syntax errors detected`。
 
 - [ ] **Step 5: 提交**
 
