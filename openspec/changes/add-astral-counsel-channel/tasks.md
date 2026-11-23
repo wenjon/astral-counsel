@@ -20,12 +20,12 @@
 
 ## 3. 模型编排与提示词
 
-- [ ] 3.1 在 `test_prompts.py` 写入不可变星盘事实、单问题、多语言和来源隐藏测试；
+- [x] 3.1 在 `test_prompts.py` 写入不可变星盘事实、单问题、多语言和来源隐藏测试；
   先验证失败。
-- [ ] 3.2 实现 `app/prompts.py` 并验证提示词安全与多语言测试通过。
-- [ ] 3.3 在 `test_model.py` 写入 OpenRouter 超时、额度、一次修复和 JSON 失败测试；
+- [x] 3.2 实现 `app/prompts.py` 并验证提示词安全与多语言测试通过。
+- [x] 3.3 在 `test_model.py` 写入 OpenRouter 超时、额度、一次修复和 JSON 失败测试；
   先验证失败。
-- [ ] 3.4 实现 `app/model.py`、`app/schemas.py` 和 `app/main.py`，验证
+- [x] 3.4 实现 `app/model.py`、`app/schemas.py` 和 `app/main.py`，验证
   `pytest services/astral-oracle/tests` 全部通过且 `/health` 返回 200。
 
 ## 4. WordPress 数据与会话

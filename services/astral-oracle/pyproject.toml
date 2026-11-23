@@ -6,6 +6,7 @@ dependencies = [
   "fastapi==0.115.6",
   "httpx==0.28.1",
   "pydantic==2.10.5",
+  "pydantic-settings==2.7.1",
   "pyswisseph==2.10.3.2",
   "timezonefinder==6.5.9",
   "uvicorn==0.34.0",

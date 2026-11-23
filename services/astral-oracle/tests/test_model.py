@@ -1,0 +1,305 @@
+import json
+import traceback
+
+import httpx
+import pytest
+import respx
+from pydantic import ValidationError
+
+from app.model import ModelClient, ModelError
+from app.settings import Settings
+
+
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+VALID_REPORT = {
+    "sky_signature": "Taurus Sun with a Leo Moon.",
+    "current_pattern": "A reflective pause before a career decision.",
+    "lessons_and_friction": "Balance steadiness with a need for recognition.",
+    "favorable_timing": "Consider practical planning windows rather than fixed dates.",
+    "lucky_practices": ["Write down one concrete next step."],
+    "grounded_next_step": "Discuss the decision with one trusted person.",
+    "language": "en",
+    "disclaimer": "This is reflective guidance, not a prediction.",
+}
+
+
+def make_settings(**overrides):
+    values = {
+        "openrouter_api_key": "test-key",
+        "openrouter_base_url": "https://openrouter.ai/api/v1",
+        "openrouter_model": "dots-studio/dots-3-note-preview:free",
+        "request_timeout_seconds": 45.0,
+    }
+    values.update(overrides)
+    return Settings(**values)
+
+
+def test_settings_require_api_key_and_use_fixed_defaults(monkeypatch):
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+
+    with pytest.raises(ValidationError, match="openrouter_api_key"):
+        Settings()
+
+    monkeypatch.setenv("OPENROUTER_API_KEY", "environment-key")
+    settings = Settings()
+    assert settings.openrouter_api_key == "environment-key"
+    assert settings.openrouter_base_url == "https://openrouter.ai/api/v1"
+    assert settings.openrouter_model == "dots-studio/dots-3-note-preview:free"
+    assert settings.request_timeout_seconds == 45.0
+
+
+@pytest.mark.parametrize("api_key", ["", "   "])
+def test_settings_reject_blank_api_key(api_key):
+    with pytest.raises(ValidationError, match="openrouter_api_key"):
+        Settings(openrouter_api_key=api_key)
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_chat_sends_fixed_model_and_server_side_auth():
+    route = respx.post(OPENROUTER_URL).mock(
+        return_value=httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": "A reflective answer."}}]},
+        )
+    )
+    client = ModelClient(make_settings())
+
+    result = await client.chat([{"role": "user", "content": "hello"}])
+
+    assert result == "A reflective answer."
+    request = route.calls[0].request
+    body = json.loads(request.content)
+    assert body["model"] == "dots-studio/dots-3-note-preview:free"
+    assert body["temperature"] == 0.65
+    assert "response_format" not in body
+    assert request.headers["Authorization"] == "Bearer test-key"
+    assert request.headers["HTTP-Referer"] == "https://luckplusone.cfifa.com"
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_quota_error_is_retryable_without_model_fallback():
+    route = respx.post(OPENROUTER_URL).mock(
+        return_value=httpx.Response(
+            429,
+            json={"error": {"message": "private quota details"}},
+        )
+    )
+    client = ModelClient(make_settings())
+
+    with pytest.raises(ModelError) as caught:
+        await client.chat([{"role": "user", "content": "hello"}])
+
+    assert caught.value.code == "model_quota"
+    assert caught.value.retryable is True
+    assert str(caught.value) == "model_quota"
+    assert route.call_count == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status_code", [500, 502, 503])
+@respx.mock
+async def test_provider_5xx_is_retryable(status_code):
+    respx.post(OPENROUTER_URL).mock(
+        return_value=httpx.Response(
+            status_code,
+            json={"error": {"message": "private provider details"}},
+        )
+    )
+    client = ModelClient(make_settings())
+
+    with pytest.raises(ModelError) as caught:
+        await client.chat([{"role": "user", "content": "hello"}])
+
+    assert caught.value.code == "model_unavailable"
+    assert caught.value.retryable is True
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_provider_4xx_is_not_retryable():
+    respx.post(OPENROUTER_URL).mock(
+        return_value=httpx.Response(
+            401,
+            json={"error": {"message": "private auth details"}},
+        )
+    )
+    client = ModelClient(make_settings())
+
+    with pytest.raises(ModelError) as caught:
+        await client.chat([{"role": "user", "content": "hello"}])
+
+    assert caught.value.code == "model_request_failed"
+    assert caught.value.retryable is False
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_request_timeout_is_retryable_and_sanitized():
+    private_detail = "https://private-provider.example/timeout"
+    respx.post(OPENROUTER_URL).mock(
+        side_effect=httpx.ReadTimeout(private_detail)
+    )
+    client = ModelClient(make_settings(request_timeout_seconds=0.1))
+
+    with pytest.raises(ModelError) as caught:
+        await client.chat([{"role": "user", "content": "hello"}])
+
+    _assert_sanitized_error(caught, private_detail)
+    assert caught.value.code == "model_timeout"
+    assert caught.value.retryable is True
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_network_failure_is_retryable_and_sanitized():
+    private_detail = "https://private-provider.example/connect"
+    respx.post(OPENROUTER_URL).mock(
+        side_effect=httpx.ConnectError(private_detail)
+    )
+    client = ModelClient(make_settings())
+
+    with pytest.raises(ModelError) as caught:
+        await client.chat([{"role": "user", "content": "hello"}])
+
+    _assert_sanitized_error(caught, private_detail)
+    assert caught.value.code == "model_unavailable"
+    assert caught.value.retryable is True
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_invalid_json_gets_exactly_one_constrained_repair():
+    route = respx.post(OPENROUTER_URL).mock(
+        side_effect=[
+            httpx.Response(
+                200,
+                json={"choices": [{"message": {"content": "not json"}}]},
+            ),
+            httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {"message": {"content": json.dumps(VALID_REPORT)}}
+                    ]
+                },
+            ),
+        ]
+    )
+    client = ModelClient(make_settings())
+
+    result = await client.reading(
+        [
+            {"role": "system", "content": "Follow the report schema."},
+            {"role": "user", "content": "Please summarize this."},
+        ]
+    )
+
+    assert result == VALID_REPORT
+    assert route.call_count == 2
+    first_body = json.loads(route.calls[0].request.content)
+    second_body = json.loads(route.calls[1].request.content)
+    assert first_body["response_format"] == {"type": "json_object"}
+    assert second_body["response_format"] == {"type": "json_object"}
+    assert second_body["messages"][-2] == {
+        "role": "assistant",
+        "content": "not json",
+    }
+    repair_instruction = second_body["messages"][-1]
+    assert repair_instruction["role"] == "developer"
+    assert "repair" in repair_instruction["content"].lower()
+    for field in VALID_REPORT:
+        assert field in repair_instruction["content"]
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_second_invalid_json_does_not_get_another_repair():
+    route = respx.post(OPENROUTER_URL).mock(
+        return_value=httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": "still not json"}}]},
+        )
+    )
+    client = ModelClient(make_settings())
+
+    with pytest.raises(ModelError, match="^invalid_model_json$"):
+        await client.reading([{"role": "user", "content": "summary"}])
+
+    assert route.call_count == 2
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_valid_json_with_wrong_schema_gets_one_repair():
+    route = respx.post(OPENROUTER_URL).mock(
+        side_effect=[
+            httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {
+                            "message": {
+                                "content": json.dumps(
+                                    {"current_pattern": "Only one field"}
+                                )
+                            }
+                        }
+                    ]
+                },
+            ),
+            httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {"message": {"content": json.dumps(VALID_REPORT)}}
+                    ]
+                },
+            ),
+        ]
+    )
+    client = ModelClient(make_settings())
+
+    result = await client.reading([{"role": "user", "content": "summary"}])
+
+    assert result == VALID_REPORT
+    assert route.call_count == 2
+
+
+@pytest.mark.asyncio
+@respx.mock
+@pytest.mark.parametrize(
+    "response",
+    [
+        httpx.Response(200, json={}),
+        httpx.Response(200, json={"choices": []}),
+        httpx.Response(200, json={"choices": [{"message": {}}]}),
+        httpx.Response(200, json={"choices": "invalid"}),
+        httpx.Response(200, content=b"not-json"),
+    ],
+)
+async def test_invalid_provider_envelopes_are_retryable(response):
+    route = respx.post(OPENROUTER_URL).mock(return_value=response)
+    client = ModelClient(make_settings())
+
+    with pytest.raises(ModelError) as caught:
+        await client.chat([{"role": "user", "content": "hello"}])
+
+    assert caught.value.code == "invalid_model_response"
+    assert caught.value.retryable is True
+    assert route.call_count == 1
+
+
+def _assert_sanitized_error(caught, private_detail):
+    assert str(caught.value) == caught.value.code
+    assert caught.value.__cause__ is None
+    assert caught.value.__suppress_context__ is True
+    rendered = "".join(
+        traceback.format_exception(
+            type(caught.value),
+            caught.value,
+            caught.value.__traceback__,
+        )
+    )
+    assert private_detail not in rendered
