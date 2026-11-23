@@ -1,0 +1,19 @@
+[project]
+name = "astral-oracle"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi==0.115.6",
+  "httpx==0.28.1",
+  "pydantic==2.10.5",
+  "pyswisseph==2.10.3.2",
+  "timezonefinder==6.5.9",
+  "uvicorn==0.34.0",
+]
+
+[project.optional-dependencies]
+test = ["pytest==8.3.4", "pytest-asyncio==0.25.2", "respx==0.22.0"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+asyncio_mode = "auto"
