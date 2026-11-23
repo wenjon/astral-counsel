@@ -8,7 +8,6 @@ TARGET="$BACKUP_ROOT/$STAMP"
 
 mkdir -p "$TARGET"
 tar -C "$SITE_ROOT" -czf "$TARGET/wp-content.tar.gz" wp-content
-# WP-CLI performs the export with mysqldump.
 /usr/local/bin/wp db export "$TARGET/database.sql" --path="$SITE_ROOT"
 cp /etc/nginx/nginx.conf "$TARGET/nginx.conf"
 /usr/local/bin/wp option get woocommerce_enable_guest_checkout \
