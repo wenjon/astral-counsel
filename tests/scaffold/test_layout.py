@@ -29,3 +29,24 @@ def test_backup_script_declares_all_targets():
         "comment_registration",
     ]:
         assert token in script
+
+
+def test_backup_script_dry_run_lists_all_targets():
+    import subprocess
+
+    script = PROJECT_ROOT / "deploy/scripts/backup-luckplusone.sh"
+    result = subprocess.run(
+        ["bash", str(script), "--dry-run"],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    output = result.stdout
+    for token in [
+        "wp-content.tar.gz",
+        "database.sql",
+        "nginx.conf",
+        "guest-checkout.txt",
+        "comment-registration.txt",
+    ]:
+        assert token in output
