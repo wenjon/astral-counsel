@@ -1,3 +1,4 @@
+import traceback
 from datetime import timedelta
 
 import httpx
@@ -159,42 +160,74 @@ async def test_geocoder_rejects_invalid_query_without_network(query):
 
 
 @pytest.mark.asyncio
-async def test_geocoder_maps_network_failure_to_public_error():
+async def test_geocoder_network_error_does_not_expose_private_url():
+    private_detail = "https://nominatim.example/private-details"
     client = FakeClient(
-        [httpx.ConnectError("https://nominatim.example/private-details")]
+        [httpx.ConnectError(private_detail)]
     )
 
     with pytest.raises(GeocoderError, match="^geocoder_unavailable$") as caught:
         await resolve_city("Austin", client=client)
 
-    assert "private-details" not in str(caught.value)
+    _assert_sanitized_error(caught, private_detail)
 
 
 @pytest.mark.asyncio
-async def test_geocoder_maps_http_failure_to_public_error():
+async def test_geocoder_http_error_does_not_expose_private_response_body():
+    private_detail = "private response body"
     client = FakeClient(
-        [FakeResponse(status_error=httpx.HTTPError("private response body"))]
+        [FakeResponse(status_error=httpx.HTTPError(private_detail))]
     )
 
     with pytest.raises(GeocoderError, match="^geocoder_unavailable$") as caught:
         await resolve_city("Austin", client=client)
 
-    assert "private response body" not in str(caught.value)
+    _assert_sanitized_error(caught, private_detail)
 
 
 @pytest.mark.asyncio
-async def test_geocoder_maps_malformed_json_to_invalid_response():
-    client = FakeClient([FakeResponse(ValueError("private malformed payload"))])
+async def test_geocoder_malformed_json_does_not_expose_private_payload():
+    private_detail = "private malformed payload"
+    client = FakeClient([FakeResponse(ValueError(private_detail))])
 
     with pytest.raises(GeocoderError, match="^geocoder_invalid_response$") as caught:
         await resolve_city("Austin", client=client)
 
-    assert "private malformed payload" not in str(caught.value)
+    _assert_sanitized_error(caught, private_detail)
 
 
 @pytest.mark.asyncio
-async def test_geocoder_maps_malformed_candidate_to_invalid_response():
-    client = FakeClient([FakeResponse([{"display_name": "Austin"}])])
+async def test_geocoder_malformed_candidate_does_not_expose_private_payload():
+    private_detail = "private candidate payload"
+    client = FakeClient(
+        [
+            FakeResponse(
+                [
+                    {
+                        "display_name": "Austin",
+                        "lat": private_detail,
+                        "lon": "-97.7431",
+                    }
+                ]
+            )
+        ]
+    )
 
-    with pytest.raises(GeocoderError, match="^geocoder_invalid_response$"):
+    with pytest.raises(GeocoderError, match="^geocoder_invalid_response$") as caught:
         await resolve_city("Austin", client=client)
+
+    _assert_sanitized_error(caught, private_detail)
+
+
+def _assert_sanitized_error(caught, private_detail):
+    assert str(caught.value) == caught.value.code
+    assert caught.value.__cause__ is None
+    assert caught.value.__suppress_context__ is True
+    rendered = "".join(
+        traceback.format_exception(
+            type(caught.value),
+            caught.value,
+            caught.value.__traceback__,
+        )
+    )
+    assert private_detail not in rendered

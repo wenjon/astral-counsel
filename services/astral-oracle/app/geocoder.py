@@ -85,13 +85,13 @@ async def resolve_city(
                 headers=NOMINATIM_HEADERS,
             )
             response.raise_for_status()
-        except httpx.HTTPError as exc:
-            raise GeocoderError("geocoder_unavailable") from exc
+        except httpx.HTTPError:
+            raise GeocoderError("geocoder_unavailable") from None
 
         try:
             rows = response.json()
-        except (TypeError, ValueError) as exc:
-            raise GeocoderError("geocoder_invalid_response") from exc
+        except (TypeError, ValueError):
+            raise GeocoderError("geocoder_invalid_response") from None
 
         if not isinstance(rows, list):
             raise GeocoderError("geocoder_invalid_response")
@@ -100,8 +100,8 @@ async def resolve_city(
 
         try:
             places = tuple(_parse_place(row) for row in rows)
-        except (KeyError, TypeError, ValueError) as exc:
-            raise GeocoderError("geocoder_invalid_response") from exc
+        except (KeyError, TypeError, ValueError):
+            raise GeocoderError("geocoder_invalid_response") from None
 
         _store_cached(cache_key, places)
         return list(places)

@@ -67,11 +67,16 @@ def _julian_day(request: ChartRequest) -> float:
 
     local_time = time(12, 0) if request.mode == "quick" else request.birth_time
     local_dt = datetime.combine(request.birth_date, local_time)
-    aware = local_dt.replace(tzinfo=zone)
-    utc = aware.astimezone(timezone.utc)
+    aware_fold_zero = local_dt.replace(tzinfo=zone, fold=0)
+    aware_fold_one = local_dt.replace(tzinfo=zone, fold=1)
+    utc = aware_fold_zero.astimezone(timezone.utc)
+    utc_fold_one = aware_fold_one.astimezone(timezone.utc)
 
     # ZoneInfo can attach an offset to a wall time that did not exist locally.
     if utc.astimezone(zone).replace(tzinfo=None) != local_dt:
+        raise ChartError("unsupported_birth_time")
+
+    if utc != utc_fold_one:
         raise ChartError("unsupported_birth_time")
 
     utc_hours = utc.hour + utc.minute / 60 + utc.second / 3600

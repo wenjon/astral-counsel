@@ -207,6 +207,20 @@ def test_nonexistent_local_time_has_domain_error():
         )
 
 
+def test_ambiguous_dst_local_time_has_domain_error():
+    with pytest.raises(ChartError, match="unsupported_birth_time"):
+        compute_chart(
+            ChartRequest(
+                mode="full",
+                birth_date=date(2024, 11, 3),
+                birth_time=time(1, 30),
+                latitude=40.7128,
+                longitude=-74.0060,
+                timezone="America/New_York",
+            )
+        )
+
+
 def test_unsupported_house_calculation_has_domain_error():
     with pytest.raises(ChartError, match="unsupported_chart"):
         compute_chart(
