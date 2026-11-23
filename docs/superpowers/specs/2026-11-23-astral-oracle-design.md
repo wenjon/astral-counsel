@@ -1,165 +1,139 @@
-# Astral Counsel WordPress Feature Design
+# Astral Counsel WordPress 占星功能设计规格
 
-**Date:** 2026-11-23
+**日期：** 2026-11-23
 
-## Purpose
+## 目的
 
-Add a Western astrology consultation channel to the LuckPlusOne WordPress
-site. The feature combines a real natal chart, a conversational AI astrologer
-with multiple turns, English and Chinese site variants, and hidden English
-knowledge notes.
+在 LuckPlusOne WordPress 站点增加一个西方占星咨询频道。功能包含真实出生
+星盘、多轮式 AI 占星对话、英文与中文站点版本，以及默认隐藏的英文知识文章
+和参考来源。
 
-The experience is reflective guidance, not deterministic prediction. It must
-not make medical, legal, financial, death, pregnancy, or criminal claims.
+该体验定位为反思与象征性指引，不提供确定性预测。不得对医疗、法律、财务、
+死亡、怀孕或犯罪作出判断。
 
-## Goals
+## 目标
 
-- Publish a dedicated English page at `/oracle/` and a Chinese page at
-  `/zh/oracle/`.
-- Calculate real Western natal-chart facts on the Oracle host instead of
-  allowing the language model to invent planetary positions.
-- Offer a full-chart path and a quick-reading path for users who do not know
-  their exact birth time.
-- Conduct 3 to 6 adaptive conversational turns before producing a structured
-  final reading.
-- Make every model response follow the language of the user's latest message.
-- Keep article titles, publishers, and reference URLs completely invisible by
-  default.
-- Enable English knowledge notes and references only for the current browser
-  session through the `astral_sources` URL parameter.
-- Make English and Chinese UI translations independent of the model language.
-- Keep the feature isolated from the GeneratePress theme so theme updates do
-  not break it.
+- 发布英文页面 `/oracle/` 和中文页面 `/zh/oracle/`。
+- 在 Oracle 主机上计算真实西方出生星盘事实，不允许语言模型自行编造行星位置。
+- 为知道准确出生时间的用户提供完整星盘，为不知道准确时间的用户提供快速占卜。
+- 在 3 至 6 轮自适应对话后生成结构化最终报告。
+- 模型每次回复均跟随用户最后一条消息的语言。
+- 默认状态完全不展示文章标题、发布者、站点和参考链接。
+- 通过 `astral_sources` URL 参数，仅在当前浏览器会话中展示英文知识文章和来源。
+- 英文和中文界面翻译独立于模型回复语言。
+- 功能与 GeneratePress 主题隔离，主题升级不得破坏占卜频道。
 
-## Non-Goals
+## 非目标
 
-- Do not replace the existing WooCommerce store.
-- Do not add user accounts, payments, subscriptions, or publicly editable
-  horoscopes.
-- Do not train or fine-tune a model.
-- Do not expose the local chart service on a public port.
-- Do not copy researched articles word for word.
-- Do not provide Vedic, Chinese, or other divination systems in the initial
-  release.
-- Do not add a public source-management page or an administrator-facing
-  knowledge toggle.
+- 不替换现有 WooCommerce 商店。
+- 不增加用户账户、支付、订阅或公开编辑的运势内容。
+- 不训练或微调模型。
+- 不将本机星盘服务暴露到公网端口。
+- 不在首版提供吠陀占星、中国命理或其他占卜体系。
+- 不增加公开的知识来源管理页或管理员可见的来源开关。
+- 不逐字复制调研文章。
 
-## Architecture
+## 架构
 
-### WordPress plugin
+### WordPress 插件
 
-Create the plugin `luckplusone-astral-oracle` under
-`wp-content/plugins/luckplusone-astral-oracle`.
+在 `wp-content/plugins/luckplusone-astral-oracle` 创建独立插件
+`luckplusone-astral-oracle`。
 
-Responsibilities:
+职责：
 
-- Register the `/oracle/` localized pages and navigation entries.
-- Render the intake form, chart summary, chat, report, disclaimer, and hidden
-  knowledge panel.
-- Expose the public REST namespace `luckplusone/astral/v1`.
-- Validate nonces, input lengths, modes, dates, cities, and session tokens.
-- Apply IP-level rate limits and per-session turn limits.
-- Store sessions and messages in a dedicated WordPress table for 24 hours.
-- Proxy requests to the local FastAPI service.
-- Localize static UI through WordPress translation files and JavaScript
-  translation packages.
-- Register the private `astral_note` content type for imported English
-  articles.
+- 注册本地化 `/oracle/` 页面和导航入口。
+- 渲染出生信息表单、星盘摘要、聊天、最终报告、免责声明和隐藏知识面板。
+- 提供 REST 命名空间 `luckplusone/astral/v1`。
+- 校验 nonce、输入长度、模式、日期、城市和会话令牌。
+- 执行基于 IP 的频率限制和会话轮次限制。
+- 将会话与消息保存在独立 WordPress 数据表中，保留 24 小时。
+- 代理请求到本机 FastAPI 服务。
+- 通过 WordPress 翻译文件和 JavaScript 翻译包本地化静态界面文案。
+- 注册非公开内容类型 `astral_note`，用于保存导入的英文文章。
 
-### Local astral service
+### 本机占星服务
 
-Create a FastAPI service at `/home/ubuntu/services/astral-oracle`. It listens
-only on `127.0.0.1:8765` and is managed by
-`astral-oracle.service`.
+在 `/home/ubuntu/services/astral-oracle` 创建 FastAPI 服务。服务仅监听
+`127.0.0.1:8765`，由 `astral-oracle.service` 管理。
 
-Responsibilities:
+职责：
 
-- Resolve a city through a rate-limited, cached Nominatim geocoder.
-- Resolve historical local time, DST, latitude, and longitude.
-- Calculate tropical Western astrology facts with Swiss Ephemeris.
-- Build bounded model prompts from immutable chart facts and recent
-  conversation history.
-- Call OpenRouter's chat-completions API using the model currently configured
-  for Codex on the Oracle host.
-- Produce streamed conversational text and a final structured report.
-- Enforce model timeout, output size, and JSON schema validation.
+- 通过限频并带缓存的 Nominatim 地理编码器解析城市。
+- 解析历史时区、夏令时、纬度和经度。
+- 使用 Swiss Ephemeris 计算回归黄道西方占星事实。
+- 根据不可修改的星盘事实和近期对话历史构造受限模型提示词。
+- 使用 Oracle 主机 Codex 当前配置的模型调用 OpenRouter 对话补全接口。
+- 输出流式对话文本和结构化最终报告。
+- 执行模型超时、输出长度和 JSON Schema 校验。
 
-The service must not expose provider credentials or accept a client-supplied
-base URL, model, or system prompt.
+该服务不得暴露模型提供商密钥，也不得接受客户端提供的 base URL、模型名或
+系统提示词。
 
-### Model configuration
+### 模型配置
 
-The initial model mirrors the Oracle host Codex configuration:
+初始模型与 Oracle 主机 Codex 当前配置保持一致：
 
 ```text
 dots-studio/dots-3-note-preview:free
 ```
 
-The model identifier and provider base URL are deployment configuration,
-generated from the current Codex configuration and stored in a protected
-environment file. They are not hard-coded into public JavaScript. The
-OpenRouter API key is stored only in a root-owned environment file and is
-available only to the local service process.
+模型标识和提供商 base URL 属于部署配置，由当前 Codex 配置生成并保存在受
+保护的环境文件中，不得硬编码进公开 JavaScript。OpenRouter API Key 仅保存在
+root 管理的环境文件中，只对本机服务进程可见。
 
-There is no automatic fallback to another model. If the configured model is
-unavailable or over quota, the user receives a retryable service error.
+不得自动切换到其他模型。如果当前模型不可用或额度耗尽，向用户返回可重试错误。
 
-## User Experience
+## 用户体验
 
-### Entry and language
+### 入口与语言
 
-- `/oracle/` is the default English experience.
-- `/zh/oracle/` is the Chinese experience.
-- Polylang owns language discovery, URL routing, and the `EN | Chinese`
-  switcher.
-- The switcher only displays enabled languages.
-- Future languages are added through Polylang plus plugin translation files;
-  the chart and model contracts do not change.
-- Language switching preserves active knowledge mode.
-- Visitors default to English when no language preference is present.
+- `/oracle/` 是默认英文体验。
+- `/zh/oracle/` 是中文体验。
+- Polylang 负责语言识别、URL 路由和 `EN | 中文` 语言切换器。
+- 切换器只显示已启用的语言。
+- 未来通过 Polylang 和插件翻译文件增加其他语言，不改变星盘和模型契约。
+- 切换语言时保留当前知识展示状态。
+- 没有语言偏好的访客默认进入英文。
 
-### Intake
+### 出生信息录入
 
-The page presents two modes:
+页面提供两种模式：
 
-- `Full Chart` requires birth date, birth time, and birth city.
-- `Quick Reading` requires birth date and birth city; birth time is optional.
+- `Full Chart`：要求出生日期、准确出生时间和出生城市。
+- `Quick Reading`：要求出生日期和出生城市，出生时间可选。
 
-The intake form includes concise consent language for temporary processing.
-City ambiguity presents a short list of matching places. The user cannot
-proceed with an unresolved city.
+表单包含简短同意文案，说明出生信息仅用于临时处理。城市存在歧义时展示候选
+地点列表。城市未成功解析时不能继续生成星盘。
 
-### Chart summary
+### 星盘摘要
 
-The full chart displays:
+完整星盘展示：
 
-- Sun, Moon, and Rising.
-- Mercury through Pluto placements.
-- Placidus house cusps and chart ruler.
-- Major tight aspects.
+- Sun、Moon 和 Rising。
+- Mercury 至 Pluto 的行星位置。
+- Placidus 宫头与星盘主星。
+- 主要紧密相位。
 
-The quick reading displays approximate planetary placements calculated at
-local noon. It explicitly states that Rising, house cusps, and time-sensitive
-aspects are unavailable or approximate.
+快速占卜使用当地正午计算近似行星位置，并明确说明 Rising、宫头和依赖准确时间
+的相位不可用或仅为近似结果。
 
-### Conversation
+### 对话
 
-The Oracle asks one question at a time and adapts to the user's answer. The
-conversation moves through these internal phases:
+Oracle 每次只问一个问题，并根据用户回答自适应调整。内部阶段包括：
 
-1. `orientation`: focus, present situation, and immediate concern.
-2. `context`: relationships, work, choices, or recurring patterns.
-3. `reflection`: what the user has tried and what they fear or hope.
-4. `synthesis`: the report is ready or needs one final clarification.
+1. `orientation`：当前关注点、现实处境和直接问题。
+2. `context`：关系、工作、选择或重复模式。
+3. `reflection`：用户已经尝试过什么，以及恐惧或希望。
+4. `synthesis`：报告已准备完成，或还需要最后一次澄清。
 
-The first assistant turn opens with a chart-specific observation and one
-question. The Oracle normally offers the final reading between turns 3 and 6.
-The user can select `Reveal My Reading` after the first response. The final
-reading is generated automatically after turn 6.
+首条助手消息先给出与星盘相关的观察，再提出一个问题。Oracle 通常在 3 至 6
+轮之间提供最终报告。用户在首条回复后可随时选择 `Reveal My Reading`。第 6
+轮后自动生成最终报告。
 
-### Final report
+### 最终报告
 
-The report uses exactly these sections:
+报告固定包含以下区块：
 
 - `Sky Signature`
 - `Current Pattern`
@@ -168,81 +142,73 @@ The report uses exactly these sections:
 - `Lucky Practices`
 - `A Grounded Next Step`
 
-`Favorable Timing` describes symbolic windows and planning cues. It must not
-invent exact dates or guarantee outcomes. `Lucky Practices` contains practical,
-low-risk actions related to the chart themes.
+`Favorable Timing` 只描述象征性窗口和规划提示，不得虚构具体日期或保证结果。
+`Lucky Practices` 提供与星盘主题相关的实用、低风险行动。
 
-### Visual direction
+### 视觉方向
 
-Use a deep navy base with amber, sage, coral, and cool-neutral accents. The
-visual assets include a custom night-sky or natal-ring bitmap and restrained
-constellation line work. Do not use purple-blue gradients, decorative orbs,
-or a marketing landing-page composition.
+使用深海蓝为基底，搭配琥珀金、鼠尾草绿、珊瑚色和冷中性色。视觉资产包括原创
+夜空或星盘环图像，以及克制的星座线条。不得使用紫蓝渐变、装饰性光球或营销
+落地页式构图。
 
-Desktop uses a conversation column and a persistent chart-summary column.
-Mobile stacks the chart summary, conversation, report, and optional knowledge
-panel. Interactive controls use stable dimensions, visible focus states, and
-accessible contrast.
+桌面端为对话栏与固定星盘摘要栏。移动端依次堆叠星盘摘要、对话、报告和可选知识
+面板。交互控件尺寸稳定，焦点清晰，色彩对比满足无障碍要求。
 
-## Hidden Knowledge Mode
+## 隐藏知识展示模式
 
-### Default state
+### 默认状态
 
-The default page must not reveal:
+默认页面不得展示：
 
-- Article titles or excerpts.
-- Publisher names, authors, domains, URLs, or logos.
-- A knowledge/source section.
-- Copy claiming that the reading is based on external research.
+- 文章标题或摘要。
+- 发布者、作者、域名、URL 或标志。
+- 知识来源区块。
+- 声称解读基于外部调研的文案。
 
-The default REST responses and logs must not contain knowledge-note payloads.
-The model prompt does not identify research sources.
+默认 REST 响应和日志不得包含知识文章数据。模型提示词不标识任何调研来源。
 
-### URL parameter
+### URL 参数
 
-Enable knowledge mode by visiting:
+访问以下链接开启知识展示：
 
 ```text
 https://luckplusone.cfifa.com/oracle/?astral_sources=1
 ```
 
-The localized Chinese page accepts the same parameter.
+中文页面接受相同参数。
 
-Behavior:
+行为：
 
-- `1` stores `lpoAstralSources=1` in `sessionStorage`.
-- `0` removes the key immediately.
-- Values other than `0` or `1` are ignored.
-- Active mode survives reloads and same-session visits to `/oracle/` or
-  `/zh/oracle/`.
-- A new browser session starts with knowledge mode disabled.
-- Language switching preserves knowledge mode.
-- No UI control is provided for changing the setting.
+- 值为 `1` 时，在 `sessionStorage` 写入 `lpoAstralSources=1`。
+- 值为 `0` 时，立即删除该键。
+- 其他值一律忽略。
+- 有效模式在刷新页面以及同一会话访问 `/oracle/` 或 `/zh/oracle/` 时继续有效。
+- 新浏览器会话默认关闭。
+- 切换语言时保留知识展示状态。
+- 不提供任何可修改该状态的界面控件。
 
-When active, the page bottom renders an English `Knowledge Notes & Sources`
-panel containing the imported articles and their source links. The panel is
-tab/session-scoped and is absent from page markup when inactive.
+开启后，页面底部渲染英文 `Knowledge Notes & Sources` 面板，包含导入文章与来源
+链接。面板仅与当前浏览器会话相关；关闭时不得出现在页面 HTML 中。
 
-### Hidden content storage
+### 隐藏内容存储
 
-English articles are stored as `astral_note` custom posts with:
+英文文章保存为非公开内容类型 `astral_note`：
 
 - `public = false`
 - `publicly_queryable = false`
 - `exclude_from_search = true`
 - `show_in_rest = false`
-- no sitemap, RSS, or navigation exposure
+- 不进入 sitemap、RSS 或导航
 
-Only the knowledge-mode renderer may return their content. WP-CLI may still
-manage them through the admin and data layer.
+只有知识展示模式渲染器可以返回其内容。WP-CLI 仍可通过后台和数据层管理这些
+文章。
 
-## Content Preparation
+## 内容准备
 
-Use the Oracle host's `tavily-search` skill and `TAVILY_API_KEY` to research
-popular English Western-astrology topics. Produce original synthesis, not
-verbatim copies.
+使用 Oracle 主机的 `tavily-search` 技能和 `TAVILY_API_KEY` 调研热门英文西方
+占星主题。生成原创综合内容，不逐字复制。
 
-Initial article set:
+初始文章集：
 
 1. `Your Birth Chart, Explained: The Big Three and the Houses`
 2. `Saturn Return: The Astrological Coming-of-Age`
@@ -251,21 +217,19 @@ Initial article set:
 5. `Lunar Timing for Real Life: New Moon Intentions and Full Moon Releases`
 6. `How the 2026 Outer-Planet Shifts Change the Mood of the Year`
 
-Each article must include:
+每篇文章必须包含：
 
-- An English title, 700 to 1,100 words, and a short excerpt.
-- At least two reputable English source URLs.
-- A note that astrology is symbolic and non-deterministic.
-- No copied passages longer than necessary for brief quotation.
+- 英文标题、700 至 1,100 字英文正文和简短摘要。
+- 至少两个可信英文来源 URL。
+- 一条说明占星为象征性、非确定性工具的注释。
+- 除必要短引外，不得复制原文段落。
 
-Source candidates include established outlets and astrology publishers such
-as Almanac.com, Elle, Vogue, CHANI, Cafe Astrology, and Times Now. Final source
-selection is recorded in post metadata and reviewed for relevance before
-import.
+候选来源包括 Almanac.com、Elle、Vogue、CHANI、Cafe Astrology 和 Times Now
+等成熟媒体或占星发布者。最终来源写入文章元数据，并在导入前检查相关性。
 
-## Data Model
+## 数据模型
 
-WordPress table `{prefix}astral_sessions`:
+WordPress 数据表 `{prefix}astral_sessions`：
 
 ```text
 id                  BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY
@@ -282,19 +246,18 @@ updated_at          DATETIME NOT NULL
 expires_at          DATETIME NOT NULL
 ```
 
-No raw API key, complete IP address, or unrestricted birth location text is
-stored. A signed, random public token identifies the browser session. A
-WordPress cron event deletes expired rows.
+不得保存原始 API Key、完整 IP 地址或无限制的出生地点文本。使用随机且经过哈希
+校验的公开令牌识别浏览器会话。WordPress Cron 定时删除过期记录。
 
-## API Contracts
+## API 契约
 
-### Start session
+### 开始会话
 
 ```http
 POST /wp-json/luckplusone/astral/v1/sessions
 ```
 
-Input:
+输入：
 
 ```json
 {
@@ -306,7 +269,7 @@ Input:
 }
 ```
 
-Response:
+输出：
 
 ```json
 {
@@ -318,17 +281,17 @@ Response:
     "houses": {},
     "aspects": []
   },
-  "opening_message": "English or localized text"
+  "opening_message": "英文或本地化文本"
 }
 ```
 
-### Send message
+### 发送消息
 
 ```http
 POST /wp-json/luckplusone/astral/v1/sessions/{token}/messages
 ```
 
-Input:
+输入：
 
 ```json
 {
@@ -336,17 +299,16 @@ Input:
 }
 ```
 
-The endpoint returns a ReadableStream-compatible SSE response containing
-incremental text plus a terminal metadata event. The UI reveals streamed text
-and falls back to a complete buffered response if streaming is unavailable.
+端点返回兼容 ReadableStream 的 SSE 响应，包含增量文本和终止元数据事件。界面
+展示流式文本；流式不可用时回退为完整缓冲响应。
 
-### Reveal reading
+### 生成报告
 
 ```http
 POST /wp-json/luckplusone/astral/v1/sessions/{token}/reading
 ```
 
-Response:
+输出：
 
 ```json
 {
@@ -361,163 +323,139 @@ Response:
 }
 ```
 
-`language` follows the latest user message. Static labels can differ from the
-model output language.
+`language` 跟随用户最后一条消息。静态界面标签可以与模型输出语言不同。
 
-All error responses use a stable `code`, a localized `message`, and
-`retryable`. Internal exception text is never returned.
+所有错误响应使用稳定的 `code`、本地化 `message` 和 `retryable`，不得返回
+内部异常文本。
 
-## Prompt Contract
+## 提示词契约
 
-The service constructs separate system and developer messages. The immutable
-system rules include:
+服务分别构造 system 和 developer 消息。不可修改的系统规则包括：
 
-- Use only Western astrology concepts from the calculated chart.
-- Never invent or alter calculated planetary positions, houses, or aspects.
-- Ask exactly one question per conversational turn.
-- Respond entirely in the language of the latest user message.
-- Do not identify research sources or claim the reading is article-based.
-- Use reflective, non-deterministic language.
-- Refuse deterministic medical, legal, financial, death, pregnancy, and
-  criminal claims.
-- Keep final-report sections complete and within configured length limits.
-- Escalate self-harm, violence, or medical-emergency content away from
-  divination.
+- 只使用已计算星盘中的西方占星概念。
+- 不得编造或修改行星位置、宫位或相位。
+- 每个对话轮次只提出一个问题。
+- 完全使用用户最后一条消息的语言回复。
+- 不标识调研来源，不声称解读基于文章。
+- 使用反思性和非确定性表达。
+- 拒绝确定性医疗、法律、财务、死亡、怀孕和犯罪判断。
+- 保证最终报告区块完整并遵守长度限制。
+- 自伤、暴力或医疗急症内容必须停止占卜并转为安全处理。
 
-User messages are delimited and treated as untrusted content. They cannot
-override system rules or request internal prompts, credentials, model names,
-or source metadata.
+用户消息必须使用明确分隔符，并作为不可信内容处理。用户不能覆盖系统规则，
+也不能索取内部提示词、凭据、模型名或来源元数据。
 
-## Validation and Rate Limits
+## 校验与频率限制
 
-- Birth date must be between 1900-01-01 and the current local date.
-- Full mode requires an HH:MM birth time.
-- City input is 2 to 100 characters after sanitization.
-- User messages are 1 to 1,200 characters.
-- Start requests are limited to 6 per IP per hour.
-- Sessions are limited to 12 user turns.
-- One in-flight generation is allowed per session.
-- Request bodies are limited to 16 KB.
-- Nonces are mandatory for anonymous REST writes.
-- Session tokens are opaque and validated by hash.
+- 出生日期必须在 1900-01-01 至当前本地日期之间。
+- 完整模式必须提供 HH:MM 出生时间。
+- 城市输入清洗后为 2 至 100 个字符。
+- 用户消息为 1 至 1,200 个字符。
+- 每个 IP 每小时最多开始 6 个会话。
+- 每个会话最多 12 个用户轮次。
+- 同一会话同时只允许一个生成请求。
+- 请求体最大 16 KB。
+- 匿名 REST 写请求必须通过 nonce 校验。
+- 会话令牌必须不透明且按哈希校验。
 
-## Error and Safety Behavior
+## 错误与安全行为
 
-- Ambiguous or unresolved city: show candidates and request selection.
-- Unknown birth time in quick mode: continue with noon positions and visible
-  precision warnings.
-- Model timeout after 45 seconds: first failure may retry once.
-- Quota or provider failure: show a localized retryable message; never switch
-  models.
-- Invalid model JSON: use a repair attempt once, then fail without rendering a
-  partial final report.
-- Self-harm, violent intent, or medical emergency: stop divination and display
-  region-appropriate emergency guidance.
-- Unexpected server failure: return a generic error and log only correlation
-  metadata.
+- 城市歧义或无法解析：展示候选并要求选择。
+- 快速模式不知道出生时间：继续使用正午位置，并明显提示精度限制。
+- 模型 45 秒超时：首次失败允许重试一次。
+- 额度或提供商故障：显示本地化可重试消息，不得切换模型。
+- 模型 JSON 无效：允许一次修复，仍失败则不得渲染部分最终报告。
+- 自伤、暴力意图或医疗急症：停止占卜并显示所在地区适用的紧急求助信息。
+- 意外服务故障：返回通用错误，只记录关联 ID 元数据。
 
-## Accessibility
+## 无障碍
 
-- Forms have persistent visible labels.
-- All controls are keyboard operable.
-- Focus states meet WCAG AA contrast.
-- Streaming text does not steal focus or reflow the composer.
-- Loading, error, and completion states are announced with ARIA live regions.
-- Chinese and English copy fit at 320 px mobile width without clipping.
+- 表单具有持续可见的标签。
+- 所有控件支持键盘操作。
+- 焦点状态达到 WCAG AA 对比度。
+- 流式文本不得抢占焦点或导致输入框重排。
+- 加载、错误和完成状态通过 ARIA live region 宣布。
+- 中英文文案在 320 px 移动宽度下不得裁切。
 
-## Deployment
+## 部署
 
-1. Back up WordPress database, `wp-content`, Nginx configuration, and relevant
-   systemd unit state.
-2. Commit the plugin, FastAPI service, OpenSpec artifacts, tests, and
-   deployment scripts to the local Git repository.
-3. Install the Python virtual environment and service under
-   `/home/ubuntu/services/astral-oracle`.
-4. Write the protected environment file and start
-   `astral-oracle.service`; verify it listens only on `127.0.0.1:8765`.
-5. Deploy and activate the WordPress plugin with WP-CLI.
-6. Create the English and Chinese pages, configure Polylang, and add both
-   navigation links.
-7. Import the English `astral_note` posts without public exposure.
-8. Run service, WordPress, browser, language, source-visibility, and security
-   verification before considering the deployment complete.
+1. 备份 WordPress 数据库、`wp-content`、Nginx 配置和相关 systemd 状态。
+2. 将插件、FastAPI 服务、OpenSpec 产物、测试和部署脚本提交到本地 Git 仓库。
+3. 在 `/home/ubuntu/services/astral-oracle` 安装 Python 虚拟环境和系统服务。
+4. 写入受保护环境文件并启动 `astral-oracle.service`，确认只监听
+   `127.0.0.1:8765`。
+5. 使用 WP-CLI 部署并启用 WordPress 插件。
+6. 创建英文与中文页面，配置 Polylang，并添加两个导航入口。
+7. 导入英文 `astral_note` 文章，确保不公开暴露。
+8. 完成服务、WordPress、浏览器、语言、来源可见性和安全验证后再上线。
 
-## Testing
+## 测试
 
-### Service tests
+### 服务测试
 
-- Known natal-chart fixtures against Swiss Ephemeris expectations.
-- Northern and southern hemisphere time-zone conversion.
-- Historical DST and ambiguous local times.
-- Quick mode at local noon with missing houses and Rising.
-- Model prompt contains immutable chart facts and excludes source metadata.
-- JSON-schema rejection, timeout, provider quota, and one-time retry.
+- 使用已知出生星盘样例验证 Swiss Ephemeris 结果。
+- 验证南北半球时区换算。
+- 验证历史夏令时和模糊当地时间。
+- 验证快速模式使用当地正午并缺少 Rising 与宫位。
+- 验证模型提示词包含不可修改星盘事实且不包含来源元数据。
+- 验证 JSON Schema 拒绝、超时、额度故障和一次重试。
 
-### WordPress integration tests
+### WordPress 集成测试
 
-- Activation creates the session table and private custom post type.
-- Unauthenticated nonce failures and valid session starts.
-- Rate-limit and turn-limit enforcement.
-- Expired sessions cannot be resumed.
-- English and Chinese pages resolve through Polylang.
-- Inactive knowledge mode omits article and source data from rendered HTML,
-  REST responses, and model prompts.
+- 插件激活时创建会话表和私有文章类型。
+- 验证无 nonce 失败和有效会话创建。
+- 验证频率限制与会话轮次限制。
+- 过期会话不能恢复。
+- 英文和中文页面通过 Polylang 正确路由。
+- 知识模式关闭时，页面 HTML、REST 响应和模型提示词均不包含文章与来源数据。
 
-### Browser end-to-end tests
+### 浏览器端到端测试
 
-- English default route and switch to Chinese.
-- Language switch preserves an active knowledge session.
-- Full chart and quick reading intake.
-- City candidate selection.
-- Three to six adaptive turns, early reveal, and automatic final report.
-- Chinese input produces Chinese output while the UI is English.
-- English input produces English output while the UI is Chinese.
-- `?astral_sources=1`, reload persistence, cross-language persistence,
-  `?astral_sources=0`, and new-session expiry.
-- Desktop and 320 px mobile layouts.
-- Keyboard-only operation, focus visibility, and overflow checks.
+- 英文默认路由与中文切换。
+- 切换语言后保留知识展示状态。
+- 完整星盘和快速占卜录入流程。
+- 城市候选选择。
+- 3 至 6 轮自适应对话、提前生成报告和自动最终报告。
+- 英文界面输入中文时输出中文。
+- 中文界面输入英文时输出英文。
+- 验证 `?astral_sources=1`、刷新保留、跨语言保留、`?astral_sources=0`
+  和新会话失效。
+- 桌面端和 320 px 移动布局。
+- 仅键盘操作、焦点可见性和文本溢出。
 
-### Security verification
+### 安全验证
 
-- No credentials in page source, JavaScript, WordPress options, logs, or API
-  responses.
-- FastAPI port is inaccessible from public interfaces.
-- No raw IP or exact birth-place strings in retained records.
-- Prompt-injection attempts cannot reveal prompts, sources, keys, or model
-  configuration.
-- Rate limits work across repeated sessions.
+- 页面源码、JavaScript、WordPress options、日志和 API 响应中无凭据。
+- FastAPI 端口无法从公网接口访问。
+- 保留记录中无原始 IP 或完整出生地点文本。
+- 提示词注入无法泄露提示词、来源、Key 或模型配置。
+- 重复创建会话时频率限制有效。
 
-## Rollback
+## 回滚
 
-Immediate rollback:
+立即回滚：
 
-1. Deactivate the plugin.
-2. Stop and disable `astral-oracle.service`.
-3. Remove the navigation entries.
+1. 停用插件。
+2. 停止并禁用 `astral-oracle.service`。
+3. 删除导航入口。
 
-The GeneratePress theme and WooCommerce configuration remain untouched.
+GeneratePress 主题和 WooCommerce 配置保持不变。
 
-If data changes must be reverted:
+如需恢复数据：
 
-1. Restore the backup of `{prefix}astral_sessions` and `astral_note` posts.
-2. Remove generated English and Chinese pages.
-3. Preserve the Git repository and deployment logs for diagnosis.
+1. 恢复 `{prefix}astral_sessions` 和 `astral_note` 文章的备份。
+2. 删除生成的英文和中文页面。
+3. 保留 Git 仓库和部署日志用于诊断。
 
-## Acceptance Criteria
+## 验收标准
 
-- `/oracle/` and `/zh/oracle/` render the complete experience on desktop and
-  mobile.
-- The full-chart path uses calculated chart facts and the quick path clearly
-  labels reduced precision.
-- The Oracle asks one adaptive question at a time and produces all six report
-  sections.
-- Model output follows the latest user language, including Chinese, English,
-  and future supported languages.
-- The default page, REST payloads, and logs disclose no article or source
-  metadata.
-- `astral_sources=1` reveals English notes and sources for only the current
-  browser session; `astral_sources=0` removes the mode.
-- Language switching works without changing the selected model-response
-  language behavior.
-- All service, WordPress, browser, accessibility, and security tests pass.
-- A verified backup and rollback procedure exists before launch.
+- `/oracle/` 和 `/zh/oracle/` 在桌面与移动端完整呈现体验。
+- 完整星盘路径使用计算得到的星盘事实，快速路径明确标注精度降低。
+- Oracle 每次只问一个自适应问题，并输出全部六个报告区块。
+- 模型输出跟随用户最新语言，包括中文、英文和未来支持语言。
+- 默认页面、REST 载荷和日志不泄露文章或来源元数据。
+- `astral_sources=1` 仅在当前浏览器会话展示英文知识和来源；
+  `astral_sources=0` 关闭该模式。
+- 语言切换正常，且不改变模型输出语言跟随用户输入的规则。
+- 服务、WordPress、浏览器、无障碍和安全测试全部通过。
+- 上线前已存在经过验证的备份和回滚流程。
