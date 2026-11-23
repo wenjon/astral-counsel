@@ -369,6 +369,8 @@ git commit -m "chore: scaffold astral counsel project"
 ```python
 from datetime import date, time
 
+import pytest
+
 from app.chart import compute_chart
 from app.schemas import ChartRequest
 
@@ -403,6 +405,64 @@ def test_quick_mode_has_no_rising_or_houses():
     assert result.rising is None
     assert result.houses == []
     assert result.placements["Sun"].sign == "Taurus"
+
+
+def test_dst_local_time_matches_same_utc_instant():
+    local = compute_chart(
+        ChartRequest(
+            mode="full",
+            birth_date=date(2024, 7, 1),
+            birth_time=time(12, 0),
+            latitude=40.7128,
+            longitude=-74.0060,
+            timezone="America/New_York",
+        )
+    )
+    utc = compute_chart(
+        ChartRequest(
+            mode="full",
+            birth_date=date(2024, 7, 1),
+            birth_time=time(16, 0),
+            latitude=40.7128,
+            longitude=-74.0060,
+            timezone="UTC",
+        )
+    )
+    for name in local.placements:
+        assert abs(
+            local.placements[name].longitude
+            - utc.placements[name].longitude
+        ) < 0.001
+
+
+def test_hemispheres_do_not_change_geocentric_planets():
+    north = compute_chart(
+        ChartRequest(
+            mode="full",
+            birth_date=date(2000, 1, 1),
+            birth_time=time(12, 0),
+            latitude=51.4779,
+            longitude=0.0,
+            timezone="UTC",
+        )
+    )
+    south = compute_chart(
+        ChartRequest(
+            mode="full",
+            birth_date=date(2000, 1, 1),
+            birth_time=time(23, 0),
+            latitude=-33.8688,
+            longitude=151.2093,
+            timezone="Australia/Sydney",
+        )
+    )
+    for name in north.placements:
+        assert north.placements[name].longitude == pytest.approx(
+            south.placements[name].longitude, abs=0.001
+        )
+    assert north.rising.longitude != pytest.approx(
+        south.rising.longitude, abs=0.001
+    )
 ```
 
 - [ ] **Step 2: 运行星盘测试并确认失败**
@@ -451,7 +511,7 @@ class ChartResult(BaseModel):
 `app/chart.py`：
 
 ```python
-from datetime import datetime, time
+from datetime import datetime, time, timezone
 from zoneinfo import ZoneInfo
 
 import swisseph as swe
@@ -481,12 +541,17 @@ def _placement(longitude: float) -> Placement:
 
 
 def _julian_day(request: ChartRequest) -> float:
-    local_time = request.birth_time or time(12, 0)
+    local_time = (
+        time(12, 0)
+        if request.mode == "quick"
+        else request.birth_time
+    )
     local_dt = datetime.combine(request.birth_date, local_time)
     aware = local_dt.replace(tzinfo=ZoneInfo(request.timezone))
+    utc = aware.astimezone(timezone.utc)
     return swe.julday(
-        aware.year, aware.month, aware.day,
-        aware.hour + aware.minute / 60 + aware.second / 3600,
+        utc.year, utc.month, utc.day,
+        utc.hour + utc.minute / 60 + utc.second / 3600,
     )
 
 
