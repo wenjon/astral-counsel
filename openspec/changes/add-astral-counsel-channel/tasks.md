@@ -2,12 +2,12 @@
 
 ## 1. 基线与项目骨架
 
-- [ ] 1.1 创建 `deploy/scripts/backup-luckplusone.sh`，备份 WordPress 数据库、
+- [x] 1.1 创建 `deploy/scripts/backup-luckplusone.sh`，备份 WordPress 数据库、
   `wp-content`、Nginx、WooCommerce 和评论设置；验证脚本 dry-run 输出完整备份清单。
-- [ ] 1.2 创建 `plugin/luckplusone-astral-oracle` 与
+- [x] 1.2 创建 `plugin/luckplusone-astral-oracle` 与
   `services/astral-oracle` 目录、Python `pyproject.toml` 和 PHP 插件入口；验证
   `php -l` 与 `python -m compileall` 通过。
-- [ ] 1.3 创建 `tests/plugin`、`tests/e2e` 和 `deploy` 基础配置；验证
+- [x] 1.3 创建 `tests/plugin`、`tests/e2e` 和 `deploy` 基础配置；验证
   `git status` 仅包含预期文件且 `openspec validate --strict` 仍通过。
 
 ## 2. 星盘与地理服务
