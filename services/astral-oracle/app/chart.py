@@ -1,0 +1,145 @@
+from datetime import datetime, time, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+import swisseph as swe
+
+from app.schemas import ChartRequest, ChartResult, Placement
+
+
+SIGNS = [
+    "Aries",
+    "Taurus",
+    "Gemini",
+    "Cancer",
+    "Leo",
+    "Virgo",
+    "Libra",
+    "Scorpio",
+    "Sagittarius",
+    "Capricorn",
+    "Aquarius",
+    "Pisces",
+]
+
+PLANETS = {
+    "Sun": swe.SUN,
+    "Moon": swe.MOON,
+    "Mercury": swe.MERCURY,
+    "Venus": swe.VENUS,
+    "Mars": swe.MARS,
+    "Jupiter": swe.JUPITER,
+    "Saturn": swe.SATURN,
+    "Uranus": swe.URANUS,
+    "Neptune": swe.NEPTUNE,
+    "Pluto": swe.PLUTO,
+}
+
+MAJOR_ASPECTS = [
+    (0, "conjunction"),
+    (60, "sextile"),
+    (90, "square"),
+    (120, "trine"),
+    (180, "opposition"),
+]
+
+
+class ChartError(Exception):
+    def __init__(self, code: str):
+        self.code = code
+        super().__init__(code)
+
+
+def _placement(longitude: float) -> Placement:
+    normalized = round(longitude, 3) % 360
+    sign_index = int(normalized // 30)
+    return Placement(
+        longitude=normalized,
+        sign=SIGNS[sign_index],
+        degree_in_sign=normalized % 30,
+    )
+
+
+def _julian_day(request: ChartRequest) -> float:
+    try:
+        zone = ZoneInfo(request.timezone)
+    except (ValueError, ZoneInfoNotFoundError) as exc:
+        raise ChartError("invalid_timezone") from exc
+
+    local_time = time(12, 0) if request.mode == "quick" else request.birth_time
+    local_dt = datetime.combine(request.birth_date, local_time)
+    aware = local_dt.replace(tzinfo=zone)
+    utc = aware.astimezone(timezone.utc)
+
+    # ZoneInfo can attach an offset to a wall time that did not exist locally.
+    if utc.astimezone(zone).replace(tzinfo=None) != local_dt:
+        raise ChartError("unsupported_birth_time")
+
+    utc_hours = utc.hour + utc.minute / 60 + utc.second / 3600
+    return swe.julday(utc.year, utc.month, utc.day, utc_hours)
+
+
+def compute_chart(request: ChartRequest) -> ChartResult:
+    julian_day = _julian_day(request)
+
+    try:
+        placements = {
+            name: _placement(swe.calc_ut(julian_day, planet)[0][0])
+            for name, planet in PLANETS.items()
+        }
+    except swe.Error as exc:
+        raise ChartError("unsupported_chart") from exc
+
+    if request.mode == "quick":
+        return ChartResult(
+            precision="approximate",
+            placements=placements,
+            rising=None,
+            houses=[],
+            aspects=[],
+        )
+
+    try:
+        cusps, ascmc = swe.houses_ex(
+            julian_day,
+            request.latitude,
+            request.longitude,
+            b"P",
+        )
+    except swe.Error as exc:
+        raise ChartError("unsupported_chart") from exc
+
+    return ChartResult(
+        precision="exact",
+        placements=placements,
+        rising=_placement(ascmc[0]),
+        houses=[float(cusp) % 360 for cusp in cusps],
+        aspects=_major_aspects(placements),
+    )
+
+
+def _major_aspects(
+    placements: dict[str, Placement],
+) -> list[dict[str, str | float]]:
+    aspects = []
+    names = list(placements)
+
+    for left_index, left_name in enumerate(names):
+        for right_name in names[left_index + 1 :]:
+            raw_delta = abs(
+                placements[left_name].longitude
+                - placements[right_name].longitude
+            )
+            angle = min(raw_delta % 360, 360 - raw_delta % 360)
+
+            for target, aspect_name in MAJOR_ASPECTS:
+                if abs(angle - target) <= 3:
+                    aspects.append(
+                        {
+                            "left": left_name,
+                            "right": right_name,
+                            "type": aspect_name,
+                            "orb": round(angle - target, 2),
+                        }
+                    )
+
+    return aspects

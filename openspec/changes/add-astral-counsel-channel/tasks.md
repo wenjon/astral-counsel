@@ -12,11 +12,11 @@
 
 ## 2. 星盘与地理服务
 
-- [ ] 2.1 在 `services/astral-oracle/tests/test_chart.py` 写入已知星盘、南北半球、
+- [x] 2.1 在 `services/astral-oracle/tests/test_chart.py` 写入已知星盘、南北半球、
   夏令时和快速模式测试；先验证测试因缺少实现而失败。
-- [ ] 2.2 实现 `app/chart.py` 的 Swiss Ephemeris 计算并验证全部星盘测试通过。
-- [ ] 2.3 在 `test_geocoder.py` 写入城市候选、歧义、缓存和限频测试；先验证失败。
-- [ ] 2.4 实现 `app/geocoder.py` 并通过城市、时区、缓存和错误测试。
+- [x] 2.2 实现 `app/chart.py` 的 Swiss Ephemeris 计算并验证全部星盘测试通过。
+- [x] 2.3 在 `test_geocoder.py` 写入城市候选、歧义、缓存和限频测试；先验证失败。
+- [x] 2.4 实现 `app/geocoder.py` 并通过城市、时区、缓存和错误测试。
 
 ## 3. 模型编排与提示词
 

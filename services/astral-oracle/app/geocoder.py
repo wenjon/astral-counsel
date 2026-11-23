@@ -1,0 +1,194 @@
+import asyncio
+import math
+import time as time_module
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from datetime import timedelta
+
+import httpx
+from timezonefinder import TimezoneFinder
+
+
+NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
+NOMINATIM_HEADERS = {
+    "User-Agent": "LuckPlusOne-Astral/0.1 (https://luckplusone.cfifa.com)",
+    "Accept": "application/json",
+}
+CACHE_TTL = timedelta(hours=24)
+MAX_CACHE_ENTRIES = 128
+MIN_REQUEST_INTERVAL = 1.0
+
+_clock = time_module.monotonic
+_sleep = asyncio.sleep
+_timezone_finder: TimezoneFinder | None = None
+
+
+class GeocoderError(Exception):
+    def __init__(self, code: str):
+        self.code = code
+        super().__init__(code)
+
+
+@dataclass(frozen=True)
+class Place:
+    display_name: str
+    latitude: float
+    longitude: float
+    timezone: str
+
+
+@dataclass(frozen=True)
+class _CacheEntry:
+    expires_at: float
+    places: tuple[Place, ...]
+
+
+@dataclass
+class _RateState:
+    last_request_at: float | None = None
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+
+_cache: OrderedDict[str, _CacheEntry] = OrderedDict()
+_rate_state = _RateState()
+
+
+def reset_geocoder_state() -> None:
+    _cache.clear()
+    global _rate_state
+    _rate_state = _RateState()
+
+
+async def resolve_city(
+    query: str,
+    client: httpx.AsyncClient | None = None,
+) -> list[Place]:
+    normalized_query, cache_key = _normalize_query(query)
+
+    cached = _get_cached(cache_key)
+    if cached is not None:
+        return cached
+
+    await _reserve_request_slot()
+    owned_client = client is None
+    active_client = client or httpx.AsyncClient(timeout=8.0)
+
+    try:
+        try:
+            response = await active_client.get(
+                NOMINATIM_URL,
+                params={
+                    "q": normalized_query,
+                    "format": "jsonv2",
+                    "limit": 5,
+                },
+                headers=NOMINATIM_HEADERS,
+            )
+            response.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise GeocoderError("geocoder_unavailable") from exc
+
+        try:
+            rows = response.json()
+        except (TypeError, ValueError) as exc:
+            raise GeocoderError("geocoder_invalid_response") from exc
+
+        if not isinstance(rows, list):
+            raise GeocoderError("geocoder_invalid_response")
+        if not rows:
+            raise GeocoderError("city_not_found")
+
+        try:
+            places = tuple(_parse_place(row) for row in rows)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise GeocoderError("geocoder_invalid_response") from exc
+
+        _store_cached(cache_key, places)
+        return list(places)
+    finally:
+        if owned_client:
+            await active_client.aclose()
+
+
+def _normalize_query(query: str) -> tuple[str, str]:
+    if not isinstance(query, str):
+        raise GeocoderError("invalid_city")
+
+    normalized_query = " ".join(query.split())
+    if not 2 <= len(normalized_query) <= 100:
+        raise GeocoderError("invalid_city")
+    return normalized_query, normalized_query.casefold()
+
+
+def _get_cached(cache_key: str) -> list[Place] | None:
+    entry = _cache.get(cache_key)
+    if entry is None:
+        return None
+    if entry.expires_at <= _clock():
+        _cache.pop(cache_key, None)
+        return None
+
+    _cache.move_to_end(cache_key)
+    return list(entry.places)
+
+
+def _store_cached(cache_key: str, places: tuple[Place, ...]) -> None:
+    _cache[cache_key] = _CacheEntry(
+        expires_at=_clock() + CACHE_TTL.total_seconds(),
+        places=places,
+    )
+    _cache.move_to_end(cache_key)
+    while len(_cache) > MAX_CACHE_ENTRIES:
+        _cache.popitem(last=False)
+
+
+async def _reserve_request_slot() -> None:
+    async with _rate_state.lock:
+        now = _clock()
+        if _rate_state.last_request_at is None:
+            wait_seconds = 0.0
+            request_at = now
+        else:
+            request_at = max(now, _rate_state.last_request_at + MIN_REQUEST_INTERVAL)
+            wait_seconds = request_at - now
+        _rate_state.last_request_at = request_at
+
+    if wait_seconds > 0:
+        await _sleep(wait_seconds)
+
+
+def _parse_place(row: object) -> Place:
+    if not isinstance(row, dict):
+        raise TypeError("candidate must be an object")
+
+    display_name = row["display_name"]
+    if not isinstance(display_name, str) or not display_name.strip():
+        raise ValueError("invalid display_name")
+
+    latitude = float(row["lat"])
+    longitude = float(row["lon"])
+    if (
+        not math.isfinite(latitude)
+        or not math.isfinite(longitude)
+        or not -90 <= latitude <= 90
+        or not -180 <= longitude <= 180
+    ):
+        raise ValueError("invalid coordinates")
+
+    timezone_name = _timezone_at(latitude, longitude)
+    if not timezone_name:
+        raise ValueError("timezone not found")
+
+    return Place(
+        display_name=display_name.strip(),
+        latitude=latitude,
+        longitude=longitude,
+        timezone=timezone_name,
+    )
+
+
+def _timezone_at(latitude: float, longitude: float) -> str | None:
+    global _timezone_finder
+    if _timezone_finder is None:
+        _timezone_finder = TimezoneFinder()
+    return _timezone_finder.timezone_at(lat=latitude, lng=longitude)

@@ -1,0 +1,221 @@
+from datetime import date, time
+
+import pytest
+from pydantic import ValidationError
+
+from app.chart import ChartError, compute_chart
+from app.schemas import ChartRequest
+
+
+PLANET_NAMES = {
+    "Sun",
+    "Moon",
+    "Mercury",
+    "Venus",
+    "Mars",
+    "Jupiter",
+    "Saturn",
+    "Uranus",
+    "Neptune",
+    "Pluto",
+}
+MAJOR_ASPECTS = {"conjunction", "sextile", "square", "trine", "opposition"}
+
+
+def test_equinox_sun_is_zero_aries():
+    result = compute_chart(
+        ChartRequest(
+            mode="full",
+            birth_date=date(2000, 3, 20),
+            birth_time=time(7, 35),
+            latitude=51.4779,
+            longitude=0.0,
+            timezone="UTC",
+        )
+    )
+
+    assert result.placements["Sun"].sign == "Aries"
+    assert abs(result.placements["Sun"].longitude % 30) < 0.2
+
+
+def test_full_chart_contains_all_required_facts():
+    result = compute_chart(
+        ChartRequest(
+            mode="full",
+            birth_date=date(2000, 1, 1),
+            birth_time=time(12, 0),
+            latitude=51.4779,
+            longitude=0.0,
+            timezone="UTC",
+        )
+    )
+
+    assert set(result.placements) == PLANET_NAMES
+    assert result.precision == "exact"
+    assert result.rising is not None
+    assert len(result.houses) == 12
+    assert all(0 <= house < 360 for house in result.houses)
+    assert all(aspect["type"] in MAJOR_ASPECTS for aspect in result.aspects)
+    assert all(abs(aspect["orb"]) <= 3 for aspect in result.aspects)
+
+
+def test_quick_mode_has_no_rising_or_houses():
+    result = compute_chart(
+        ChartRequest(
+            mode="quick",
+            birth_date=date(1990, 5, 14),
+            birth_time=None,
+            latitude=30.2672,
+            longitude=-97.7431,
+            timezone="America/Chicago",
+        )
+    )
+
+    assert result.precision == "approximate"
+    assert result.rising is None
+    assert result.houses == []
+    assert result.aspects == []
+    assert result.placements["Sun"].sign == "Taurus"
+
+
+def test_quick_mode_uses_local_noon_even_when_time_is_supplied():
+    without_time = compute_chart(
+        ChartRequest(
+            mode="quick",
+            birth_date=date(1990, 5, 14),
+            birth_time=None,
+            latitude=30.2672,
+            longitude=-97.7431,
+            timezone="America/Chicago",
+        )
+    )
+    with_time = compute_chart(
+        ChartRequest(
+            mode="quick",
+            birth_date=date(1990, 5, 14),
+            birth_time=time(23, 59),
+            latitude=30.2672,
+            longitude=-97.7431,
+            timezone="America/Chicago",
+        )
+    )
+
+    for name in PLANET_NAMES:
+        assert with_time.placements[name].longitude == pytest.approx(
+            without_time.placements[name].longitude, abs=0.000001
+        )
+
+
+def test_full_mode_without_birth_time_is_rejected():
+    with pytest.raises(ValidationError, match="full mode requires birth_time"):
+        ChartRequest(
+            mode="full",
+            birth_date=date(1990, 5, 14),
+            birth_time=None,
+            latitude=30.2672,
+            longitude=-97.7431,
+            timezone="America/Chicago",
+        )
+
+
+def test_dst_local_time_matches_same_utc_instant():
+    local = compute_chart(
+        ChartRequest(
+            mode="full",
+            birth_date=date(2024, 7, 1),
+            birth_time=time(12, 0),
+            latitude=40.7128,
+            longitude=-74.0060,
+            timezone="America/New_York",
+        )
+    )
+    utc = compute_chart(
+        ChartRequest(
+            mode="full",
+            birth_date=date(2024, 7, 1),
+            birth_time=time(16, 0),
+            latitude=40.7128,
+            longitude=-74.0060,
+            timezone="UTC",
+        )
+    )
+
+    for name in PLANET_NAMES:
+        assert local.placements[name].longitude == pytest.approx(
+            utc.placements[name].longitude, abs=0.000001
+        )
+
+
+def test_hemispheres_do_not_change_geocentric_planets():
+    north = compute_chart(
+        ChartRequest(
+            mode="full",
+            birth_date=date(2000, 1, 1),
+            birth_time=time(12, 0),
+            latitude=51.4779,
+            longitude=0.0,
+            timezone="UTC",
+        )
+    )
+    south = compute_chart(
+        ChartRequest(
+            mode="full",
+            birth_date=date(2000, 1, 1),
+            birth_time=time(23, 0),
+            latitude=-33.8688,
+            longitude=151.2093,
+            timezone="Australia/Sydney",
+        )
+    )
+
+    for name in PLANET_NAMES:
+        assert north.placements[name].longitude == pytest.approx(
+            south.placements[name].longitude, abs=0.000001
+        )
+    assert north.rising is not None
+    assert south.rising is not None
+    assert north.rising.longitude != pytest.approx(
+        south.rising.longitude, abs=0.001
+    )
+
+
+def test_invalid_iana_timezone_has_domain_error():
+    with pytest.raises(ChartError, match="invalid_timezone"):
+        compute_chart(
+            ChartRequest(
+                mode="quick",
+                birth_date=date(2000, 1, 1),
+                birth_time=None,
+                latitude=0.0,
+                longitude=0.0,
+                timezone="Mars/Olympus_Mons",
+            )
+        )
+
+
+def test_nonexistent_local_time_has_domain_error():
+    with pytest.raises(ChartError, match="unsupported_birth_time"):
+        compute_chart(
+            ChartRequest(
+                mode="full",
+                birth_date=date(2024, 3, 10),
+                birth_time=time(2, 30),
+                latitude=40.7128,
+                longitude=-74.0060,
+                timezone="America/New_York",
+            )
+        )
+
+
+def test_unsupported_house_calculation_has_domain_error():
+    with pytest.raises(ChartError, match="unsupported_chart"):
+        compute_chart(
+            ChartRequest(
+                mode="full",
+                birth_date=date(2000, 1, 1),
+                birth_time=time(12, 0),
+                latitude=90.0,
+                longitude=0.0,
+                timezone="UTC",
+            )
+        )

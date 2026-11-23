@@ -1,0 +1,200 @@
+from datetime import timedelta
+
+import httpx
+import pytest
+
+import app.geocoder as geocoder
+from app.geocoder import GeocoderError, resolve_city
+
+
+class FakeResponse:
+    def __init__(self, payload=None, *, status_error=None):
+        self.payload = payload
+        self.status_error = status_error
+
+    def raise_for_status(self):
+        if self.status_error is not None:
+            raise self.status_error
+
+    def json(self):
+        if isinstance(self.payload, Exception):
+            raise self.payload
+        return self.payload
+
+
+class FakeClient:
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.calls = []
+
+    async def get(self, url, *, params, headers):
+        self.calls.append({"url": url, "params": params, "headers": headers})
+        response = self.responses.pop(0)
+        if isinstance(response, Exception):
+            raise response
+        return response
+
+
+@pytest.fixture(autouse=True)
+def reset_geocoder_state():
+    geocoder.reset_geocoder_state()
+    yield
+    geocoder.reset_geocoder_state()
+
+
+def austin_rows():
+    return [
+        {
+            "display_name": "Austin, Texas, USA",
+            "lat": "30.2672",
+            "lon": "-97.7431",
+        },
+        {
+            "display_name": "Austin, Minnesota, USA",
+            "lat": "43.6666",
+            "lon": "-92.9746",
+        },
+    ]
+
+
+@pytest.mark.asyncio
+async def test_geocoder_returns_candidates_with_local_timezone():
+    client = FakeClient([FakeResponse(austin_rows())])
+
+    places = await resolve_city("Austin", client=client)
+
+    assert len(places) == 2
+    assert places[0].display_name == "Austin, Texas, USA"
+    assert places[0].latitude == pytest.approx(30.2672)
+    assert places[0].timezone == "America/Chicago"
+    assert all(place.timezone for place in places)
+    assert client.calls[0]["params"]["q"] == "Austin"
+
+
+@pytest.mark.asyncio
+async def test_geocoder_cache_normalizes_whitespace_and_case(monkeypatch):
+    client = FakeClient([FakeResponse(austin_rows())])
+    sleeps = []
+
+    async def fake_sleep(seconds):
+        sleeps.append(seconds)
+
+    monkeypatch.setattr(geocoder, "_clock", lambda: 100.0)
+    monkeypatch.setattr(geocoder, "_sleep", fake_sleep)
+
+    first = await resolve_city(" Austin ", client=client)
+    second = await resolve_city("  aUsTiN  ", client=client)
+
+    assert first == second
+    assert len(client.calls) == 1
+    assert sleeps == []
+
+
+@pytest.mark.asyncio
+async def test_geocoder_cache_expiry_triggers_live_request(monkeypatch):
+    client = FakeClient(
+        [FakeResponse(austin_rows()), FakeResponse(austin_rows())]
+    )
+    now = [100.0]
+    sleeps = []
+
+    async def fake_sleep(seconds):
+        sleeps.append(seconds)
+        now[0] += seconds
+
+    monkeypatch.setattr(geocoder, "_clock", lambda: now[0])
+    monkeypatch.setattr(geocoder, "_sleep", fake_sleep)
+    monkeypatch.setattr(geocoder, "CACHE_TTL", timedelta(seconds=1))
+
+    await resolve_city("Austin", client=client)
+    now[0] += 0.5
+    await resolve_city("austin", client=client)
+    now[0] += 0.5
+    refreshed = await resolve_city("AUSTIN", client=client)
+
+    assert refreshed
+    assert len(client.calls) == 2
+    assert sleeps == []
+
+
+@pytest.mark.asyncio
+async def test_geocoder_enforces_one_second_between_live_requests(monkeypatch):
+    client = FakeClient(
+        [FakeResponse(austin_rows()), FakeResponse(austin_rows())]
+    )
+    now = [100.0]
+    sleeps = []
+
+    async def fake_sleep(seconds):
+        sleeps.append(seconds)
+        now[0] += seconds
+
+    monkeypatch.setattr(geocoder, "_clock", lambda: now[0])
+    monkeypatch.setattr(geocoder, "_sleep", fake_sleep)
+
+    await resolve_city("Austin", client=client)
+    await resolve_city("Boston", client=client)
+
+    assert len(client.calls) == 2
+    assert sleeps == [1.0]
+
+
+@pytest.mark.asyncio
+async def test_geocoder_rejects_empty_result():
+    client = FakeClient([FakeResponse([])])
+
+    with pytest.raises(GeocoderError, match="^city_not_found$"):
+        await resolve_city("No Such Place Xyz", client=client)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("query", ["", " ", "x", "x" * 101])
+async def test_geocoder_rejects_invalid_query_without_network(query):
+    client = FakeClient([])
+
+    with pytest.raises(GeocoderError, match="^invalid_city$"):
+        await resolve_city(query, client=client)
+
+    assert client.calls == []
+
+
+@pytest.mark.asyncio
+async def test_geocoder_maps_network_failure_to_public_error():
+    client = FakeClient(
+        [httpx.ConnectError("https://nominatim.example/private-details")]
+    )
+
+    with pytest.raises(GeocoderError, match="^geocoder_unavailable$") as caught:
+        await resolve_city("Austin", client=client)
+
+    assert "private-details" not in str(caught.value)
+
+
+@pytest.mark.asyncio
+async def test_geocoder_maps_http_failure_to_public_error():
+    client = FakeClient(
+        [FakeResponse(status_error=httpx.HTTPError("private response body"))]
+    )
+
+    with pytest.raises(GeocoderError, match="^geocoder_unavailable$") as caught:
+        await resolve_city("Austin", client=client)
+
+    assert "private response body" not in str(caught.value)
+
+
+@pytest.mark.asyncio
+async def test_geocoder_maps_malformed_json_to_invalid_response():
+    client = FakeClient([FakeResponse(ValueError("private malformed payload"))])
+
+    with pytest.raises(GeocoderError, match="^geocoder_invalid_response$") as caught:
+        await resolve_city("Austin", client=client)
+
+    assert "private malformed payload" not in str(caught.value)
+
+
+@pytest.mark.asyncio
+async def test_geocoder_maps_malformed_candidate_to_invalid_response():
+    client = FakeClient([FakeResponse([{"display_name": "Austin"}])])
+
+    with pytest.raises(GeocoderError, match="^geocoder_invalid_response$"):
+        await resolve_city("Austin", client=client)
