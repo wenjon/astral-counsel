@@ -3,10 +3,12 @@ import json
 import httpx
 
 from app.policy import (
+    MODEL_RESPONSE_ERROR_CODE,
     READING_FIELDS,
     detect_language,
     latest_user_content,
     normalize_reading_payload,
+    validate_conversation_content,
 )
 from app.settings import MANDATED_OPENROUTER_MODEL
 
@@ -38,7 +40,29 @@ def _repair_instruction(user_text: str) -> str:
         REPAIR_INSTRUCTION_LEAD
         + f'language must be exactly "{detected}" because the latest user '
         "message is written in that language, and every text field must stay "
-        "in that same language. Do not add prose or additional keys."
+        "in that same language. Keep every field non-deterministic: "
+        "no promises or guarantees about outcomes, health, legal or financial "
+        "results. Never cite articles, sources, websites, or publication "
+        "metadata. Do not add prose or additional keys."
+    )
+
+
+def _chat_repair_instruction(user_text: str) -> str:
+    detected = detect_language(user_text)
+    if detected is None:
+        return (
+            "The previous assistant reply failed validation and was discarded. "
+            "Reply again in the language of the latest user message, with "
+            "exactly one question, without promises or guarantees about "
+            "outcomes or safety, and without citing articles, sources, or "
+            "websites."
+        )
+    return (
+        "The previous assistant reply failed validation and was discarded. "
+        f'Reply again in "{detected}", the language of the latest user '
+        "message, with exactly one question, without promises or guarantees "
+        "about outcomes or safety, and without citing articles, sources, or "
+        "websites."
     )
 
 
@@ -57,13 +81,27 @@ class ModelClient:
     def __init__(self, settings):
         self.settings = settings
 
-    async def chat(self, messages):
-        return await self._request(messages, json_mode=False)
+    async def chat(self, messages, user_text: str | None = None):
+        content = await self._request(messages, json_mode=False)
+        target = user_text if user_text is not None else (
+            latest_user_content(messages) or ""
+        )
+        if _conversation_is_acceptable(content, target):
+            return content
+
+        repair_messages = [
+            *messages,
+            {"role": "developer", "content": _chat_repair_instruction(target)},
+        ]
+        repaired = await self._request(repair_messages, json_mode=False)
+        if _conversation_is_acceptable(repaired, target):
+            return repaired
+        raise ModelError(MODEL_RESPONSE_ERROR_CODE, True)
 
     async def reading(self, messages):
         user_text = latest_user_content(messages)
         if user_text is None:
-            raise ModelError("invalid_model_json", True)
+            raise ModelError(MODEL_RESPONSE_ERROR_CODE, True)
 
         content = await self._request(messages, json_mode=True)
         try:
@@ -79,7 +117,7 @@ class ModelClient:
         try:
             return _parse_reading(repaired_content, user_text)
         except _InvalidReading:
-            raise ModelError("invalid_model_json", True) from None
+            raise ModelError(MODEL_RESPONSE_ERROR_CODE, True) from None
 
     async def _request(self, messages, json_mode):
         body = {
@@ -143,3 +181,11 @@ def _parse_reading(content: str, user_text: str) -> dict:
         return normalize_reading_payload(payload, user_text)
     except ValueError:
         raise _InvalidReading
+
+
+def _conversation_is_acceptable(content: str, user_text: str) -> bool:
+    try:
+        validate_conversation_content(content, user_text)
+    except ValueError:
+        return False
+    return True

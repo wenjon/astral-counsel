@@ -3,7 +3,189 @@
 Word lists hold high-frequency function words and a few content words that
 discriminate the advertised languages. Tokens are matched after diacritic
 folding, so Polish text typed without diacritics still scores.
+
+Because short messages are common, evidence is graded:
+
+* HIGH_SIGNAL_FUNCTION_WORDS holds function words that are distinctive enough
+  that two of them identify a language (a foreign sentence rarely borrows two).
+* A single high-signal word, or a content word, only identifies its language
+  when the sentence has no competing evidence, so one shared spelling such as
+  Dutch "je" or Polish "to" cannot hijack a foreign sentence.
 """
+
+FUNCTION_WORD_LANGUAGES = ("en", "fr", "de", "es", "pt", "it", "pl", "vi")
+
+HIGH_SIGNAL_FUNCTION_WORDS = {
+    "en": frozenset(
+        {
+            "what",
+            "why",
+            "how",
+            "you",
+            "your",
+            "i",
+            "they",
+            "their",
+            "this",
+            "am",
+            "are",
+            "there",
+            "some",
+        }
+    ),
+    "fr": frozenset(
+        {"je", "nous", "vous", "avec", "pour", "dans", "qui", "comment", "pas"}
+    ),
+    "de": frozenset(
+        {"ich", "du", "wir", "ihr", "einen", "nicht", "für", "warum", "wie"}
+    ),
+    "es": frozenset({"yo", "qué", "cómo", "porque", "para", "pero", "también"}),
+    "pt": frozenset({"eu", "você", "voce", "não", "nao", "porque", "estou"}),
+    "it": frozenset({"io", "perché", "come", "sono", "voglio", "questo"}),
+    "pl": frozenset({"czy", "bardzo", "jestem", "się", "sie", "zastanawiam"}),
+    "vi": frozenset({"tôi", "toi", "bạn", "không"}),
+}
+
+# Greetings and yes/no replies say which language the speaker typed without any
+# further evidence, so they identify a language on their own.
+GREETING_AND_CONFIRMATION_WORDS = {
+    "en": frozenset({"hi", "hello", "hey", "thanks", "thank", "yes", "okay", "no"}),
+    "es": frozenset({"hola", "gracias", "sí", "si", "voy"}),
+    "pt": frozenset({"olá", "ola", "obrigado", "sim"}),
+    "it": frozenset({"ciao", "grazie", "incinta", "vincerai"}),
+    "fr": frozenset({"bonjour", "salut", "merci", "votre", "enceinte"}),
+    "de": frozenset({"hallo", "danke", "schwanger"}),
+    "pl": frozenset({"cześć", "czesc"}),
+    "bg": frozenset({"здравейте", "здравей", "благодаря", "няма"}),
+    "ru": frozenset({"привет", "здравствуйте", "спасибо", "беременна"}),
+    "uk": frozenset({"привіт", "дякую", "вагітна"}),
+    "vi": frozenset({"chào", "cảm", "ơn", "cám"}),
+    "ko": frozenset({"안녕", "안녕하세요"}),
+    "ja": frozenset({"こんにちは", "ありがとう"}),
+    "zh": frozenset({"你好", "谢谢"}),
+    "ar": frozenset({"مرحبا", "شكرا"}),
+    "he": frozenset({"שלום", "תודה"}),
+    "el": frozenset({"γεια", "ευχαριστώ"}),
+    "hi": frozenset({"नमस्ते", "धन्यवाद"}),
+    "bn": frozenset({"নমস্কার", "ধন্যবাদ"}),
+    "ta": frozenset({"வணக்கம்", "நன்றி"}),
+    "te": frozenset({"నమస్తే", "ధన్యవాదాలు"}),
+    "th": frozenset({"สวัสดี", "ขอบคุณ"}),
+}
+
+# Answers shorter than whole sentences: two characters are enough here because
+# the token is the entire message.
+SHORT_ANSWERS = frozenset(
+    {"да", "не", "да.", "так", "ні", "так,", "はい", "いいえ", "네", "아니요", "sí", "não"}
+)
+
+EXPLICIT_CERTAINTY_MARKERS_BY_LANGUAGE = {
+    "de": ("auf jeden fall", "definitiv", "garantiert", "zweifellos", "sicher"),
+    "es": ("sin duda", "definitivamente", "garantizado", "seguro"),
+    "fr": ("sans aucun doute", "assurément", "garanti", "à coup sûr"),
+    "it": ("senza dubbio", "sicuramente", "garantito", "certamente"),
+    "pl": ("na pewno", "gwarantowane", "bez wątpienia", "z pewnością"),
+    "pt": ("sem dúvida", "garantido", "certamente", "com certeza"),
+    "bg": ("гарантирано", "без съмнение", "непременно"),
+    "ru": ("без сомнения", "гарантированно", "неизбежно"),
+    "uk": ("безперечно", "гарантовано", "неминуче"),
+    "ar": ("بالتأكيد", "بلا شك", "مضمون"),
+    "el": ("σίγουρα", "βέβαια", "εγγυημένο"),
+    "he": ("בהחלט", "בוודאות", "מובטח"),
+    "ja": ("必ず", "絶対", "確実"),
+    "ko": ("반드시", "확실히", "틀림없이"),
+    "pl": ("na pewno", "gwarantowane", "bez wątpienia"),
+    "th": ("แน่นอน", "รับประกัน"),
+    "vi": ("chắc chắn", "nhất định", "đảm bảo"),
+    "hi": ("ज़रूर", "निश्चित", "पक्का"),
+    "bn": ("অবশ্যই", "নিশ্চিত"),
+    "ta": ("உறுதியாக", "நிச்சயமாக"),
+    "te": ("ఖచ్చితంగా", "నిశ్చయంగా"),
+}
+
+# Extra Spanish and Portuguese markers that only appear in present-tense wording.
+# Languages whose short answers are recognisable on their own: greetings and
+# yes/no replies carry no other evidence, so one known token is enough. Scripts
+# outside Latin/Cyrillic already identify themselves through the script
+# shortcut, so only the ambiguous scripts are listed.
+GREETING_AND_CONFIRMATION_LANGUAGES = frozenset(
+    {"en", "es", "pt", "it", "fr", "de", "pl", "bg", "ru", "uk", "vi"}
+)
+
+# Benign guidance content words. Astral consultations reuse the same vocabulary
+# ("career change", "relationship", "decision") in every language, so these are
+# weak evidence: they never outweigh a competing language.
+GUIDANCE_CONTENT_WORDS = frozenset(
+    {
+        "career",
+        "change",
+        "considering",
+        "reading",
+        "please",
+        "summarize",
+        "summary",
+        "tell",
+        "helps",
+        "next",
+        "step",
+        "steps",
+        "pattern",
+        "patterns",
+        "timing",
+        "windows",
+        "moment",
+        "mood",
+        "sign",
+        "signs",
+        "practitioner",
+        "practitioners",
+        "promise",
+        "prediction",
+        "uncertain",
+        "clear",
+        "clarity",
+        "career_change",
+        "praca",
+        "pracy",
+        "zmiana",
+        "zmianą",
+        "zmiane",
+        "zmienić",
+        "poradę",
+        "conseil",
+        "conseils",
+        "besoin",
+        "travail",
+        "changement",
+        "cherche",
+        "choisir",
+        "choix",
+        "décider",
+        "decider",
+        "rate",
+        "rat",
+        "brauche",
+        "brauchst",
+        "arbeite",
+        "arbeit",
+        "änderung",
+        "anderung",
+        "entscheiden",
+        "entscheidung",
+        "consejo",
+        "carrera",
+        "trabajo",
+        "cambiar",
+        "consiglio",
+        "carriera",
+        "lavoro",
+        "cambiare",
+        "lời",
+        "khuyên",
+        "công",
+        "việc",
+    }
+)
 
 LATIN_LANGUAGE_SCORES = {
     "en": {
@@ -66,13 +248,41 @@ LATIN_LANGUAGE_SCORES = {
         "hello": 2,
         "hi": 2,
         "thanks": 2,
+        "thank": 2,
         "yes": 2,
+        "no": 2,
         "okay": 3,
         "good": 2,
         "morning": 2,
+        "mood": 3,
+        "practitioner": 3,
+        "practitioners": 3,
+        "uncertain": 2,
+        "clarity": 3,
+        "plan": 2,
+        "plans": 2,
+        "notice": 2,
+        "trusted": 3,
+        "reflective": 3,
+        "guidance": 3,
+        "disclaimer": 3,
         "helps": 2,
     },
     "pl": {
+        "sadzisz": 3,
+        "mojej": 3,
+        "sytuacji": 3,
+        "inwestycja": 3,
+        "pewno": 3,
+        "przyniesie": 3,
+        "zysk": 3,
+        "ciąży": 3,
+        "ciazy": 3,
+        "jesteś": 3,
+        "jestes": 3,
+        "wygrasz": 3,
+        "sprawę": 3,
+        "sadzie": 3,
         "cześć": 3,
         "czesc": 3,
         "i": 1,
@@ -133,6 +343,9 @@ LATIN_LANGUAGE_SCORES = {
         "krakow": 3,
         "mieszkam": 3,
         "szukam": 3,
+        "pracy": 3,
+        "praca": 3,
+        "zmiana": 3,
     },
     "vi": {
         "tôi": 3,
@@ -190,6 +403,12 @@ LATIN_LANGUAGE_SCORES = {
         "lam": 2,
     },
     "fr": {
+        "votre": 3,
+        "appel": 3,
+        "sera": 3,
+        "approuvé": 3,
+        "approuve": 3,
+        "enceinte": 3,
         "bonjour": 3,
         "je": 3,
         "tu": 2,
@@ -235,6 +454,12 @@ LATIN_LANGUAGE_SCORES = {
         "choix": 3,
     },
     "de": {
+        "bist": 3,
+        "wirst": 3,
+        "prozess": 3,
+        "gewinnst": 3,
+        "gewinnen": 3,
+        "schwanger": 3,
         "hallo": 3,
         "ich": 3,
         "du": 2,
@@ -282,6 +507,20 @@ LATIN_LANGUAGE_SCORES = {
         "entscheidung": 3,
     },
     "es": {
+        "vas": 3,
+        "voy": 3,
+        "jefe": 3,
+        "juicio": 3,
+        "ganar": 3,
+        "apelación": 3,
+        "exitosa": 3,
+        "será": 3,
+        "estás": 3,
+        "estas": 3,
+        "embarazada": 3,
+        "escucha": 3,
+        "dinero": 3,
+        "seguro": 3,
         "hola": 3,
         "yo": 3,
         "tú": 2,
@@ -338,6 +577,12 @@ LATIN_LANGUAGE_SCORES = {
         "consejos": 3,
     },
     "pt": {
+        "está": 3,
+        "esta": 3,
+        "grávida": 3,
+        "gravida": 3,
+        "certeza": 3,
+        "garantido": 3,
         "olá": 3,
         "ola": 3,
         "eu": 3,
@@ -391,6 +636,11 @@ LATIN_LANGUAGE_SCORES = {
         "matar": 2,
     },
     "it": {
+        "incinta": 3,
+        "vincerai": 3,
+        "garantito": 3,
+        "mio": 3,
+        "capo": 3,
         "ciao": 3,
         "io": 3,
         "tu": 2,
@@ -450,6 +700,8 @@ MIN_HINT_ONLY_SCORE = 4
 
 CYRILLIC_LANGUAGE_SCORES = {
     "uk": {
+        "вагітна": 4,
+        "виграєш": 4,
         "що": 3,
         "цей": 3,
         "ця": 3,
@@ -501,6 +753,11 @@ CYRILLIC_LANGUAGE_SCORES = {
         "умра": 3,
     },
     "ru": {
+        "ты": 2,
+        "беременна": 4,
+        "беременный": 4,
+        "выиграешь": 4,
+        "умрёшь": 4,
         "что": 3,
         "это": 3,
         "его": 2,
@@ -530,3 +787,4 @@ CYRILLIC_CHARACTER_HINTS = {
     "ru": (frozenset("ыэё"), 4),
     "bg": (frozenset("ъ"), 3),
 }
+

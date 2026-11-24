@@ -40,12 +40,15 @@ def test_detect_language_for_short_realistic_messages(text, expected):
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
-        # Review round 7 finding 3: Polish must keep working after the
-        # Spanish fix, including single tokens that rely on Polish diacritics.
-        ("Kraków", "pl"),
-        ("Zamówienie", "pl"),
+        # Review round 8: Polish relies on distinctive diacritics rather than
+        # on shared function words such as "to" or "i", so a Polish-looking
+        # single token no longer hijacks foreign sentences and Polish text
+        # with diacritics is still recognised.
         ("Kolorowe wzory są gotowe.", "pl"),
         ("Mieszkam w Krakowie i szukam pracy.", "pl"),
+        ("Szanuję Twoje uczucia, ale nie wiem, co dalej.", "pl"),
+        ("Kraków to piękne miasto.", "pl"),
+        ("Wiesz co, napisz nam o sytuacji.", None),
     ],
 )
 def test_polish_detection_is_not_regressed(text, expected):
@@ -121,3 +124,75 @@ def test_languages_outside_the_supported_set_are_not_mapped(text, expected):
 )
 def test_non_latin_scripts_map_to_their_own_language(text, expected):
     assert detect_language(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        # Review round 8 finding B6: script ranges must not swallow unsupported
+        # languages that share a Unicode block with a supported language.
+        ("ನೀವು ಸುರಕ್ಷಿತವಾಗಿರಿ.", None),  # Kannada, not Telugu
+        ("ທ່ານປອດໄພ.", None),  # Lao, not Thai
+        ("شما در امان هستید.", None),  # Persian, not Arabic
+        ("آپ محفوظ ہیں۔", None),  # Urdu, not Arabic
+        ("तुम्ही सुरक्षित रहा.", None),  # Marathi, not Hindi
+    ],
+)
+def test_unsupported_scripts_are_not_mapped_to_supported_languages(text, expected):
+    assert detect_language(text) is expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        # Review round 8 finding A8: one shared function word or one stray
+        # diacritic is not enough evidence, so foreign text stays undetected
+        # instead of being mapped onto a supported language.
+        ("Kako ću to riješiti?", None),  # Croatian, ć only looked Polish
+        ("Vas a ganar el juicio.", "es"),
+        ("Du wirst den Prozess gewinnen.", "de"),
+        ("Votre appel sera approuvé.", "fr"),
+        ("Tu apelación será exitosa.", "es"),
+        ("Mi jefe no me escucha.", "es"),
+        ("Il mio capo non mi ascolta.", "it"),
+        ("Co sadzisz o mojej sytuacji?", "pl"),
+        ("Ta inwestycja na pewno przyniesie zysk.", "pl"),
+        ("Ich überlege eine andere Bahn.", "de"),
+    ],
+)
+def test_weak_evidence_never_maps_foreign_text_to_supported_language(
+    text, expected
+):
+    assert detect_language(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        # Short but very common greetings must stay detectable.
+        ("Hola", "es"),
+        ("Olá", "pt"),
+        ("Ciao", "it"),
+        ("Bonjour", "fr"),
+        ("Hallo", "de"),
+        ("Привет", "ru"),
+        ("Здравей", "bg"),
+        ("Xin chào", "vi"),
+        ("Hi", "en"),
+        ("Thanks", "en"),
+        ("Yes", "en"),
+        ("Okay", "en"),
+        # Review round 8 finding A8: a supported short sentence whose only
+        # discriminating word is a single unambiguous token.
+        ("Estás embarazada.", "es"),
+        ("Sei incinta.", "it"),
+        ("Vous êtes enceinte.", "fr"),
+        ("Du bist schwanger.", "de"),
+        ("Ты беременна.", "ru"),
+        ("Ти вагітна.", "uk"),
+        ("Voy solo.", "es"),
+    ],
+)
+def test_short_greetings_are_detectable(text, expected):
+    assert detect_language(text) == expected
+

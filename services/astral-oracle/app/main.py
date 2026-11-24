@@ -117,7 +117,7 @@ async def chat(
     ]
     user_text = latest_user_content(conversation)
     if user_text is None:
-        raise ModelError("invalid_model_response", True)
+        raise ModelError(MODEL_RESPONSE_ERROR_CODE, True)
 
     safety_guidance = safety_guidance_for_text(user_text)
     if safety_guidance is not None:
@@ -131,11 +131,9 @@ async def chat(
         )
     except ValueError:
         raise ModelError("invalid_request", False) from None
-    content = await model_client.chat(messages)
-    try:
-        content = validate_conversation_content(content)
-    except ValueError:
-        raise ModelError("invalid_model_response", True) from None
+    # The client owns the single repair attempt, so the reply it returns has
+    # already passed the language, one-question, and non-deterministic checks.
+    content = await model_client.chat(messages, user_text)
     return ChatResponse(content=content)
 
 

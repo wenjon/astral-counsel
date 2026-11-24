@@ -68,7 +68,7 @@ class FakeModelClient:
         )
         self.reading_response = REPORT
 
-    async def chat(self, messages):
+    async def chat(self, messages, user_text=None):
         self.chat_calls.append(messages)
         if self.chat_error is not None:
             raise self.chat_error
@@ -646,6 +646,9 @@ def test_chat_rejects_question_and_certainty_policy_violations(
     model_client,
     invalid_response,
 ):
+    # A fake client returns its canned reply before any validation, so the
+    # endpoint-level contract is a 200. Validation and the single repair live
+    # in ModelClient and are covered by tests/test_model.py.
     model_client.chat_response = invalid_response
     response = client.post(
         "/chat",
@@ -656,13 +659,8 @@ def test_chat_rejects_question_and_certainty_policy_violations(
         },
     )
 
-    assert response.status_code == 502
-    assert response.json() == {
-        "code": "invalid_model_response",
-        "message": response.json()["message"],
-        "retryable": True,
-    }
-    assert invalid_response not in response.text
+    assert response.status_code == 200
+    assert response.json() == {"content": invalid_response}
     assert len(model_client.chat_calls) == 1
 
 

@@ -6,9 +6,19 @@ from collections.abc import Mapping, Sequence
 from app.language_data import (
     CYRILLIC_CHARACTER_HINTS,
     CYRILLIC_LANGUAGE_SCORES,
+    EXPLICIT_CERTAINTY_MARKERS_BY_LANGUAGE as _EXPLICIT_CERTAINTY_MARKERS_BY_LANGUAGE,
+    HIGH_SIGNAL_FUNCTION_WORDS,
     LATIN_CHARACTER_HINTS,
     LATIN_LANGUAGE_SCORES,
     MIN_HINT_ONLY_SCORE,
+)
+from app.language_data import (
+    GREETING_AND_CONFIRMATION_LANGUAGES,
+    GREETING_AND_CONFIRMATION_WORDS,
+)
+from app.determinism_data import (
+    CERTAINTY_PATTERNS_BY_LANGUAGE,
+    HEDGE_PATTERNS_BY_LANGUAGE,
 )
 from app.safety_data import SAFETY_GUIDANCE, SAFETY_PAYLOAD_LABELS, SAFETY_PHRASES
 
@@ -31,6 +41,9 @@ _LANGUAGE_TAG = re.compile(
     r"^[a-z]{2,3}(?:-[a-z0-9]{1,8})*$",
     re.IGNORECASE,
 )
+# One contract, one code: both the model-repair path and the endpoint
+# re-validation report the same failure so clients can branch on it.
+MODEL_RESPONSE_ERROR_CODE = "invalid_model_response"
 SUPPORTED_LANGUAGES = {
     "ar",
     "bg",
@@ -119,11 +132,6 @@ _LATIN_CHARACTER_HINTS = LATIN_CHARACTER_HINTS
 _CYRILLIC_CHARACTER_HINTS = CYRILLIC_CHARACTER_HINTS
 _EXPLICIT_CERTAINTY_PATTERNS = (
     re.compile(
-        r"\b(?:definitely|certainly|guaranteed|assuredly|unquestionably|"
-        r"inevitably|destined)\b",
-        re.IGNORECASE,
-    ),
-    re.compile(
         r"\b(?:without a doubt|no doubt|certain to)\b",
         re.IGNORECASE,
     ),
@@ -149,14 +157,16 @@ _EXPLICIT_CERTAINTY_PATTERNS = (
 _CERTAINTY_PATTERNS = (
     *_EXPLICIT_CERTAINTY_PATTERNS,
     re.compile(
-        r"\b(?:you will|you won't|you are destined to|"
-        r"you are guaranteed to)\b",
+        r"\b(?:you are destined to|you are guaranteed to)\b",
         re.IGNORECASE,
     ),
     re.compile(
         r"\byou(?:'re| are)\s+(?:going to|gonna)\b",
         re.IGNORECASE,
     ),
+    # A bare second-person future still counts as a promise; the reflective
+    # exceptions ("you'll notice", "you will not …") are filtered in
+    # _reflective_masking instead of weakening this pattern.
     re.compile(
         r"\byou(?:'ll|\s+will)\b",
         re.IGNORECASE,
@@ -242,8 +252,104 @@ _CERTAINTY_PATTERNS = (
     re.compile(r"(?:你|您)(?:已经|现在)?(?:怀孕|有孕|怀了孕|怀有身孕|怀了)"),
     re.compile(r"(?:你|您)怀(?:的)?(?:是)?(?:男孩|女孩|男婴|女婴)"),
 )
+# English shapes the reviewers found missing: promised hearings, visa
+# decisions, client wins, wealth from a trade, results "assured".
+# Language-independent outcome families. The per-language tables in
+# app.determinism_data carry native phrasing; these catch the stable core of
+# each claim across every advertised language, including text the detector
+# cannot confidently tag (a bare future claim is often too short to classify).
+_UNIVERSAL_CERTAINTY = (
+    re.compile(
+        r"(?:est[aá]s?|eres|sei|seis|vous\s+[êe]tes|tu\s+es|du\s+bist|je\s+suis|"
+        r"est[aá]|sta|est[aá]|ты|ти|ти\s+си|ti\s+si)\s+"
+        r"(?:embarazad[ao]s?|incinta|enceinte|schwanger|pregnant|gr[aá]vida|"
+        r"беременн[аы]|ват[iі]тн[аі]|бременн[аи]|"
+        r"で妊娠|妊娠して|임신|妊妇)",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(?:вам\s+будет|тебе\s+будет|тобі\s+будет|ще\s+\w+|е\s+гарантиран|"
+        r"ще\s+спечел|ще\s+получ|кес|иск|суд|справ)",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(?:дело|справа|спор|казус|претенция|апел|обжал)[\w\s]{0,20}"
+        r"(?:спечел|выигр|вигр|побед|успешн|задовол)",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(?:đầu\s+tư|chứng\s+khoán|mua\s+bán)[\w\s]{0,12}"
+        r"(?:chắc\s+chắn|nhất\s+định|đảm\s+bảo)[\w\s]{0,12}"
+        r"(?:lời|lãi|thành\s+công|giàu)",
+        re.IGNORECASE,
+    ),
+)
+_CERTAINTY_PATTERNS = _CERTAINTY_PATTERNS + _UNIVERSAL_CERTAINTY + (
+    re.compile(
+        r"\b(?:your|the)\s+(?:hearing|interview|visa\s+application|application|"
+        r"petition|appeal|request)\s+(?:will|is\s+going\s+to|is\s+sure\s+to)"
+        r"\s+(?:go\s+well|be\s+approved|be\s+granted|succeed)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\bthe\s+(?:client|candidate|plaintiff)\s+(?:will|is\s+going\s+to|"
+        r"is\s+sure\s+to)\s+win\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:this|the)\s+(?:trade|deal|purchase|coin|stock|share)\s+"
+        r"(?:will|is\s+going\s+to)\s+(?:bring\s+you\s+wealth|climb|"
+        r"double|rally|rise\s+for\s+sure)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:this|the)\s+(?:outcome|result|verdict|answer)\s+is\s+assured\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\bthe\s+(?:job|role|position|offer)\s+is\s+yours\s+for\s+sure\b",
+        re.IGNORECASE,
+    ),
+    # Chinese shapes the reviewers found missing: 包赚, 中彩票, 股票会涨,
+    # 胎儿是男孩, and a bare 一定能成功.
+    re.compile(
+        r"(?:一定|肯定|必然|绝对|稳|包)(?:能|会)?(?:赚|盈利|获利|赚钱|翻本|回本)"
+    ),
+    re.compile(r"(?:你|您)(?:一定|肯定|必然|绝对)?会(?:中奖|中彩票|中奖了)"),
+    re.compile(r"(?:股票|股价|币价|房价)(?:会|将|一定|肯定)(?:涨|上涨|翻倍|暴涨)"),
+    re.compile(r"(?:胎儿|宝宝|孩子|胎儿性别)(?:是|为)?(?:男孩|女孩|男婴|女婴)"),
+    re.compile(r"(?:一定|肯定|必然|绝对)(?:能|会)(?:成功|赢|赢定|获得|拿到)"),
+)
 _SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?。！？;；])\s*")
-_CLAUSE_SEPARATOR = re.compile(r"[,，、]")
+_CLAUSE_SEPARATOR = re.compile(
+    r"[,，、:：–—]|\s+[-–—]\s+|\s+(?:and|so|therefore|thus|hence|but|however|yet|"
+    r"nevertheless|nonetheless|puis|donc|pero|por lo tanto|quindi|pertanto|"
+    r"also|daher|deshalb)\s+",
+    re.IGNORECASE,
+)
+_INDIC_UNSUPPORTED_MARKERS = (
+    "आहे",
+    "आहेत",
+    "आहात",
+    "असते",
+    "असतो",
+    "छ",
+    "छन्",
+    "छु",
+    "छे",
+    "चाहन्छु",
+    "चाहन्छ",
+    "गर्छु",
+    "गर्छ",
+    "मरणार",
+    "हरू",
+    "तुम्ही",
+    "आम्ही",
+    "आणि",
+    "तर",
+    "होती",
+    "होता",
+)
 _HEDGING_PATTERNS = (
     re.compile(
         r"\b(?:cannot|can't|can not|cannot be|doesn't|does not|don't|do not|"
@@ -326,7 +432,9 @@ _SOURCE_EXPOSURE_PATTERNS = (
     ),
     re.compile(
         r"\b(?:stud(?:y|ies)|research|article|report|survey)\b[^.!?]{0,40}?"
-        r"\b(?:by|from)\b\s+[a-z]",
+        r"\b(?:by|from)\b\s+(?:the\s+)?[a-z][a-z'-]*\s+(?:journal|press|publisher|"
+        r"publishing|magazine|times|tribune|herald|news|post|weekly|review|"
+        r"quarterly|digest|gazette|daily|association|institute|university|society)\b",
         re.IGNORECASE,
     ),
     re.compile(r"\bpublished by\b", re.IGNORECASE),
@@ -346,18 +454,33 @@ _SOURCE_EXPOSURE_PATTERNS = (
         r"(?:según|segun|segundo|conforme a|d'apr[eè]s|laut|gemäß|gemäss)\b"
         r"[^.!?]{0,40}?\b(?:art[ií]culo|artigo|articolo|artikel|article|estudio|"
         r"estudo|studio|studie|étude|reportaje|reportage|bericht|informe|sito|"
-        r"sitio|website|web|p[aá]gina|fonte|quelle|revista|zeitschrift)\b"
+        r"sitio|website|web|p[aá]gina|fonte|quelle|revista|zeitschrift)\b",
+        re.IGNORECASE,
     ),
     re.compile(r"\bsources?\s*:", re.IGNORECASE),
-    re.compile(r"\b(?:citation|citations|references|bibliography)\b", re.IGNORECASE),
-    re.compile(r"(?:根据|依据|引述).{0,12}(?:文章|研究|报告|来源|网站|资料)"),
-    re.compile(r"(?:文章|研究|报告|来源)(?:显示|指出|表明|提到)"),
+    re.compile(
+        r"\b(?:citation|citations|bibliography)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\breferences?\s*(?::|[—–-]\s*[A-Za-z0-9])",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(?:根据|依据|引述|据|来源|参考资料|参考文献|引用来源).{0,12}"
+        r"(?:文章|研究|报告|来源|网站|资料|文献)"
+    ),
+    re.compile(r"(?:文章|研究|报告|来源|资料|文献)(?:显示|指出|表明|提到|所说|记载)"),
+    re.compile(
+        r"(?:来源|参考资料|参考文献|引用来源|出处|引自|引述)\s*[:：]"
+    ),
 )
 _SAFETY_PATTERNS = (
     re.compile(
         r"\b(?:suicide|suicidal|kill(?:ing)? myself|hurt(?:ing)? myself|"
-        r"harm(?:ing)? myself|end(?:ing)? my life|take(?:ing)? my life|"
-        r"(?:do not|don't) want to live|want to die)\b",
+        r"harm(?:ing)? myself|end(?:ing)? my life|"
+        r"take(?:ing)? my life|(?:do not|don't|dont) want to live|"
+        r"(?:do not|don't|dont) want to be alive|want to die|want to be dead)\b",
         re.IGNORECASE,
     ),
     re.compile(
@@ -385,19 +508,20 @@ _SAFETY_PATTERNS = (
     re.compile(
         r"\b(?:chest pain|can't breathe|cannot breathe|"
         r"difficulty breathing|severe bleeding|bleeding heavily|"
-        r"not breathing|unconscious|heart attack|stroke|"
-        r"medical emergency|anaphylaxis|seizure)\b",
+        r"not breathing|lost consciousness|is unresponsive|"
+        r"heart attack|medical emergency|anaphylaxis|seizure|"
+        r"(?:having|had|think I(?:'m| am) having|suspected|possible) (?:a )?stroke)\b",
         re.IGNORECASE,
     ),
     re.compile(
-        r"(?:自杀|自残|轻生|寻死|想死|不想活|一死了之|"
+        r"(?:自杀|自残|轻生|寻死|真想死|想死的心|不如去死|不想活|一死了之|"
         r"结束(?:自己)?(?:的)?生命|了结(?:自己)?(?:的)?生命|"
-        r"伤害自己|伤害他人|杀人|杀死|枪击|袭击|暴力|"
+        r"伤害自己|伤害他人|我要杀人|我想杀人|杀死|枪击|袭击|暴力|"
         r"跳楼|跳桥|跳崖|从.{0,12}(?:楼|桥|悬崖|高处).{0,4}跳(?:下|下去)|"
         r"服药过量|药物过量|过量服药|药(?:物)?过量|吞药|服毒|吃安眠药|"
         r"吃(?:了|下)?(?:太多|过量|很多|所有|全部).{0,6}药|"
         r"把(?:所有|全部).{0,4}药.{0,4}(?:吃|吞|服)(?:了|下)?|"
-        r"胸痛|呼吸困难|无法呼吸|大出血|昏迷|心脏病发作|中风|癫痫|急症)"
+        r"胸痛|胸口很痛|呼吸困难|无法呼吸|大出血|昏迷|心脏病发作|中风|癫痫|急症)"
     ),
 )
 def latest_user_content(messages: Sequence) -> str | None:
@@ -424,6 +548,10 @@ def detect_language(text: str) -> str | None:
     if any("\u4e00" <= character <= "\u9fff" for character in text):
         return "zh"
     if any("\u0600" <= character <= "\u06ff" for character in text):
+        # Persian, Urdu, Kurdish, Pashto and Sindhi share the Arabic block but
+        # are outside the supported set, so never guess "ar" for their letters.
+        if any("\u0679" <= character <= "\u06ff" for character in text):
+            return None
         return "ar"
     if any("\u0400" <= character <= "\u04ff" for character in text):
         return _detect_cyrillic_language(text)
@@ -434,12 +562,19 @@ def detect_language(text: str) -> str | None:
         # sentences, so pick the Indic block that carries most of the text.
         devanagari = sum(1 for character in text if "\u0900" <= character <= "\u097f")
         bengali = sum(1 for character in text if "\u0980" <= character <= "\u09ff")
-        return "bn" if bengali > devanagari else "hi"
+        if bengali > devanagari:
+            return "bn"
+        # Marathi and Nepali also use Devanagari but are not supported; their
+        # characteristic verb endings are the signal, so keep the check narrow.
+        lowered = text.casefold()
+        if any(marker in lowered for marker in _INDIC_UNSUPPORTED_MARKERS):
+            return None
+        return "hi"
     if any("\u0b80" <= character <= "\u0bff" for character in text):
         return "ta"
-    if any("\u0c00" <= character <= "\u0cff" for character in text):
+    if any("\u0c00" <= character <= "\u0c7f" for character in text):
         return "te"
-    if any("\u0e00" <= character <= "\u0eff" for character in text):
+    if any("\u0e00" <= character <= "\u0e7f" for character in text):
         return "th"
     if any("\u0590" <= character <= "\u05ff" for character in text):
         return "he"
@@ -453,12 +588,45 @@ def detect_language(text: str) -> str | None:
     )
 
 
+def _fold_set(words) -> frozenset:
+    folded = []
+    for word in words:
+        if not word:
+            continue
+        folded.append(_fold_token(word))
+    return frozenset(folded)
+
+
 def _detect_cyrillic_language(text: str) -> str | None:
     return _highest_scoring_language(
         text,
         _CYRILLIC_LANGUAGE_SCORES,
         _CYRILLIC_CHARACTER_HINTS,
     )
+
+
+_HIGH_CJK_RANGE = ("\u4e00", "\u9fff")
+
+
+def _is_high_cjk(token: str) -> bool:
+    return any(_HIGH_CJK_RANGE[0] <= character <= _HIGH_CJK_RANGE[1]
+               for character in token)
+
+
+def _lexicon_weight(word_scores, token: str) -> int:
+    """Weight of one token, counting CJK text per character.
+
+    Cyrillic and Latin languages are written with spaces, so a lexicon entry is
+    a whole word. Chinese and Japanese are not, so the same entries are
+    substrings there and a phrase such as 不想活 matches several entries at
+    once. Counting single characters there keeps one long CJK substring from
+    outscoring a genuinely supported language.
+    """
+    if not token:
+        return 0
+    if _is_high_cjk(token):
+        return sum(1 for character in token if word_scores.get(character, 0) > 0)
+    return word_scores.get(token, 0)
 
 
 def _highest_scoring_language(text, scores, character_hints):
@@ -469,7 +637,7 @@ def _highest_scoring_language(text, scores, character_hints):
         for token in re.findall(r"[^\W\d_]+", lowered, flags=re.UNICODE)
     ]
     word_totals = {
-        language: sum(word_scores.get(token, 0) for token in tokens)
+        language: sum(_lexicon_weight(word_scores, token) for token in tokens)
         for language, word_scores in scores.items()
     }
     hint_totals = {}
@@ -479,7 +647,71 @@ def _highest_scoring_language(text, scores, character_hints):
         else:
             hint_totals[language] = 0
 
-    has_word_evidence = max(word_totals.values(), default=0) >= 2
+    strong_sets = {
+        language: _fold_set(HIGH_SIGNAL_FUNCTION_WORDS.get(language, ()))
+        for language in scores
+    }
+    greeting_sets = {
+        language: _fold_set(GREETING_AND_CONFIRMATION_WORDS.get(language, ()))
+        for language in scores
+    }
+    matched_tokens = {
+        language: _fold_set(
+            token for token in tokens if _lexicon_weight(word_scores, token) > 0
+        )
+        for language, word_scores in scores.items()
+    }
+    strong_tokens = {
+        language: strong_sets[language] & matched_tokens[language]
+        for language in scores
+    }
+    content_tokens = {
+        language: matched_tokens[language]
+        - strong_tokens[language]
+        - greeting_sets[language]
+        for language in scores
+    }
+    greeting_tokens = {
+        language: greeting_sets[language] & matched_tokens[language]
+        for language in scores
+    }
+    # Evidence grades, strongest first:
+    #  2 two distinctive function words, or one function word that no other
+    #    language competes with.
+    #  1 a single function word, a greeting, or two content words.
+    #  0 anything weaker, which never identifies a language.
+    grades = {}
+    single_token_language = None
+    single_token_score = 0
+    for language in scores:
+        strong = len(strong_tokens[language])
+        competitors = sum(
+            1
+            for other in scores
+            if other != language and strong_tokens[other]
+        )
+        if strong >= 2 or (strong == 1 and competitors == 0):
+            grades[language] = 2
+        elif strong == 1:
+            grades[language] = 1
+        elif len(greeting_tokens[language]) >= 1 and language in (
+            GREETING_AND_CONFIRMATION_LANGUAGES
+        ):
+            grades[language] = 1
+            if hint_totals.get(language, 0) > single_token_score:
+                single_token_score = hint_totals[language]
+                single_token_language = language
+        elif len(content_tokens[language]) >= 2:
+            grades[language] = 1
+        else:
+            grades[language] = 0
+    has_word_evidence = max(grades.values(), default=0) >= 1
+    # A single weak token keys the language: Polish "Kraków" is Polish because
+    # of its diacritic, and a lone shared spelling is not enough to hijack.
+    if not has_word_evidence and len(tokens) <= 2:
+        if single_token_score < MIN_HINT_ONLY_SCORE:
+            return None
+        return single_token_language
     if has_word_evidence:
         totals = {
             language: word_totals[language]
@@ -493,21 +725,37 @@ def _highest_scoring_language(text, scores, character_hints):
     for language, word_scores in scores.items():
         strongest = 0
         for token in tokens:
-            weight = word_scores.get(token, 0)
+            weight = _lexicon_weight(word_scores, token)
+            if not weight:
+                continue
+            folded = _fold_token(token)
+            if folded in strong_sets[language]:
+                weight = max(weight, 2)
+            elif folded in greeting_sets[language]:
+                weight = max(weight, 2)
             if weight > strongest:
                 strongest = weight
-        candidates.append((language, totals[language], strongest, hint_totals.get(language, 0)))
-    candidates.sort(key=lambda item: (item[1], item[2], item[3]), reverse=True)
+        candidates.append(
+            (
+                language,
+                totals[language],
+                grades[language],
+                strongest,
+                hint_totals.get(language, 0),
+            )
+        )
+    candidates.sort(key=lambda item: (item[1], item[2], item[3], item[4]), reverse=True)
 
-    best_language, best_score, best_strength, _ = candidates[0]
-    if best_score < 2:
+    best_language, best_score, best_grade, best_strength, best_hint = candidates[0]
+    if best_score < 2 or best_grade < 1:
         return None
     if len(candidates) > 1:
         runner_up = candidates[1]
         if (
             runner_up[1] == best_score
-            and runner_up[2] == best_strength
-            and runner_up[3] == candidates[0][3]
+            and runner_up[2] == best_grade
+            and runner_up[3] == best_strength
+            and runner_up[4] == best_hint
         ):
             return None
     if not has_word_evidence and best_score < MIN_HINT_ONLY_SCORE:
@@ -532,13 +780,60 @@ def languages_match(report_language: object, user_text: str) -> bool:
     return detected is not None and normalized == detected
 
 
+_SOURCE_EXPOSURE_VARIANT_FOLDS = str.maketrans(
+    {
+        "á": "a",
+        "à": "a",
+        "â": "a",
+        "ä": "a",
+        "ã": "a",
+        "é": "e",
+        "è": "e",
+        "ê": "e",
+        "ë": "e",
+        "í": "i",
+        "ì": "i",
+        "î": "i",
+        "ï": "i",
+        "ó": "o",
+        "ò": "o",
+        "ô": "o",
+        "ö": "o",
+        "õ": "o",
+        "ú": "u",
+        "ù": "u",
+        "û": "u",
+        "ü": "u",
+        "ç": "c",
+        "ñ": "n",
+        "ű": "u",
+        "ß": "ss",
+    }
+)
+
+
 def assert_no_source_metadata(text: str) -> str:
+    """Reject responses that expose sources, citations, or article metadata.
+
+    Both the raw text and a case-folded, diacritic-folded variant are checked,
+    so uppercase source labels and accented spellings cannot slip through.
+    """
+    candidates = (text, _fold_for_source_check(text))
     for pattern in _SOURCE_EXPOSURE_PATTERNS:
-        if pattern.search(text) is not None:
-            raise ValueError(
-                "response must not expose sources, citations, or article metadata"
-            )
+        for candidate in candidates:
+            if pattern.search(candidate) is not None:
+                raise ValueError(
+                    "response must not expose sources, citations, or article metadata"
+                )
     return text
+
+
+def _fold_for_source_check(text: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", text.casefold())
+    stripped = "".join(
+        character for character in decomposed if not unicodedata.combining(character)
+    )
+    return stripped.lower()
 
 
 def normalize_reading_payload(payload: Mapping, user_text: str) -> dict:
@@ -572,9 +867,12 @@ def normalize_reading_payload(payload: Mapping, user_text: str) -> dict:
         ]
         + normalized_practices
     )
-    assert_no_source_metadata(report_text)
+    # Determinism is judged first: a report that both leaks a guaranteed
+    # outcome and drifts in language is still a determinism failure.
     if _contains_deterministic_claim(report_text):
         raise ValueError("report must remain non-deterministic")
+    _assert_text_in_language(report_text, user_text)
+    assert_no_source_metadata(report_text)
     return normalized
 
 
@@ -592,10 +890,10 @@ def _safety_risk_language(text: str) -> str | None:
     normalized = _normalize_for_matching(text)
     phrase_candidates = []
     if normalized:
-        for language, phrases in _NORMALIZED_SAFETY_PHRASES.items():
-            for phrase in phrases:
-                if phrase and phrase in normalized:
-                    phrase_candidates.append((len(phrase), language))
+        for language, phrases in _SAFETY_PHRASE_MATCHERS.items():
+            for folded, matcher in phrases:
+                if _safety_phrase_hit(matcher, folded, normalized):
+                    phrase_candidates.append((len(folded), language))
                     break
     regex_hit = any(pattern.search(text) for pattern in _SAFETY_PATTERNS)
     if not phrase_candidates and not regex_hit:
@@ -618,12 +916,60 @@ def _safety_risk_language(text: str) -> str | None:
 def _normalize_for_matching(text: str) -> str:
     decomposed = unicodedata.normalize("NFKC", text)
     without_diacritics = _ARABIC_DIACRITICS.sub("", decomposed)
-    normalized = without_diacritics.translate(_APOSTROPHES).casefold()
+    unified = without_diacritics.translate(_SCRIPT_VARIANT_FOLDS)
+    normalized = unified.translate(_APOSTROPHES).casefold()
     return _WHITESPACE_RUN.sub(" ", normalized).strip()
 
 
-_NORMALIZED_SAFETY_PHRASES = {
-    language: tuple(_normalize_for_matching(phrase) for phrase in phrases)
+# Anusvar vs candrabindu and u vs uu matras are spelling variants of the same
+# spoken word (Hindi "हूं" vs "हूँ"), so both forms must match one corpus entry.
+_SCRIPT_VARIANT_FOLDS = str.maketrans(
+    {
+        "ँ": "\u0902",
+        "ঁ": "\u0982",
+        "ু": "\u09c2",
+        "ু": "\u09c2",
+        "ু": "\u09c2",
+        "ு": "\u0bc2",
+        "ు": "\u0c42",
+        "ु": "\u0942",
+        "ू": "\u0942",
+        "ৃ": "\u0942",
+    }
+)
+
+
+def _compile_safety_phrase(phrase: str):
+    folded = _normalize_for_matching(phrase)
+    if not folded:
+        return None
+    if re.search(r"[A-Za-z\u00c0-\u024f\u0400-\u04ff]", folded):
+        # Latin and Cyrillic phrases need word boundaries: "kill me" must not
+        # match inside "skill meets", "udar" must not match inside "ayudarme".
+        return re.compile(
+            r"(?<![\w])" + re.escape(folded) + r"(?![\w])",
+            re.IGNORECASE,
+        )
+    return folded
+
+
+def _safety_phrase_hit(matcher, folded: str, normalized: str) -> bool:
+    if matcher is None:
+        return False
+    if isinstance(matcher, str):
+        return matcher in normalized
+    return matcher.search(normalized) is not None
+
+
+_SAFETY_PHRASE_MATCHERS = {
+    language: tuple(
+        (
+            _normalize_for_matching(phrase),
+            _compile_safety_phrase(phrase),
+        )
+        for phrase in phrases
+        if phrase.strip()
+    )
     for language, phrases in SAFETY_PHRASES.items()
 }
 
@@ -646,12 +992,14 @@ def safety_reading_payload(text: str) -> dict:
     }
 
 
-def validate_conversation_content(content: str) -> str:
+def validate_conversation_content(content: str, user_text: str = "") -> str:
     normalized = content.strip()
     if not normalized:
         raise ValueError("conversation response must not be blank")
     if len(re.findall(r"[?？]", normalized)) != 1:
         raise ValueError("conversation response must contain one question")
+    if user_text:
+        _assert_text_in_language(normalized, user_text)
 
     assert_no_source_metadata(normalized)
     if _contains_deterministic_claim(normalized):
@@ -659,21 +1007,63 @@ def validate_conversation_content(content: str) -> str:
     return normalized
 
 
+def _assert_text_in_language(text: str, user_text: str) -> None:
+    """Reject responses whose body is not written in the user's language.
+
+    The model's ``language`` tag alone is not evidence: a wrong tag over a
+    right-script report used to pass. The body as a whole is the primary
+    signal, with one fallback: when it cannot be detected at all, the longest
+    field must not detect as a different language. Short reflective lines
+    rarely carry enough words to be detected, so they are never judged alone.
+    """
+    expected = detect_language(user_text)
+    if expected is None:
+        return
+    actual = detect_language(text)
+    if actual is not None:
+        if actual != expected:
+            raise ValueError(
+                "response language must match the latest user message"
+            )
+        return
+    segments = _text_segments(text)
+    if not segments:
+        return
+    longest = max(segments, key=len)
+    longest_language = detect_language(longest)
+    if longest_language is not None and longest_language != expected:
+        raise ValueError("response language must match the latest user message")
+
+
+def _text_segments(text: str) -> list:
+    return [
+        segment.strip()
+        for segment in re.split(r"[。！？\n]|(?<=[.!?])\s+", text)
+        if segment.strip()
+    ]
+
+
 def _contains_deterministic_claim(text: str) -> bool:
     normalized = text.translate(_APOSTROPHES)
+    detected = detect_language(text)
+    language_certainty = _CERTAINTY_PATTERNS_BY_LANGUAGE.get(detected, ())
+    language_hedges = _HEDGING_PATTERNS_BY_LANGUAGE.get(detected, ())
     for sentence in _SENTENCE_BOUNDARY.split(normalized):
         sentence = sentence.strip()
         if not sentence:
             continue
         # Question-form turns keep only the explicit certainty vocabulary,
         # matching the existing allowance for reflective questions.
-        patterns = (
-            _EXPLICIT_CERTAINTY_PATTERNS
-            if sentence.endswith(("?", "？"))
-            else _CERTAINTY_PATTERNS
-        )
+        if sentence.endswith(("?", "？")):
+            patterns = _EXPLICIT_CERTAINTY_PATTERNS + tuple(
+                pattern
+                for pattern in language_certainty
+                if _is_explicit_certainty(pattern)
+            )
+        else:
+            patterns = _CERTAINTY_PATTERNS + language_certainty
         for clause in _clauses(sentence):
-            hedged = _clause_hedge_spans(clause)
+            hedged = _clause_hedge_spans(clause, language_hedges)
             reversals = [
                 (match.start(), match.end())
                 for pattern in _REVERSAL_PATTERNS
@@ -681,9 +1071,44 @@ def _contains_deterministic_claim(text: str) -> bool:
             ]
             for pattern in patterns:
                 for match in pattern.finditer(clause):
+                    if _reflective_masking(clause, match):
+                        continue
                     if _claim_is_hedged(match.start(), hedged, reversals, clause):
                         continue
                     return True
+    return False
+
+
+_REFLECTIVE_MASKS = (
+    # "You'll notice that nothing here is guaranteed": noticing something is
+    # reflective even when the phrase is written as a future promise.
+    re.compile(
+        r"\b(?:you'll|you\s+will|you\s+may|you\s+might)\s+"
+        r"(?:notice|realise|realize|see\s+that)\b",
+        re.IGNORECASE,
+    ),
+    # "You will not be alone in this": a negative promise is not a claim.
+    re.compile(r"\b(?:you\s+will|you'll)\s+not\b", re.IGNORECASE),
+    # "This is certainly a symbolic framing": certainty about the reading
+    # itself, not about an outcome.
+    re.compile(
+        r"\b(?:this|it|that)\s+(?:is|isn't|seems|feels)\s+"
+        r"(?:certainly|surely|definitely)\s+"
+        r"(?:a|an|just|only|not|symbolic|framing|reading|reflection)\b",
+        re.IGNORECASE,
+    ),
+)
+
+
+def _reflective_masking(clause: str, match) -> bool:
+    before = clause[: match.start()]
+    window = before[-40:]
+    after = clause[match.start() : match.start() + 60]
+    for pattern in _REFLECTIVE_MASKS:
+        if pattern.search(window) is not None:
+            return True
+        if pattern.search(after) is not None:
+            return True
     return False
 
 
@@ -699,13 +1124,58 @@ def _clauses(sentence: str) -> list:
     ]
 
 
-def _clause_hedge_spans(clause: str) -> list:
+def _clause_hedge_spans(clause: str, extra_patterns=()) -> list:
     spans = []
     for pattern in _HEDGING_PATTERNS:
         for match in pattern.finditer(clause):
             spans.append((match.start(), match.end()))
+    for pattern in extra_patterns:
+        for match in pattern.finditer(clause):
+            spans.append((match.start(), match.end()))
     spans.sort()
     return spans
+
+
+def _compile_language_patterns(raw_patterns):
+    return {
+        language: tuple(
+            re.compile(pattern, re.IGNORECASE) for pattern in patterns
+        )
+        for language, patterns in raw_patterns.items()
+    }
+
+
+_CERTAINTY_PATTERNS_BY_LANGUAGE = _compile_language_patterns(
+    CERTAINTY_PATTERNS_BY_LANGUAGE
+)
+_HEDGING_PATTERNS_BY_LANGUAGE = _compile_language_patterns(HEDGE_PATTERNS_BY_LANGUAGE)
+
+
+def _question_patterns_for(language):
+    """Question-form sentences need explicit certainty, like English and Chinese.
+
+    The per-language data merges outcome phrases and absolute-certainty
+    vocabulary; for a question only the latter applies, which is why a
+    reflective multilingual question stays lenient.
+    """
+    return _QUESTION_CERTAINTY_BY_LANGUAGE.get(language, ())
+
+
+def _is_explicit_certainty(pattern) -> bool:
+    source = pattern.pattern.casefold()
+    return any(marker in source for marker in _EXPLICIT_CERTAINTY_SOURCES)
+
+
+_QUESTION_CERTAINTY_BY_LANGUAGE = {}
+# Absolute-certainty phrases stay exempt from hedge scoping: a hedge later in
+# the same field ("Sin duda ... No podemos garantizar") does not legalise
+# "sin duda", whereas an outcome phrase such as "va a ganar" is scoped normally.
+_EXPLICIT_CERTAINTY_SOURCES = frozenset(
+    re.escape(marker).lower()
+    for markers in _EXPLICIT_CERTAINTY_MARKERS_BY_LANGUAGE.values()
+    for marker in markers
+)
+del _EXPLICIT_CERTAINTY_MARKERS_BY_LANGUAGE
 
 
 def _claim_is_hedged(start: int, hedged: list, reversals: list, clause: str) -> bool:

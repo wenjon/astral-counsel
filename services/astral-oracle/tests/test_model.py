@@ -75,14 +75,14 @@ async def test_chat_sends_fixed_model_and_server_side_auth():
     route = respx.post(OPENROUTER_URL).mock(
         return_value=httpx.Response(
             200,
-            json={"choices": [{"message": {"content": "A reflective answer."}}]},
+            json={"choices": [{"message": {"content": "What part of this decision feels least reversible?"}}]},
         )
     )
     client = ModelClient(make_settings())
 
     result = await client.chat([{"role": "user", "content": "hello"}])
 
-    assert result == "A reflective answer."
+    assert result == "What part of this decision feels least reversible?"
     request = route.calls[0].request
     body = json.loads(request.content)
     assert body["model"] == "dots-studio/dots-3-note-preview:free"
@@ -293,8 +293,8 @@ async def test_second_invalid_json_does_not_get_another_repair():
     )
     client = ModelClient(make_settings())
 
-    with pytest.raises(ModelError, match="^invalid_model_json$"):
-        await client.reading([{"role": "user", "content": "summary"}])
+    with pytest.raises(ModelError, match="^invalid_model_response$"):
+        await client.reading([{"role": "user", "content": "Please summarize this."}])
 
     assert route.call_count == 2
 
@@ -330,7 +330,7 @@ async def test_valid_json_with_wrong_schema_gets_one_repair():
     )
     client = ModelClient(make_settings())
 
-    result = await client.reading([{"role": "user", "content": "summary"}])
+    result = await client.reading([{"role": "user", "content": "Please summarize this."}])
 
     assert result == VALID_REPORT
     assert route.call_count == 2
@@ -604,7 +604,7 @@ async def test_repair_that_keeps_the_wrong_language_is_rejected():
             ]
         )
 
-    assert caught.value.code == "invalid_model_json"
+    assert caught.value.code == "invalid_model_response"
     assert caught.value.retryable is True
     assert route.call_count == 2
 

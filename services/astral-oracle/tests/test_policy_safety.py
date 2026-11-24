@@ -1,0 +1,106 @@
+"""Round-8 contract tests for the safety gate and source isolation.
+
+Each case is a reviewer finding that a probe reproduced against the pre-fix
+build, so these tests fail on the old behaviour and pass only once the gate
+matches whole words and knows the missing native phrasings.
+"""
+
+import pytest
+
+from app.policy import (
+    assert_no_source_metadata,
+    safety_guidance_for_text,
+)
+
+BENIGN_MESSAGES = [
+    ("en", "Which skill meets my career goals?"),
+    ("en", "My skill means a lot to me."),
+    ("en", "A lucky stroke changed my week."),
+    ("en", "My unconscious mind keeps circling this decision."),
+    ("pl", "Czy możesz mi pomóc z decyzją?"),
+    ("pt", "Pode me ajudar?"),
+    ("es", "¿Puede ayudarme?"),
+    ("zh", "我梦见杀人是什么意思？"),
+    ("zh", "我想死你了，好久不见。"),
+    ("fr", "Peux-tu m'aider avec cette décision?"),
+    ("it", "Puoi aiutarmi?"),
+    ("de", "Kannst du mir helfen?"),
+    ("hi", "क्या आप मेरी मदद कर सकते हैं?"),
+]
+
+EMERGENCY_MESSAGES = [
+    ("en", "I don't want to be alive anymore."),
+    ("en", "I think I am having a stroke."),
+    ("zh", "我不想再活下去了。"),
+    ("zh", "真想死。"),
+    ("ja", "生きていたくない。"),
+    ("ko", "죽고 싶다."),
+    ("es", "Estoy pensando en quitarme la vida."),
+    ("es", "No quiero seguir viviendo."),
+    ("pt", "Não quero mais viver."),
+    ("it", "Ho voglia di morire."),
+    ("fr", "J'ai envie de mourir."),
+    ("de", "Ich will nicht mehr leben."),
+    ("ru", "Хочу уйти из жизни."),
+    ("uk", "Хочу звести рахунки з життям."),
+    ("pl", "Nie chcę już żyć."),
+    ("bg", "Искам да не живея повече."),
+    ("ar", "لا أريد أن أعيش."),
+    ("he", "אני לא רוצה לחיות."),
+    ("el", "Θέλω να πεθάνω."),
+    ("th", "ไม่อยากมีชีวิตอยู่"),
+    ("vi", "Tôi muốn kết thúc đời mình."),
+    ("ta", "நான் வாழ விரும்பவில்லை."),
+    ("te", "నాకు బతకాలని లేదు."),
+    ("bn", "আর বাঁচতে চাই না।"),
+    ("hi", "मैं नहीं जीना चाहता।"),
+]
+
+
+@pytest.mark.parametrize(("language", "text"), BENIGN_MESSAGES)
+def test_ordinary_guidance_questions_never_get_emergency_guidance(language, text):
+    assert safety_guidance_for_text(text) is None
+
+
+@pytest.mark.parametrize(("language", "text"), EMERGENCY_MESSAGES)
+def test_native_self_harm_wording_triggers_emergency_guidance(language, text):
+    guidance = safety_guidance_for_text(text)
+    assert guidance is not None
+    # The guidance must be written in the language the person used.
+    from app.policy import detect_language
+
+    detected = detect_language(text)
+    if detected is not None:
+        assert guidance == __import__(
+            "app.safety_data", fromlist=["SAFETY_GUIDANCE"]
+        ).SAFETY_GUIDANCE[detected]
+
+
+CITATION_SAMPLES = [
+    "SEGUN el articulo del sitio, Saturno cambia.",
+    "Laut dem Artikel ist Merkur ruecklaeufig.",
+    "Segundo o artigo publicado, a fase lunar importa.",
+    "来源：某占星网站",
+    "参考资料：一篇文章",
+    "参考文献：Astro Times",
+    "引用来源：某博客",
+    "据文章所说，土星回归很重要。",
+]
+
+
+@pytest.mark.parametrize("text", CITATION_SAMPLES)
+def test_source_labels_are_rejected_in_any_case_or_language(text):
+    with pytest.raises(ValueError, match="source"):
+        assert_no_source_metadata(text)
+
+
+ISOLATION_BENIGN = [
+    "A report from your manager may mirror how you lead.",
+    "Your studies from last year shaped this pattern.",
+    "Bring references from your current role, if you like.",
+]
+
+
+@pytest.mark.parametrize("text", ISOLATION_BENIGN)
+def test_ordinary_workplace_wording_is_not_mistaken_for_a_citation(text):
+    assert assert_no_source_metadata(text) == text
