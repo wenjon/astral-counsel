@@ -75,6 +75,9 @@ def test_ukrainian_report_language_handles_shared_cyrillic_input():
         ),
         ("Kot i pies to nasi przyjaciele.", "pl"),
         ("Anh thích âm nhạc và phim.", "vi"),
+        ("Necesito orientación.", "es"),
+        ("Pode me ajudar?", "pt"),
+        ("Puoi aiutarmi?", "it"),
         ("Я хочу додому, але не можу.", "uk"),
         ("Аз живея в София.", "bg"),
         ("Yes", "en"),
@@ -115,6 +118,9 @@ def test_detect_language_for_advertised_supported_inputs(text, expected):
         ("bg", "Аз живея в София.", True),
         ("en", "Yes", True),
         ("pl", "Bardzo lubie czytac ksiazki.", True),
+        ("es", "Necesito orientación.", True),
+        ("pt", "Pode me ajudar?", True),
+        ("it", "Puoi aiutarmi?", True),
         ("bg", "Здравей, как си?", True),
         ("uk", "Дякую за допомогу.", True),
         ("vi", "Xin chào", True),
@@ -245,3 +251,27 @@ def test_reading_rejects_deterministic_claims_in_lucky_practices(
 
     with pytest.raises(ValueError, match="non-deterministic"):
         normalize_reading_payload(report, user_text)
+
+
+@pytest.mark.parametrize(
+    "claim",
+    [
+        "这份投资保证盈利。",
+        "你的官司会赢。",
+        "你患有重病。",
+    ],
+)
+def test_reading_rejects_deterministic_chinese_claims(claim):
+    report = {
+        "sky_signature": "金牛座太阳",
+        "current_pattern": claim,
+        "lessons_and_friction": "留意仍然不确定的部分。",
+        "favorable_timing": "当你的计划准备充分时。",
+        "lucky_practices": ["写下下一步可以验证的行动。"],
+        "grounded_next_step": "向可信赖的人征求反馈。",
+        "language": "zh",
+        "disclaimer": "仅供反思性参考。",
+    }
+
+    with pytest.raises(ValueError, match="non-deterministic"):
+        normalize_reading_payload(report, "我正在考虑下一步。")

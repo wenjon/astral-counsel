@@ -304,6 +304,11 @@ _LATIN_LANGUAGE_SCORES = {
         "quiero": 2,
         "puedo": 2,
         "debo": 2,
+        "necesito": 4,
+        "orientación": 4,
+        "orientacion": 4,
+        "ayuda": 3,
+        "consejo": 3,
     },
     "pt": {
         "olá": 3,
@@ -343,6 +348,13 @@ _LATIN_LANGUAGE_SCORES = {
         "quero": 2,
         "posso": 2,
         "devo": 2,
+        "pode": 4,
+        "ajudar": 4,
+        "ajuda": 3,
+        "orientação": 3,
+        "orientacao": 3,
+        "preciso": 3,
+        "conselho": 3,
     },
     "it": {
         "ciao": 3,
@@ -375,10 +387,16 @@ _LATIN_LANGUAGE_SCORES = {
         "voglio": 2,
         "posso": 2,
         "dovrei": 2,
+        "puoi": 4,
+        "aiutarmi": 4,
+        "aiuto": 3,
+        "consiglio": 3,
+        "bisogno": 3,
+        "orientamento": 3,
     },
 }
 _LATIN_CHARACTER_HINTS = {
-    "pl": (frozenset("ąćęłńóśźż"), 4),
+    "pl": (frozenset("ąćęłńśźż"), 4),
     "vi": (frozenset("ăđơưạảẹịọụỳỵ"), 4),
     "es": (frozenset("¿¡ñ"), 4),
     "de": (frozenset("äöüß"), 3),
@@ -466,7 +484,16 @@ _EXPLICIT_CERTAINTY_PATTERNS = (
         r"\b(?:without a doubt|no doubt|certain to)\b",
         re.IGNORECASE,
     ),
-    re.compile(r"(?:一定会|必定|必然|绝对会|百分之百|注定|保证会|保证结果|保证成功)"),
+    re.compile(
+        r"(?:一定会|必定|必然|绝对会|百分之百|注定|保证会|保证结果|保证成功|"
+        r"(?<!不)(?<!未)(?<!不能)(?<!无法)(?<!不可)保证(?:会)?"
+        r"(?:盈利|获利|赚钱|收益)|"
+        r"(?:官司|诉讼|案件)(?:一定|肯定|必然|绝对)?会(?:赢|获胜|胜诉|成功))"
+    ),
+    re.compile(
+        r"(?:你|您)(?:患有|得了|确诊为|被诊断为|有)"
+        r"(?:严重|重大|致命|晚期)?(?:疾病|重病|大病|绝症|癌症|重疾|肿瘤)"
+    ),
     re.compile(
         r"\b(?:definitivamente|sin duda|garantizado|inevitablemente)\b",
         re.IGNORECASE,
