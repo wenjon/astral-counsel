@@ -5,6 +5,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    FiniteFloat,
     field_validator,
     model_validator,
 )
@@ -33,9 +34,9 @@ class ChartRequest(BaseModel):
 
 
 class Placement(BaseModel):
-    longitude: float
+    longitude: FiniteFloat
     sign: str
-    degree_in_sign: float
+    degree_in_sign: FiniteFloat
 
     model_config = ConfigDict(extra="forbid")
 
@@ -51,14 +52,14 @@ class Aspect(TypedDict):
     left: str
     right: str
     type: str
-    orb: float
+    orb: FiniteFloat
 
 
 class ChartResult(BaseModel):
     precision: Literal["exact", "approximate"]
     placements: dict[str, Placement]
     rising: Placement | None
-    houses: list[float]
+    houses: list[FiniteFloat]
     aspects: list[Aspect]
 
     model_config = ConfigDict(extra="forbid")

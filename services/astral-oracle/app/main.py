@@ -50,6 +50,7 @@ ERROR_MESSAGES = {
 }
 
 ERROR_STATUS = {
+    "invalid_request": 422,
     "invalid_city": 422,
     "city_not_found": 404,
     "geocoder_unavailable": 503,
@@ -122,11 +123,14 @@ async def chat(
     if safety_guidance is not None:
         return ChatResponse(content=safety_guidance)
 
-    messages = build_messages(
-        chart=payload.chart,
-        history=conversation,
-        output_kind="conversation",
-    )
+    try:
+        messages = build_messages(
+            chart=payload.chart,
+            history=conversation,
+            output_kind="conversation",
+        )
+    except ValueError:
+        raise ModelError("invalid_request", False) from None
     content = await model_client.chat(messages)
     try:
         content = validate_conversation_content(content)
@@ -152,11 +156,14 @@ async def reading(
     if safety is not None:
         return ReadingResult(**safety_reading_payload(user_text))
 
-    messages = build_messages(
-        chart=payload.chart,
-        history=conversation,
-        output_kind="reading",
-    )
+    try:
+        messages = build_messages(
+            chart=payload.chart,
+            history=conversation,
+            output_kind="reading",
+        )
+    except ValueError:
+        raise ModelError("invalid_request", False) from None
     result = await model_client.reading(messages)
     try:
         result = normalize_reading_payload(result, user_text)

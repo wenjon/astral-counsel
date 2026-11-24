@@ -28,6 +28,15 @@ from app.policy import (
         ("Anh thích âm nhạc và phim.", "vi"),
         ("Я хочу додому, але не можу.", "uk"),
         ("Аз живея в София.", "bg"),
+        ("Yes", "en"),
+        ("Okay", "en"),
+        ("Good morning", "en"),
+        ("That helps", "en"),
+        ("Bardzo lubie czytac ksiazki.", "pl"),
+        ("Здравей, как си?", "bg"),
+        ("Дякую за допомогу.", "uk"),
+        ("Xin chào", "vi"),
+        ("Привет", "ru"),
     ],
 )
 def test_detect_language_for_advertised_supported_inputs(text, expected):
@@ -55,6 +64,14 @@ def test_detect_language_for_advertised_supported_inputs(text, expected):
         ("uk", "Я хочу додому, але не можу.", True),
         ("ru", "Я хочу додому, але не можу.", False),
         ("bg", "Аз живея в София.", True),
+        ("en", "Yes", True),
+        ("pl", "Bardzo lubie czytac ksiazki.", True),
+        ("bg", "Здравей, как си?", True),
+        ("uk", "Дякую за допомогу.", True),
+        ("vi", "Xin chào", True),
+        ("ru", "Привет", True),
+        ("en-XX", "I am considering a career change.", False),
+        ("zh-foobar", "我正在考虑换工作。", False),
     ],
 )
 def test_report_language_matches_latest_nonblank_user_message(
@@ -82,6 +99,7 @@ def test_detects_short_english_conversational_phrases(text):
     [
         "How do you think you'll feel afterward?",
         "How do you think you’ll feel afterward?",
+        "Would you like to explore what you feel bound to do?",
         "你会失去什么？",
         "你会遇到什么阻碍？",
     ],
@@ -107,6 +125,18 @@ def test_conversation_rejects_typographic_deterministic_claims(text):
 def test_conversation_rejects_certainty_across_semicolon_clause():
     text = "You will get the job; what feels uncertain?"
 
+    with pytest.raises(ValueError, match="non-deterministic"):
+        validate_conversation_content(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "You will get the job.What feels uncertain?",
+        "You'll get the job;what feels uncertain?",
+    ],
+)
+def test_conversation_rejects_certainty_without_whitespace_after_boundary(text):
     with pytest.raises(ValueError, match="non-deterministic"):
         validate_conversation_content(text)
 

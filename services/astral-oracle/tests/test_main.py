@@ -325,6 +325,93 @@ def test_chat_rejects_unsafe_semantic_chart_strings(
     assert model_client.chat_calls == []
 
 
+@pytest.mark.parametrize(
+    "mutate_chart",
+    [
+        lambda chart: chart["placements"]["Sun"].__setitem__(
+            "longitude",
+            float("nan"),
+        ),
+        lambda chart: chart.__setitem__("houses", [float("inf")]),
+        lambda chart: chart.__setitem__(
+            "aspects",
+            [
+                {
+                    "left": "Sun",
+                    "right": "Moon",
+                    "type": "trine",
+                    "orb": float("nan"),
+                }
+            ],
+        ),
+    ],
+)
+def test_chat_rejects_non_finite_chart_numbers(
+    client,
+    model_client,
+    mutate_chart,
+):
+    payload = chart_payload()
+    mutate_chart(payload)
+
+    response = client.post(
+        "/chat",
+        content=json.dumps(
+            {
+                "chart": payload,
+                "history": [],
+                "messages": [{"role": "user", "content": "Tell me my fate"}],
+            },
+            allow_nan=True,
+        ),
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "invalid_request"
+    assert model_client.chat_calls == []
+
+
+@pytest.mark.parametrize(
+    ("path", "payload"),
+    [
+        (
+            "/chat",
+            {
+                "chart": chart_payload(),
+                "history": [],
+                "messages": [{"role": "user", "content": "Should I change jobs?"}],
+            },
+        ),
+        (
+            "/reading",
+            {
+                "chart": chart_payload(),
+                "history": [],
+                "messages": [{"role": "user", "content": "Should I change jobs?"}],
+            },
+        ),
+    ],
+)
+def test_prompt_shape_errors_map_to_invalid_request(
+    client,
+    model_client,
+    monkeypatch,
+    path,
+    payload,
+):
+    def reject_messages(*args, **kwargs):
+        raise ValueError("invalid chart facts")
+
+    monkeypatch.setattr(main_module, "build_messages", reject_messages)
+    response = client.post(path, json=payload)
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "invalid_request"
+    assert model_client.chat_calls == []
+    assert model_client.reading_calls == []
+
+
 def test_chat_trims_user_message_before_prompting(client, model_client):
     response = client.post(
         "/chat",

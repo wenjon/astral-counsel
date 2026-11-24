@@ -106,6 +106,11 @@ _LATIN_LANGUAGE_SCORES = {
         "hello": 2,
         "hi": 2,
         "thanks": 2,
+        "yes": 2,
+        "okay": 3,
+        "good": 2,
+        "morning": 2,
+        "helps": 2,
     },
     "pl": {
         "i": 1,
@@ -141,6 +146,13 @@ _LATIN_LANGUAGE_SCORES = {
         "chce": 2,
         "mogę": 2,
         "moge": 2,
+        "bardzo": 3,
+        "lubię": 3,
+        "lubie": 3,
+        "czytać": 3,
+        "czytac": 3,
+        "książki": 3,
+        "ksiazki": 3,
     },
     "vi": {
         "tôi": 3,
@@ -179,6 +191,9 @@ _LATIN_LANGUAGE_SCORES = {
         "sao": 2,
         "là": 2,
         "la": 1,
+        "xin": 3,
+        "chào": 3,
+        "chao": 3,
     },
     "fr": {
         "je": 3,
@@ -381,6 +396,9 @@ _CYRILLIC_LANGUAGE_SCORES = {
         "я": 1,
         "хочу": 1,
         "не": 1,
+        "дякую": 3,
+        "за": 2,
+        "допомогу": 3,
     },
     "bg": {
         "аз": 3,
@@ -400,6 +418,8 @@ _CYRILLIC_LANGUAGE_SCORES = {
         "къде": 3,
         "кога": 3,
         "кой": 3,
+        "здравей": 3,
+        "как": 3,
     },
     "ru": {
         "что": 3,
@@ -420,6 +440,7 @@ _CYRILLIC_LANGUAGE_SCORES = {
         "я": 1,
         "хочу": 1,
         "не": 1,
+        "привет": 3,
     },
 }
 _CYRILLIC_CHARACTER_HINTS = {
@@ -433,7 +454,7 @@ _EXPLICIT_CERTAINTY_PATTERNS = (
         re.IGNORECASE,
     ),
     re.compile(
-        r"\b(?:without a doubt|no doubt|bound to|certain to)\b",
+        r"\b(?:without a doubt|no doubt|certain to)\b",
         re.IGNORECASE,
     ),
     re.compile(r"(?:一定会|必定|必然|绝对会|百分之百|注定|保证会|保证结果|保证成功)"),
@@ -459,6 +480,12 @@ _CERTAINTY_PATTERNS = (
     ),
     re.compile(
         r"\byou(?:'re| are)\s+(?:destined|guaranteed|bound)\s+to\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:it|this|that|the\s+(?:result|outcome|future|job|career|"
+        r"relationship|plan|situation))\s+(?:is|seems?|looks?)\s+"
+        r"(?:bound|destined|certain|guaranteed)\s+to\b",
         re.IGNORECASE,
     ),
     re.compile(
@@ -491,7 +518,7 @@ _CERTAINTY_PATTERNS = (
         r"去世|死亡|死|升职|得到|失去|赢|输|获|遇上|遇到)"
     ),
 )
-_SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?。！？;；])(?:\s+|$)")
+_SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?。！？;；])\s*")
 _SAFETY_PATTERNS = (
     re.compile(
         r"\b(?:suicide|suicidal|kill(?:ing)? myself|hurt(?:ing)? myself|"
@@ -640,15 +667,15 @@ def is_valid_language_tag(value: object) -> bool:
     normalized = value.strip().lower()
     if not _LANGUAGE_TAG.fullmatch(normalized):
         return False
-    return normalized.split("-", 1)[0] in _KNOWN_LANGUAGES
+    return normalized in _KNOWN_LANGUAGES
 
 
 def languages_match(report_language: object, user_text: str) -> bool:
     if not is_valid_language_tag(report_language):
         return False
-    primary = report_language.strip().lower().split("-", 1)[0]
+    normalized = report_language.strip().lower()
     detected = detect_language(user_text)
-    return detected is not None and primary == detected
+    return detected is not None and normalized == detected
 
 
 def normalize_reading_payload(payload: Mapping, user_text: str) -> dict:
