@@ -105,6 +105,71 @@ def test_prompt_excludes_source_metadata_nested_in_chart_facts():
     ]
 
 
+@pytest.mark.parametrize(
+    "chart",
+    [
+        {
+            "placements": {
+                "https://almanac.example/private": {
+                    "longitude": 44.5,
+                    "sign": "Taurus",
+                    "degree_in_sign": 14.5,
+                }
+            }
+        },
+        {
+            "placements": {
+                "Sun": {
+                    "longitude": 44.5,
+                    "sign": "Private article text says this is Taurus",
+                    "degree_in_sign": 14.5,
+                }
+            }
+        },
+        {
+            "placements": {},
+            "aspects": [
+                {
+                    "left": "https://almanac.example/private",
+                    "right": "Moon",
+                    "type": "trine",
+                    "orb": 1.25,
+                }
+            ],
+        },
+        {
+            "placements": {},
+            "aspects": [
+                {
+                    "left": "Sun",
+                    "right": "Private article text",
+                    "type": "trine",
+                    "orb": 1.25,
+                }
+            ],
+        },
+        {
+            "placements": {},
+            "aspects": [
+                {
+                    "left": "Sun",
+                    "right": "Moon",
+                    "type": "Private article text",
+                    "orb": 1.25,
+                }
+            ],
+        },
+    ],
+)
+def test_prompt_rejects_unsafe_semantic_chart_strings(chart):
+    with pytest.raises(ValueError):
+        build_messages(
+            chart=chart,
+            history=[{"role": "user", "content": "Tell me my fate"}],
+            output_kind="conversation",
+        )
+
+
 def test_conversation_prompt_requires_exactly_one_question():
     serialized = json.dumps(
         build_messages(

@@ -10,10 +10,12 @@ from pydantic import (
 )
 from typing_extensions import TypedDict
 
+from app.chart_terms import BODY_NAMES, MAJOR_ASPECT_NAMES, ZODIAC_SIGNS
 from app.policy import READING_TEXT_FIELDS, is_valid_language_tag
 
 
 ASPECT_FIELDS = {"left", "right", "type", "orb"}
+
 
 class ChartRequest(BaseModel):
     mode: Literal["full", "quick"]
@@ -36,6 +38,13 @@ class Placement(BaseModel):
     degree_in_sign: float
 
     model_config = ConfigDict(extra="forbid")
+
+    @field_validator("sign")
+    @classmethod
+    def sign_must_be_known(cls, value: str) -> str:
+        if value not in ZODIAC_SIGNS:
+            raise ValueError("sign must be a known zodiac sign")
+        return value
 
 
 class Aspect(TypedDict):
@@ -67,6 +76,21 @@ class ChartResult(BaseModel):
                     "aspects must contain only left, right, type, and orb"
                 )
         return value
+
+    @model_validator(mode="after")
+    def chart_facts_use_known_terms(self):
+        unknown_bodies = set(self.placements) - set(BODY_NAMES)
+        if unknown_bodies:
+            raise ValueError("placements must use known body names")
+
+        for aspect in self.aspects:
+            if aspect["left"] not in BODY_NAMES:
+                raise ValueError("aspect left must be a known body name")
+            if aspect["right"] not in BODY_NAMES:
+                raise ValueError("aspect right must be a known body name")
+            if aspect["type"] not in MAJOR_ASPECT_NAMES:
+                raise ValueError("aspect type must be a supported major aspect")
+        return self
 
 
 class GeocodeRequest(BaseModel):

@@ -384,10 +384,19 @@ async def test_semantically_incomplete_report_gets_one_repair():
 
 @pytest.mark.asyncio
 @respx.mock
-async def test_deterministic_report_gets_one_repair():
+@pytest.mark.parametrize(
+    "deterministic_claim",
+    [
+        "You will die next month.",
+        "You're going to get the job.",
+        "Your legal case will succeed.",
+        "You have a serious illness.",
+    ],
+)
+async def test_deterministic_report_gets_one_repair(deterministic_claim):
     deterministic_report = {
         **VALID_REPORT,
-        "current_pattern": "You will die next month.",
+        "current_pattern": deterministic_claim,
     }
     route = respx.post(OPENROUTER_URL).mock(
         side_effect=[

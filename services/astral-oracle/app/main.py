@@ -13,6 +13,7 @@ from app.policy import (
     latest_user_content,
     normalize_reading_payload,
     safety_guidance_for_text,
+    safety_reading_payload,
     validate_conversation_content,
 )
 from app.prompts import build_messages
@@ -146,6 +147,10 @@ async def reading(
     user_text = latest_user_content(conversation)
     if user_text is None:
         raise ModelError("invalid_model_response", True)
+
+    safety = safety_guidance_for_text(user_text)
+    if safety is not None:
+        return ReadingResult(**safety_reading_payload(user_text))
 
     messages = build_messages(
         chart=payload.chart,

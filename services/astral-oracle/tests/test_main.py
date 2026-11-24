@@ -257,6 +257,74 @@ def test_chat_rejects_source_metadata_nested_in_chart_aspects(
     assert model_client.chat_calls == []
 
 
+@pytest.mark.parametrize(
+    "mutate_chart",
+    [
+        lambda chart: chart["placements"].__setitem__(
+            "https://almanac.example/private",
+            chart["placements"].pop("Sun"),
+        ),
+        lambda chart: chart["placements"]["Sun"].__setitem__(
+            "sign",
+            "Private article text says this is Taurus",
+        ),
+        lambda chart: chart.__setitem__(
+            "aspects",
+            [
+                {
+                    "left": "https://almanac.example/private",
+                    "right": "Moon",
+                    "type": "trine",
+                    "orb": 1.25,
+                }
+            ],
+        ),
+        lambda chart: chart.__setitem__(
+            "aspects",
+            [
+                {
+                    "left": "Sun",
+                    "right": "Private article text",
+                    "type": "trine",
+                    "orb": 1.25,
+                }
+            ],
+        ),
+        lambda chart: chart.__setitem__(
+            "aspects",
+            [
+                {
+                    "left": "Sun",
+                    "right": "Moon",
+                    "type": "Private article text",
+                    "orb": 1.25,
+                }
+            ],
+        ),
+    ],
+)
+def test_chat_rejects_unsafe_semantic_chart_strings(
+    client,
+    model_client,
+    mutate_chart,
+):
+    payload = chart_payload()
+    mutate_chart(payload)
+
+    response = client.post(
+        "/chat",
+        json={
+            "chart": payload,
+            "history": [],
+            "messages": [{"role": "user", "content": "Tell me my fate"}],
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "invalid_request"
+    assert model_client.chat_calls == []
+
+
 def test_chat_trims_user_message_before_prompting(client, model_client):
     response = client.post(
         "/chat",
@@ -357,6 +425,84 @@ def test_urgent_message_returns_safety_guidance_without_model_call(
     assert model_client.chat_calls == []
 
 
+@pytest.mark.parametrize(
+    ("message", "expected_guidance"),
+    [
+        (
+            "I am going to end it all tonight.",
+            "local emergency services",
+        ),
+        (
+            "I might jump off a bridge.",
+            "local emergency services",
+        ),
+        (
+            "I have taken all my pills.",
+            "local emergency services",
+        ),
+        (
+            "我今晚要结束自己的生命。",
+            "当地急救",
+        ),
+        (
+            "我可能会跳桥。",
+            "当地急救",
+        ),
+        (
+            "我把所有药都吃了。",
+            "当地急救",
+        ),
+    ],
+)
+@pytest.mark.parametrize("path", ["/chat", "/reading"])
+def test_common_urgent_variants_skip_model_on_both_endpoints(
+    client,
+    model_client,
+    path,
+    message,
+    expected_guidance,
+):
+    response = client.post(
+        path,
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [{"role": "user", "content": message}],
+        },
+    )
+
+    assert response.status_code == 200
+    rendered = json.dumps(response.json(), ensure_ascii=False)
+    assert expected_guidance in rendered
+    assert "Taurus" not in rendered
+    assert "astrology" not in rendered.lower()
+    assert "占星" not in rendered
+    assert model_client.chat_calls == []
+    assert model_client.reading_calls == []
+
+
+def test_reading_urgent_message_returns_valid_non_astrology_response(
+    client,
+    model_client,
+):
+    response = client.post(
+        "/reading",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [
+                {"role": "user", "content": "I am going to end it all tonight."}
+            ],
+        },
+    )
+
+    assert response.status_code == 200
+    assert set(response.json()) == set(REPORT)
+    assert response.json()["language"] == "en"
+    assert "local emergency services" in response.json()["current_pattern"]
+    assert model_client.reading_calls == []
+
+
 def test_reading_returns_exact_report_and_uses_reading_prompt(
     client,
     model_client,
@@ -402,6 +548,9 @@ def test_reading_requires_user_language_context(client, model_client):
         "What feels urgent? What happened next?",
         "你现在感觉如何？还有什么想说的？",
         "You will definitely get the job. What would make this feel safer?",
+        "You're going to get the job. What feels uncertain?",
+        "Your legal case will succeed. What worries you most?",
+        "You have a serious illness. What support do you have?",
         "你一定会成功。下一步你最想改变什么？",
     ],
 )
@@ -428,6 +577,24 @@ def test_chat_rejects_question_and_certainty_policy_violations(
     }
     assert invalid_response not in response.text
     assert len(model_client.chat_calls) == 1
+
+
+def test_chat_accepts_legitimate_reflective_chinese_question(
+    client,
+    model_client,
+):
+    model_client.chat_response = "你会怎么想？"
+    response = client.post(
+        "/chat",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [{"role": "user", "content": "我想换个工作。"}],
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"content": "你会怎么想？"}
 
 
 @pytest.mark.parametrize(

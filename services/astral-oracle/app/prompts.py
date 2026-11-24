@@ -3,6 +3,8 @@ from collections.abc import Mapping
 
 from pydantic import BaseModel
 
+from app.chart_terms import BODY_NAMES, MAJOR_ASPECT_NAMES, ZODIAC_SIGNS
+
 
 SYSTEM_RULES = """You are Astral Counsel, a reflective Western astrologer.
 Use only the immutable chart facts supplied. Never invent, alter, or omit chart facts.
@@ -82,23 +84,50 @@ def _chart_facts(chart) -> str:
     if "precision" in payload:
         allowed_payload["precision"] = payload["precision"]
     if "placements" in payload:
-        allowed_payload["placements"] = {
-            name: _allowed_mapping(placement, PLACEMENT_FIELDS)
-            for name, placement in payload["placements"].items()
-        }
+        placements = payload["placements"]
+        if not isinstance(placements, Mapping):
+            raise ValueError("chart placements must be a mapping")
+        allowed_payload["placements"] = {}
+        for name, placement in placements.items():
+            if name not in BODY_NAMES:
+                raise ValueError("chart placements must use known body names")
+            allowed = _allowed_mapping(placement, PLACEMENT_FIELDS)
+            if "sign" in allowed and allowed["sign"] not in ZODIAC_SIGNS:
+                raise ValueError("placement sign must be a known zodiac sign")
+            allowed_payload["placements"][name] = allowed
     if "rising" in payload:
+        rising = payload["rising"]
         allowed_payload["rising"] = (
             None
-            if payload["rising"] is None
-            else _allowed_mapping(payload["rising"], PLACEMENT_FIELDS)
+            if rising is None
+            else _allowed_mapping(rising, PLACEMENT_FIELDS)
         )
+        if (
+            allowed_payload["rising"] is not None
+            and allowed_payload["rising"].get("sign") not in ZODIAC_SIGNS
+        ):
+            raise ValueError("rising sign must be a known zodiac sign")
     if "houses" in payload:
         allowed_payload["houses"] = payload["houses"]
     if "aspects" in payload:
-        allowed_payload["aspects"] = [
-            _allowed_mapping(aspect, ASPECT_FIELDS)
-            for aspect in payload["aspects"]
-        ]
+        aspects = payload["aspects"]
+        if not isinstance(aspects, list):
+            raise ValueError("chart aspects must be a list")
+        allowed_payload["aspects"] = []
+        for aspect in aspects:
+            allowed = _allowed_mapping(aspect, ASPECT_FIELDS)
+            if set(allowed) != set(ASPECT_FIELDS):
+                raise ValueError("chart aspects must use the exact fact fields")
+            if (
+                allowed["left"] not in BODY_NAMES
+                or allowed["right"] not in BODY_NAMES
+            ):
+                raise ValueError("aspect endpoints must be known body names")
+            if allowed["type"] not in MAJOR_ASPECT_NAMES:
+                raise ValueError(
+                    "aspect type must be a supported major aspect"
+                )
+            allowed_payload["aspects"].append(allowed)
     return json.dumps(allowed_payload, ensure_ascii=False, sort_keys=True)
 
 
