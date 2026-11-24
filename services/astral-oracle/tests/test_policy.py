@@ -1,11 +1,60 @@
 import pytest
 
 from app.policy import (
+    SUPPORTED_LANGUAGES,
     detect_language,
     languages_match,
     normalize_reading_payload,
     validate_conversation_content,
 )
+
+ADVERTISED_LANGUAGE_SAMPLES = {
+    "ar": "مرحبا",
+    "bg": "Здравей",
+    "bn": "হ্যালো",
+    "de": "Hallo",
+    "el": "Γειά σου",
+    "en": "Hello",
+    "es": "Hola",
+    "fr": "Bonjour",
+    "he": "שלום",
+    "hi": "नमस्ते",
+    "it": "Ciao",
+    "ja": "こんにちは",
+    "ko": "안녕하세요",
+    "pl": "Cześć",
+    "pt": "Olá",
+    "ru": "Привет",
+    "ta": "வணக்கம்",
+    "te": "నమస్కారం",
+    "th": "สวัสดี",
+    "uk": "Привіт",
+    "vi": "Xin chào",
+    "zh": "你好",
+}
+
+
+def test_advertised_language_samples_cover_supported_languages():
+    assert set(ADVERTISED_LANGUAGE_SAMPLES) == SUPPORTED_LANGUAGES
+
+
+@pytest.mark.parametrize(
+    ("language", "text"),
+    ADVERTISED_LANGUAGE_SAMPLES.items(),
+)
+def test_every_advertised_language_accepts_common_report_language(
+    language,
+    text,
+):
+    assert languages_match(language, text) is True
+
+
+def test_ukrainian_report_language_handles_shared_cyrillic_input():
+    text = "Я думаю про роботу."
+
+    assert detect_language(text) == "uk"
+    assert languages_match("uk", text) is True
+    assert languages_match("ru", text) is False
 
 
 @pytest.mark.parametrize(
@@ -158,3 +207,41 @@ def test_reading_rejects_typographic_deterministic_claim():
             report,
             "I am considering a career change.",
         )
+
+
+@pytest.mark.parametrize(
+    ("practice", "language", "user_text"),
+    [
+        ("You will get the job.", "en", "I am considering a career change."),
+        (
+            "This investment is guaranteed to succeed.",
+            "en",
+            "I am considering an investment.",
+        ),
+        (
+            "It is bound to work.What feels uncertain?",
+            "en",
+            "I am considering a new plan.",
+        ),
+        ("你一定会成功。", "zh", "我正在考虑换工作。"),
+        ("一定会升职。", "zh", "我正在考虑换工作。"),
+    ],
+)
+def test_reading_rejects_deterministic_claims_in_lucky_practices(
+    practice,
+    language,
+    user_text,
+):
+    report = {
+        "sky_signature": "Taurus Sun",
+        "current_pattern": "A reflective pause before a decision.",
+        "lessons_and_friction": "Notice what feels uncertain.",
+        "favorable_timing": "When your plans are ready.",
+        "lucky_practices": [practice],
+        "grounded_next_step": "Ask a trusted person for feedback.",
+        "language": language,
+        "disclaimer": "Reflective guidance only.",
+    }
+
+    with pytest.raises(ValueError, match="non-deterministic"):
+        normalize_reading_payload(report, user_text)

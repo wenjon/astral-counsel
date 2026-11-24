@@ -113,6 +113,8 @@ _LATIN_LANGUAGE_SCORES = {
         "helps": 2,
     },
     "pl": {
+        "cześć": 3,
+        "czesc": 3,
         "i": 1,
         "to": 1,
         "jestem": 3,
@@ -196,6 +198,7 @@ _LATIN_LANGUAGE_SCORES = {
         "chao": 3,
     },
     "fr": {
+        "bonjour": 3,
         "je": 3,
         "tu": 2,
         "il": 2,
@@ -230,6 +233,7 @@ _LATIN_LANGUAGE_SCORES = {
         "changement": 3,
     },
     "de": {
+        "hallo": 3,
         "ich": 3,
         "du": 2,
         "er": 2,
@@ -262,6 +266,7 @@ _LATIN_LANGUAGE_SCORES = {
         "leben": 2,
     },
     "es": {
+        "hola": 3,
         "yo": 3,
         "tú": 2,
         "tu": 1,
@@ -301,6 +306,8 @@ _LATIN_LANGUAGE_SCORES = {
         "debo": 2,
     },
     "pt": {
+        "olá": 3,
+        "ola": 3,
         "eu": 3,
         "você": 3,
         "voce": 3,
@@ -338,6 +345,7 @@ _LATIN_LANGUAGE_SCORES = {
         "devo": 2,
     },
     "it": {
+        "ciao": 3,
         "io": 3,
         "tu": 2,
         "lui": 2,
@@ -392,6 +400,7 @@ _CYRILLIC_LANGUAGE_SCORES = {
         "зміна": 3,
         "думаєте": 3,
         "думаю": 1,
+        "роботу": 3,
         "ви": 1,
         "я": 1,
         "хочу": 1,
@@ -702,9 +711,12 @@ def normalize_reading_payload(payload: Mapping, user_text: str) -> dict:
     if not languages_match(normalized["language"], user_text):
         raise ValueError("report language must match the latest user message")
     report_text = "\n".join(
-        normalized[field]
-        for field in READING_TEXT_FIELDS
-        if field != "language"
+        [
+            normalized[field]
+            for field in READING_TEXT_FIELDS
+            if field != "language"
+        ]
+        + normalized_practices
     )
     if _contains_deterministic_claim(report_text):
         raise ValueError("report must remain non-deterministic")
