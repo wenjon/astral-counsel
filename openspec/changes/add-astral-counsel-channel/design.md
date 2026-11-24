@@ -242,3 +242,17 @@ PHP 或 Nginx 无法保持流，前端使用完整响应并逐字显示，不改
 回滚时先停用插件与 `astral-oracle.service`，恢复 WooCommerce/评论和登录路径
 配置，再按需恢复两张 Astral 表和 `astral_note` 文章。GeneratePress 主题保持
 不变。
+
+## Implementation Snapshot
+
+截至 2026-11-24：
+
+- Task 1、Task 2 已完成并通过独立复审。
+- Task 3 的 Python 服务、提示词、OpenRouter 编排、安全路由和 API schema 已实现。
+- Task 3 最新修复提交为 `2b654ff`，但阶段仍等待独立复审。
+- 最近验证为 `237 passed, 1 warning`，16 个 app/test Python 文件通过 AST 检查。
+- WordPress 插件、Google OAuth、知识文章、页面、前端、商业权限和部署尚未实现。
+- 线上站点仍显示 `LuckPlusOne is coming soon`，`/oracle/` 与 `/zh/oracle/`
+  当前为 `404`。
+
+完整交接状态、未关闭问题和推荐顺序见 `HANDOFF.md`。

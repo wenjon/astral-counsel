@@ -1,0 +1,309 @@
+# Handoff
+
+## Purpose
+
+本文档用于把 `add-astral-counsel-channel` 从当前智能体移交给下一名实现智能体。
+需求、设计、规格和任务仍以本 change 的正式 OpenSpec 文档为准；本文档补全当前
+实现快照、验证证据、未关闭关卡、剩余工作、操作约束和推荐接手顺序。
+
+## Current Baseline
+
+- 仓库：`C:\Users\Administrator\.codex\worktrees\astral-counsel\命理大师`
+- 分支：`codex/astral-counsel`
+- 当前 HEAD：`2b654ff fix: close task 3 review round 6`
+- OpenSpec 进度：`11/39`，剩余 `28` 项
+- 工作树：文档更新前为 clean
+- 规划状态：proposal、四个 capability specs、design、tasks 均已存在
+- Task 1：完成
+- Task 2：完成
+- Task 3：四个子任务已实现，但阶段尚未完成，必须先通过独立复审
+- 线上站点：`https://luckplusone.cfifa.com/`
+- 线上首页当前显示 `LuckPlusOne is coming soon`
+- `/oracle/` 与 `/zh/oracle/` 当前均返回 `404`
+- 本次功能尚未部署到 WordPress 或 Oracle 生产主机
+
+服务器连接信息、WordPress 管理员信息、数据库信息、Google OAuth 凭据和模型 API
+Key 只从当前机器的受保护环境、全局 `AGENTS.md` 记忆或 `/etc/luckplusone/` 读取。
+不得把密码、API Key、Client Secret、OAuth Token 或来源文章 URL 写入 Git、日志、
+REST 响应、测试输出或本文档。
+
+## Source of Truth
+
+使用以下文档，不要只依赖聊天记录或 `.superpowers` 下的临时日志：
+
+| 文档 | 作用 |
+| --- | --- |
+| `proposal.md` | 变更原因、范围、接口和影响面 |
+| `design.md` | 架构决策、数据模型、路由、安全、部署和回滚设计 |
+| `specs/astrology/consultation/spec.md` | 星盘、多轮占卜、最终报告、安全边界、匿名边界 |
+| `specs/identity/google-auth/spec.md` | 匿名优先、Google-only、账户操作、管理员应急入口 |
+| `specs/content/knowledge-notes/spec.md` | 英文知识文章、默认隐藏、来源参数、私密存储 |
+| `specs/experience/localization/spec.md` | 英文默认、中文页面、语言切换、模型输出语言 |
+| `tasks.md` | 39 项实施与验收任务 |
+| 本文档 | 当前状态、验证证据、未完成关卡和接手步骤 |
+
+## Requirements Traceability
+
+| 用户需求 | 行为规格 | 主要实现与验收任务 |
+| --- | --- | --- |
+| 匿名用户无需注册即可浏览、使用购物车和完成占卜聊天 | `identity/google-auth`、`astrology/consultation` | 4.3、4.4、5.3、8.2、8.3 |
+| 登录用户显示姓名 | `identity/google-auth` | 5.2、5.3、8.3 |
+| 仅 Google 登录，不提供邮箱/密码前台登录 | `identity/google-auth` | 5.1、5.2、5.3、9.2 |
+| 结账和留言等账号相关操作要求登录 | `identity/google-auth` | 9.1、9.2、9.3 |
+| 管理员应急登录通道保留且默认不可见 | `identity/google-auth` | 5.4、5.5、10.1、10.4 |
+| 真实出生星盘与快速占卜两种模式 | `astrology/consultation` | 2.1 至 2.4、8.2 |
+| 占卜师式多轮追问，通常 3 至 6 轮进入报告 | `astrology/consultation` | 3.1 至 3.4、8.2、8.3 |
+| 六区块专业报告及规避风险、获得幸运的建议 | `astrology/consultation` | 3.1、3.3、3.4、8.2 |
+| 禁止确定性医疗、法律、财务、死亡等判断 | `astrology/consultation` | 3.1 至 3.4、8.2 |
+| 模型回复跟随最后一条用户消息语言 | `experience/localization` | 3.1、3.2、3.4、7.1、8.2 |
+| 默认英文，可选中文，未来可扩展语言 | `experience/localization` | 7.1、7.2、7.3 |
+| 默认隐藏英文知识文章和来源，仅参数开启时展示 | `content/knowledge-notes` | 6.2 至 6.5 |
+| `astral_sources=1` 开启，`0` 关闭，仅当前浏览器会话生效 | `content/knowledge-notes` | 6.4、6.5 |
+| 开启来源后页尾展示英文知识文章和参考来源 | `content/knowledge-notes` | 6.1、6.5 |
+| 仅开启来源模式时才向界面透露研究来源 | `content/knowledge-notes`、`astrology/consultation` | 3.1、3.2、6.4、6.5 |
+| FastAPI 只监听本机 `127.0.0.1:8765` | `design.md` | 3.4、10.1 |
+| 固定 OpenRouter 免费模型，禁止静默回退 | `design.md` | 3.3、3.4、10.2 |
+| 六篇英文原创知识文章由 Tavily 检索并整理 | `content/knowledge-notes` | 6.1、6.3、10.2 |
+| 不复制来源原文，每篇至少两个来源 | `content/knowledge-notes` | 6.1 |
+
+## Completed Work
+
+### Task 1 - 基线与项目骨架
+
+- 已建立完整备份脚本、dry-run 检查、Python 服务骨架、PHP 插件入口、测试目录和
+  部署目录。
+- 已完成独立复审。
+
+### Task 2 - 星盘与地理服务
+
+- 已实现 Swiss Ephemeris 星盘计算、南北半球和 DST 处理、快速占卜模式。
+- 已实现 Nominatim 城市候选、缓存、限频和错误处理。
+- 已完成独立复审。
+
+### Task 3 - 模型编排与提示词
+
+- 已实现受限提示词、星盘事实不可变约束、单问题追问、来源隐藏、安全路由。
+- 已实现 OpenRouter 编排、超时、额度错误、一次 JSON 修复、最终失败处理。
+- 已实现 FastAPI `/geocode`、`/chart`、`/chat`、`/reading`、`/health`。
+- 已实现 API schema、非有限数值拒绝、来源字段剥离和确定性语言检查。
+- 第 6 轮修复已处理西班牙语、葡萄牙语和意大利语常见输入误判，以及中文
+  “保证盈利”“官司会赢”“患有重病”三类确定性报告断言。
+
+第 6 轮修复提交：
+
+- `2b654ff fix: close task 3 review round 6`
+
+Task 3 仍未完成。最后一个独立复审只覆盖到提交 `133841a`，当前修复提交
+`2b654ff` 尚需新的只读复审。复审通过前不得把 Task 3 标记完成，也不得直接开始
+Task 4。
+
+## Current Verification
+
+最近一次本地验证：
+
+```text
+pytest tests: 237 passed, 1 warning in 10.79s
+AST app/test Python files: 16 files PASS
+git diff --check: PASS
+```
+
+唯一的 warning 是 Starlette/AnyIO 上游 `BlockingPortal` 弃用提示，不是本项目
+代码错误。
+
+可用 Python 测试解释器：
+
+```text
+C:\Users\Administrator\.codex\astral-oracle-tests-task3-fix3-20261124\Scripts\python.exe
+```
+
+在 `services/astral-oracle` 下运行测试时设置：
+
+```powershell
+$env:PYTHONDONTWRITEBYTECODE='1'
+$env:PYTHONIOENCODING='utf-8'
+$env:PYTHONPATH='.'
+```
+
+## Open Gate
+
+### Gate 1 - Task 3 第 6 轮独立复审
+
+下一次接手的第一项工作不是实现 Task 4，而是对 `2b654ff` 做只读复审。复审至少
+必须确认：
+
+- 西班牙语 `Necesito orientación.` 能否生成并接受 `es` 报告。
+- 葡萄牙语 `Pode me ajudar?` 能否生成并接受 `pt` 报告。
+- 意大利语 `Puoi aiutarmi?` 能否生成并接受 `it` 报告。
+- 中文报告是否拒绝 `这份投资保证盈利。`、`你的官司会赢。`、`你患有重病。`。
+- 中文确定性规则不能误伤正常否定表达，例如“不能保证盈利”。
+- 既有 Critical 2 来源隔离、Critical 3 两个端点的安全前置路由、非有限星盘数值
+  拒绝均不得回归。
+- `/chat` 和 `/reading` 都必须在模型调用前应用同一紧急安全策略。
+
+复审时必须遵守只读约束，不得修改工作树、索引、HEAD、分支、报告或提交历史。
+若复审仍发现 Important 或 Critical 问题，先用失败测试复现，再按 TDD 修复，完成
+RED/GREEN、全量测试、AST 检查和 `git diff --check` 后重新提交并再次复审。
+
+### Gate 2 - OpenSpec 严格校验
+
+交接文档更新后运行：
+
+```powershell
+openspec validate add-astral-counsel-channel --strict
+```
+
+当前 OpenSpec CLI 可用。若校验失败，先修复本 change 的格式或结构，再继续实现。
+
+### Gate 3 - Task 3 完成
+
+只有独立复审为 clean 后：
+
+1. 更新 `.superpowers/sdd/2026-11-23-astral-counsel-channel/progress.md`，记录
+   Task 3 complete。
+2. 确认 `tasks.md` 中 3.1 至 3.4 保持 `[x]`。
+3. 重新运行 `openspec instructions apply --change "add-astral-counsel-channel"
+   --json` 确认进度仍为 `11/39` 且 `state` 为 `ready`。
+4. 再开始 Task 4.1。
+
+## Remaining Work
+
+剩余任务以 `tasks.md` 为准，推荐顺序如下。
+
+### 1. 完成 Task 3 复审
+
+复审 `2b654ff`，处理所有新发现。不要为了推进任务而弱化安全、语言或来源隔离
+要求。
+
+### 2. WordPress 数据与会话
+
+- 4.1 先写 `astral_sessions` 建表、索引和 24 小时清理任务的失败测试。
+- 4.2 实现 `class-session-repository.php` 与激活/停用/卸载逻辑。
+- 4.3 写匿名 REST 测试，覆盖 nonce、限频、城市错误、轮次、过期和令牌边界。
+- 4.4 实现 `class-rest-controller.php` 与本地 FastAPI 代理。
+
+### 3. Google-only 身份与管理员入口
+
+- 5.1 至 5.5 实现 OAuth state/PKCE、Google `sub` 哈希映射、匿名会话关联、
+  Google-only 表单替换和私密管理员入口。
+- Apple、Facebook、Microsoft 等 Provider 明确不在首版范围内。
+
+### 4. 隐藏知识与 Tavily 内容
+
+- 6.1 使用 Tavily 检索可信英文西方占星资料并生成六篇原创文章。
+- 每篇 700 至 1,100 字，至少两个来源，保留来源元数据但不得写入默认模型提示词。
+- 6.2 至 6.5 实现私有 `astral_note`、默认零泄露、`astral_sources` 会话状态和
+  页尾知识面板。
+
+### 5. 本地化与页面
+
+- 7.1 至 7.3 创建翻译文件、Polylang 页面、导航和 `EN | 中文` 切换器。
+- 默认英文页面 `/oracle/`，中文页面 `/zh/oracle/`。
+- 界面语言与模型回复语言必须独立。
+
+### 6. 前端体验
+
+- 8.1 至 8.4 实现原创星盘视觉资产、完整/快速录入、城市候选、多轮聊天、
+  流式或缓冲回退、报告渲染、会话恢复和桌面/移动布局。
+- 匿名用户必须能从头到尾完成聊天，不能出现注册墙。
+- 已登录用户显示名字，但不显示 Google 邮箱或 OAuth 凭据。
+
+### 7. 商业与评论权限
+
+- 9.1 至 9.3 关闭游客结账和匿名留言。
+- 未登录用户只能匿名浏览、使用购物车、占卜和阅读评论。
+
+### 8. 部署与真实站点验收
+
+- 10.1 至 10.4 创建 systemd、Nginx、部署和回滚脚本。
+- FastAPI 只监听 `127.0.0.1:8765`。
+- 部署前先备份 WordPress、数据库、Nginx、WooCommerce、评论设置和 systemd。
+- 部署后验证 `/oracle/`、`/zh/oracle/`、Google 登录、匿名会话、语言跟随、
+  来源参数、管理员入口、日志脱敏、移动端布局和回滚。
+
+## Implementation Inventory
+
+当前需要重点阅读的代码：
+
+```text
+services/astral-oracle/
+  app/chart.py
+  app/geocoder.py
+  app/main.py
+  app/model.py
+  app/policy.py
+  app/prompts.py
+  app/schemas.py
+  app/settings.py
+  tests/
+
+plugin/luckplusone-astral-oracle/
+  luckplusone-astral-oracle.php
+  includes/
+
+deploy/
+tests/plugin/
+tests/e2e/
+```
+
+Task 1 至 Task 3 主要覆盖 Python 服务；WordPress 插件当前仍只有骨架，Task 4
+开始填充实际业务。
+
+## Operational Constraints
+
+- 匿名用户无需注册即可完成占卜聊天。
+- 只有结账、留言等账号强相关动作要求登录。
+- 前台只允许 Google 登录，不恢复邮箱/密码登录。
+- 管理员应急入口必须默认不可见，默认登录入口统一返回 404。
+- 默认英文，可选中文，未来语言通过 Polylang 和翻译资源扩展。
+- 模型回复语言跟随最后一条用户消息，不跟随页面 locale。
+- 来源默认完全隐藏，仅 `astral_sources=1` 对当前浏览器会话开启。
+- 不得向默认页面、REST、模型提示词、日志或报告泄露来源标题、URL、作者、
+  发布者或文章正文。
+- 模型固定为 `dots-studio/dots-3-note-preview:free`，禁止缺省回退到其他模型。
+- FastAPI 仅监听 `127.0.0.1:8765`，不得开放公网。
+- 不复制来源文章原文，只生成原创英文整理文章。
+- 不使用 Apple、Facebook、Microsoft 登录，也不提供本地密码登录。
+- 不在 Task 3 收尾复审前修改 WordPress、部署文件或 Oracle 生产环境。
+
+## Known Risks
+
+- 语言识别使用轻量确定性词表和字符提示，不是通用语言分类器。新增 advertised
+  language 时必须增加代表性正确样例和错配测试。
+- 确定性判断仍是规则系统。新增表达、列表字段或嵌套文本时必须加入失败测试，
+  避免只覆盖单个短语模板。
+- `SUPPORTED_LANGUAGES` 当前是 22 个已知标签。未来模型支持更多语言时，仅增加
+  Polylang 页面不足以自动通过服务端语言验证，必须同步扩展语言检测和测试。
+- 线上站点当前处于 coming soon 状态，且没有 `/oracle/` 页面。部署前不能把
+  404 误判为部署失败。
+- 生产主机磁盘空间、ARM64 wheel、Nominatim 限流、OpenRouter 免费模型可用性和
+  Google OAuth 回调域名都需要在 Task 10 实测。
+
+## Recommended Next Steps
+
+1. 阅读 `proposal.md`、`design.md`、四个 specs 和 `tasks.md`。
+2. 运行 `git status`，确认仍在 `codex/astral-counsel` 且 HEAD 为 `2b654ff` 或
+   后续复审修复提交。
+3. 对 `2b654ff` 启动独立只读复审。
+4. 若复审不通过，按 TDD 修复并重新复审。
+5. 若复审通过，标记 Task 3 complete，然后从 Task 4.1 开始写失败测试。
+6. 每完成一个 OpenSpec task，立即更新 `tasks.md` 对应复选框并重新读取 apply
+   instructions 确认进度。
+7. 全部实现完成后运行 `openspec verify-change`，再执行
+   `openspec archive-change`。
+
+## Definition of Done
+
+只有同时满足以下条件才可关闭本 change：
+
+- 39/39 tasks 完成。
+- `openspec validate add-astral-counsel-channel --strict` 通过。
+- Python、PHP、Playwright 和真实站点验收全部通过。
+- 匿名用户可从 `/oracle/` 和 `/zh/oracle/` 完成多轮占卜并获得最终报告。
+- 模型语言跟随用户输入，静态界面语言独立。
+- Google 登录可用，登录后显示姓名且不泄露邮箱或 Token。
+- 未登录用户无法结账或留言，但仍可匿名完成占卜。
+- 管理员默认登录入口不可见，保密入口和失败限频有效。
+- 默认页面、REST、提示词和日志不泄露知识来源。
+- `astral_sources=1/0` 的会话级行为符合规格。
+- FastAPI 仅监听本机，模型固定且无静默回退。
+- 回滚流程已实测并可恢复站点状态。
