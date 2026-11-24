@@ -1,8 +1,19 @@
 from datetime import date, time
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
+from typing_extensions import TypedDict
 
+from app.policy import READING_TEXT_FIELDS, is_valid_language_tag
+
+
+ASPECT_FIELDS = {"left", "right", "type", "orb"}
 
 class ChartRequest(BaseModel):
     mode: Literal["full", "quick"]
@@ -24,13 +35,38 @@ class Placement(BaseModel):
     sign: str
     degree_in_sign: float
 
+    model_config = ConfigDict(extra="forbid")
+
+
+class Aspect(TypedDict):
+    left: str
+    right: str
+    type: str
+    orb: float
+
 
 class ChartResult(BaseModel):
     precision: Literal["exact", "approximate"]
     placements: dict[str, Placement]
     rising: Placement | None
     houses: list[float]
-    aspects: list[dict[str, str | float]]
+    aspects: list[Aspect]
+
+    model_config = ConfigDict(extra="forbid")
+
+    @field_validator("aspects", mode="before")
+    @classmethod
+    def aspects_use_exact_fact_schema(cls, value):
+        if not isinstance(value, list):
+            return value
+        for aspect in value:
+            if not isinstance(aspect, dict):
+                continue
+            if set(aspect) != ASPECT_FIELDS:
+                raise ValueError(
+                    "aspects must contain only left, right, type, and orb"
+                )
+        return value
 
 
 class GeocodeRequest(BaseModel):
@@ -47,6 +83,15 @@ class PlaceCandidate(BaseModel):
 class ConversationMessage(BaseModel):
     role: Literal["user", "assistant"]
     content: str = Field(min_length=1, max_length=1200)
+
+    @field_validator("content", mode="before")
+    @classmethod
+    def content_must_not_be_blank(cls, value):
+        if isinstance(value, str):
+            value = value.strip()
+            if not value:
+                raise ValueError("message content must not be blank")
+        return value
 
 
 class ChatRequest(BaseModel):
@@ -100,3 +145,31 @@ class ReadingResult(BaseModel):
     disclaimer: str
 
     model_config = ConfigDict(extra="forbid")
+
+    @field_validator(*READING_TEXT_FIELDS, mode="before")
+    @classmethod
+    def text_fields_must_not_be_blank(cls, value):
+        if isinstance(value, str):
+            value = value.strip()
+            if not value:
+                raise ValueError("report text fields must not be blank")
+        return value
+
+    @field_validator("lucky_practices", mode="before")
+    @classmethod
+    def practices_must_not_be_blank(cls, value):
+        if not isinstance(value, list) or not value:
+            raise ValueError("lucky_practices must not be empty")
+        normalized = []
+        for practice in value:
+            if not isinstance(practice, str) or not practice.strip():
+                raise ValueError("lucky practices must not be blank")
+            normalized.append(practice.strip())
+        return normalized
+
+    @field_validator("language")
+    @classmethod
+    def language_must_be_valid(cls, value: str) -> str:
+        if not is_valid_language_tag(value):
+            raise ValueError("language must be a valid language tag")
+        return value

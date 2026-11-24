@@ -2,24 +2,23 @@ import json
 
 import httpx
 
-
-READING_FIELDS = (
-    "sky_signature",
-    "current_pattern",
-    "lessons_and_friction",
-    "favorable_timing",
-    "lucky_practices",
-    "grounded_next_step",
-    "language",
-    "disclaimer",
+from app.policy import (
+    READING_FIELDS,
+    latest_user_content,
+    normalize_reading_payload,
 )
-READING_TEXT_FIELDS = set(READING_FIELDS) - {"lucky_practices"}
+from app.settings import MANDATED_OPENROUTER_MODEL
+
+
 REPAIR_INSTRUCTION = (
-    "Repair the immediately preceding assistant response. Return JSON only "
-    "with exactly these keys: "
+    "The previous assistant response failed validation and was discarded. "
+    "Repair the report without repeating or referencing the discarded output. "
+    "Return JSON only with exactly these keys: "
     + ", ".join(READING_FIELDS)
-    + ". All fields except lucky_practices must be strings; lucky_practices "
-    "must be an array of strings. Do not add prose or additional keys."
+    + ". Every text field must contain substantive nonblank text, including "
+    "language and disclaimer. lucky_practices must be a nonempty array of "
+    "nonblank strings. language must be a valid language tag matching the "
+    "latest user message. Do not add prose or additional keys."
 )
 
 
@@ -42,26 +41,29 @@ class ModelClient:
         return await self._request(messages, json_mode=False)
 
     async def reading(self, messages):
+        user_text = latest_user_content(messages)
+        if user_text is None:
+            raise ModelError("invalid_model_json", True)
+
         content = await self._request(messages, json_mode=True)
         try:
-            return _parse_reading(content)
+            return _parse_reading(content, user_text)
         except _InvalidReading:
             pass
 
         repair_messages = [
             *messages,
-            {"role": "assistant", "content": content},
             {"role": "developer", "content": REPAIR_INSTRUCTION},
         ]
         repaired_content = await self._request(repair_messages, json_mode=True)
         try:
-            return _parse_reading(repaired_content)
+            return _parse_reading(repaired_content, user_text)
         except _InvalidReading:
             raise ModelError("invalid_model_json", True) from None
 
     async def _request(self, messages, json_mode):
         body = {
-            "model": self.settings.openrouter_model,
+            "model": MANDATED_OPENROUTER_MODEL,
             "messages": messages,
             "temperature": 0.65,
         }
@@ -108,7 +110,7 @@ class ModelClient:
         return content
 
 
-def _parse_reading(content: str) -> dict:
+def _parse_reading(content: str, user_text: str) -> dict:
     try:
         payload = json.loads(content)
     except (TypeError, json.JSONDecodeError):
@@ -117,12 +119,7 @@ def _parse_reading(content: str) -> dict:
     if not isinstance(payload, dict) or set(payload) != set(READING_FIELDS):
         raise _InvalidReading
 
-    if any(not isinstance(payload[field], str) for field in READING_TEXT_FIELDS):
+    try:
+        return normalize_reading_payload(payload, user_text)
+    except ValueError:
         raise _InvalidReading
-
-    lucky_practices = payload["lucky_practices"]
-    if not isinstance(lucky_practices, list) or any(
-        not isinstance(item, str) for item in lucky_practices
-    ):
-        raise _InvalidReading
-    return payload

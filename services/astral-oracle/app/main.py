@@ -9,6 +9,12 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.chart import ChartError, compute_chart
 from app.geocoder import GeocoderError, Place, resolve_city
 from app.model import ModelClient, ModelError
+from app.policy import (
+    latest_user_content,
+    normalize_reading_payload,
+    safety_guidance_for_text,
+    validate_conversation_content,
+)
 from app.prompts import build_messages
 from app.schemas import (
     ChartRequest,
@@ -103,15 +109,28 @@ async def chat(
     payload: ChatRequest,
     model_client: ModelClient = Depends(get_model_client),
 ):
+    conversation = [
+        *(_message_dict(item) for item in payload.history),
+        *(_message_dict(item) for item in payload.messages),
+    ]
+    user_text = latest_user_content(conversation)
+    if user_text is None:
+        raise ModelError("invalid_model_response", True)
+
+    safety_guidance = safety_guidance_for_text(user_text)
+    if safety_guidance is not None:
+        return ChatResponse(content=safety_guidance)
+
     messages = build_messages(
         chart=payload.chart,
-        history=[
-            *(_message_dict(item) for item in payload.history),
-            *(_message_dict(item) for item in payload.messages),
-        ],
+        history=conversation,
         output_kind="conversation",
     )
     content = await model_client.chat(messages)
+    try:
+        content = validate_conversation_content(content)
+    except ValueError:
+        raise ModelError("invalid_model_response", True) from None
     return ChatResponse(content=content)
 
 
@@ -120,15 +139,25 @@ async def reading(
     payload: ReadingRequest,
     model_client: ModelClient = Depends(get_model_client),
 ):
+    conversation = [
+        *(_message_dict(item) for item in payload.history),
+        *(_message_dict(item) for item in payload.messages),
+    ]
+    user_text = latest_user_content(conversation)
+    if user_text is None:
+        raise ModelError("invalid_model_response", True)
+
     messages = build_messages(
         chart=payload.chart,
-        history=[
-            *(_message_dict(item) for item in payload.history),
-            *(_message_dict(item) for item in payload.messages),
-        ],
+        history=conversation,
         output_kind="reading",
     )
-    return await model_client.reading(messages)
+    result = await model_client.reading(messages)
+    try:
+        result = normalize_reading_payload(result, user_text)
+    except ValueError:
+        raise ModelError("invalid_model_response", True) from None
+    return ReadingResult(**result)
 
 
 @app.exception_handler(GeocoderError)

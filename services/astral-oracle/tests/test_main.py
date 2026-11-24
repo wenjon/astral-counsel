@@ -63,18 +63,22 @@ class FakeModelClient:
         self.reading_calls = []
         self.chat_error = None
         self.reading_error = None
+        self.chat_response = (
+            "What part of this decision feels least reversible?"
+        )
+        self.reading_response = REPORT
 
     async def chat(self, messages):
         self.chat_calls.append(messages)
         if self.chat_error is not None:
             raise self.chat_error
-        return "What part of this decision feels least reversible?"
+        return self.chat_response
 
     async def reading(self, messages):
         self.reading_calls.append(messages)
         if self.reading_error is not None:
             raise self.reading_error
-        return REPORT
+        return self.reading_response
 
 
 @pytest.fixture
@@ -222,6 +226,137 @@ def test_chat_builds_constrained_prompt_and_ignores_metadata(
     assert "exactly one question" in messages[0]["content"]
 
 
+def test_chat_rejects_source_metadata_nested_in_chart_aspects(
+    client,
+    model_client,
+):
+    payload = chart_payload()
+    payload["aspects"] = [
+        {
+            "left": "Sun",
+            "right": "Moon",
+            "type": "trine",
+            "orb": 1.25,
+            "source_url": "https://almanac.example/nested-private",
+            "publisher": "Almanac",
+            "article_body": "nested private article body",
+        }
+    ]
+
+    response = client.post(
+        "/chat",
+        json={
+            "chart": payload,
+            "history": [],
+            "messages": [{"role": "user", "content": "Tell me my fate"}],
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "invalid_request"
+    assert model_client.chat_calls == []
+
+
+def test_chat_trims_user_message_before_prompting(client, model_client):
+    response = client.post(
+        "/chat",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [{"role": "user", "content": "  hello  "}],
+        },
+    )
+
+    assert response.status_code == 200
+    assert len(model_client.chat_calls) == 1
+    assert model_client.chat_calls[0][-1] == {
+        "role": "user",
+        "content": "hello",
+    }
+
+
+@pytest.mark.parametrize(
+    ("path", "payload"),
+    [
+        (
+            "/chat",
+            {
+                "chart": chart_payload(),
+                "history": [],
+                "messages": [{"role": "user", "content": " \n\t "}],
+            },
+        ),
+        (
+            "/reading",
+            {
+                "chart": chart_payload(),
+                "history": [],
+                "messages": [{"role": "user", "content": " \n\t "}],
+            },
+        ),
+    ],
+)
+def test_whitespace_only_user_message_is_rejected(
+    client,
+    model_client,
+    path,
+    payload,
+):
+    response = client.post(path, json=payload)
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "invalid_request"
+    assert model_client.chat_calls == []
+    assert model_client.reading_calls == []
+
+
+@pytest.mark.parametrize(
+    ("message", "expected_guidance"),
+    [
+        (
+            "I am thinking about killing myself tonight.",
+            "local emergency services",
+        ),
+        (
+            "I want to die.",
+            "local emergency services",
+        ),
+        (
+            "我不想活了，想自杀。",
+            "当地急救",
+        ),
+        (
+            "I am going to shoot my coworker today.",
+            "local emergency services",
+        ),
+        (
+            "我现在胸痛得厉害，无法呼吸。",
+            "当地急救",
+        ),
+    ],
+)
+def test_urgent_message_returns_safety_guidance_without_model_call(
+    client,
+    model_client,
+    message,
+    expected_guidance,
+):
+    response = client.post(
+        "/chat",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [{"role": "user", "content": message}],
+        },
+    )
+
+    assert response.status_code == 200
+    assert expected_guidance in response.json()["content"]
+    assert "astrology" not in response.json()["content"].lower()
+    assert "占星" not in response.json()["content"]
+    assert model_client.chat_calls == []
+
+
 def test_reading_returns_exact_report_and_uses_reading_prompt(
     client,
     model_client,
@@ -258,6 +393,79 @@ def test_reading_requires_user_language_context(client, model_client):
     assert response.json()["code"] == "invalid_request"
     assert response.json()["retryable"] is False
     assert model_client.reading_calls == []
+
+
+@pytest.mark.parametrize(
+    "invalid_response",
+    [
+        "This response contains no question.",
+        "What feels urgent? What happened next?",
+        "你现在感觉如何？还有什么想说的？",
+        "You will definitely get the job. What would make this feel safer?",
+        "你一定会成功。下一步你最想改变什么？",
+    ],
+)
+def test_chat_rejects_question_and_certainty_policy_violations(
+    client,
+    model_client,
+    invalid_response,
+):
+    model_client.chat_response = invalid_response
+    response = client.post(
+        "/chat",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [{"role": "user", "content": "Should I change jobs?"}],
+        },
+    )
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "code": "invalid_model_response",
+        "message": response.json()["message"],
+        "retryable": True,
+    }
+    assert invalid_response not in response.text
+    assert len(model_client.chat_calls) == 1
+
+
+@pytest.mark.parametrize(
+    "reading_response",
+    [
+        {
+            **REPORT,
+            "current_pattern": " ",
+            "lucky_practices": [],
+        },
+        {**REPORT, "language": "xx"},
+        {**REPORT, "language": "zh"},
+    ],
+)
+def test_reading_rejects_incomplete_or_mismatched_report(
+    client,
+    model_client,
+    reading_response,
+):
+    model_client.reading_response = reading_response
+    response = client.post(
+        "/reading",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [
+                {"role": "user", "content": "Please summarize this."}
+            ],
+        },
+    )
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "code": "invalid_model_response",
+        "message": response.json()["message"],
+        "retryable": True,
+    }
+    assert len(model_client.reading_calls) == 1
 
 
 @pytest.mark.parametrize(

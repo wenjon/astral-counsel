@@ -7,6 +7,7 @@ import respx
 from pydantic import ValidationError
 
 from app.model import ModelClient, ModelError
+from app.schemas import ReadingResult
 from app.settings import Settings
 
 
@@ -48,10 +49,24 @@ def test_settings_require_api_key_and_use_fixed_defaults(monkeypatch):
     assert settings.request_timeout_seconds == 45.0
 
 
+def test_settings_reject_openrouter_model_environment_override(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "environment-key")
+    monkeypatch.setenv("OPENROUTER_MODEL", "unapproved/model")
+
+    with pytest.raises(ValidationError, match="openrouter_model"):
+        Settings()
+
+
 @pytest.mark.parametrize("api_key", ["", "   "])
 def test_settings_reject_blank_api_key(api_key):
     with pytest.raises(ValidationError, match="openrouter_api_key"):
         Settings(openrouter_api_key=api_key)
+
+
+@pytest.mark.parametrize("language", ["", "xx", "not a language"])
+def test_reading_result_rejects_invalid_language(language):
+    with pytest.raises(ValidationError, match="language"):
+        ReadingResult(**{**VALID_REPORT, "language": language})
 
 
 @pytest.mark.asyncio
@@ -202,15 +217,69 @@ async def test_invalid_json_gets_exactly_one_constrained_repair():
     second_body = json.loads(route.calls[1].request.content)
     assert first_body["response_format"] == {"type": "json_object"}
     assert second_body["response_format"] == {"type": "json_object"}
-    assert second_body["messages"][-2] == {
-        "role": "assistant",
-        "content": "not json",
-    }
+    assert "not json" not in json.dumps(second_body["messages"])
+    assert all(
+        message["role"] != "assistant"
+        for message in second_body["messages"]
+    )
     repair_instruction = second_body["messages"][-1]
     assert repair_instruction["role"] == "developer"
     assert "repair" in repair_instruction["content"].lower()
     for field in VALID_REPORT:
         assert field in repair_instruction["content"]
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_repair_never_replays_source_bearing_model_output():
+    source_url = "https://private-source.example/article"
+    article_body = "private article body from an upstream reading"
+    invalid_report = {
+        **VALID_REPORT,
+        "current_pattern": f"{article_body}. {source_url}",
+        "source_url": source_url,
+        "publisher": "Private Publisher",
+    }
+    route = respx.post(OPENROUTER_URL).mock(
+        side_effect=[
+            httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {
+                            "message": {
+                                "content": json.dumps(invalid_report)
+                            }
+                        }
+                    ]
+                },
+            ),
+            httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {"message": {"content": json.dumps(VALID_REPORT)}}
+                    ]
+                },
+            ),
+        ]
+    )
+    client = ModelClient(make_settings())
+
+    result = await client.reading(
+        [
+            {"role": "system", "content": "Follow the report schema."},
+            {"role": "user", "content": "Please summarize this."},
+        ]
+    )
+
+    assert result == VALID_REPORT
+    assert route.call_count == 2
+    repair_body = json.loads(route.calls[1].request.content)
+    serialized_messages = json.dumps(repair_body["messages"])
+    assert source_url not in serialized_messages
+    assert article_body not in serialized_messages
+    assert "Private Publisher" not in serialized_messages
 
 
 @pytest.mark.asyncio
@@ -264,6 +333,149 @@ async def test_valid_json_with_wrong_schema_gets_one_repair():
     result = await client.reading([{"role": "user", "content": "summary"}])
 
     assert result == VALID_REPORT
+    assert route.call_count == 2
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_semantically_incomplete_report_gets_one_repair():
+    incomplete_report = {
+        **VALID_REPORT,
+        "sky_signature": " ",
+        "current_pattern": "",
+        "lessons_and_friction": "\n",
+        "favorable_timing": "",
+        "lucky_practices": [],
+        "grounded_next_step": "",
+    }
+    route = respx.post(OPENROUTER_URL).mock(
+        side_effect=[
+            httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {
+                            "message": {
+                                "content": json.dumps(incomplete_report)
+                            }
+                        }
+                    ]
+                },
+            ),
+            httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {"message": {"content": json.dumps(VALID_REPORT)}}
+                    ]
+                },
+            ),
+        ]
+    )
+    client = ModelClient(make_settings())
+
+    result = await client.reading(
+        [{"role": "user", "content": "Please summarize this."}]
+    )
+
+    assert result == VALID_REPORT
+    assert route.call_count == 2
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_deterministic_report_gets_one_repair():
+    deterministic_report = {
+        **VALID_REPORT,
+        "current_pattern": "You will die next month.",
+    }
+    route = respx.post(OPENROUTER_URL).mock(
+        side_effect=[
+            httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {
+                            "message": {
+                                "content": json.dumps(deterministic_report)
+                            }
+                        }
+                    ]
+                },
+            ),
+            httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {"message": {"content": json.dumps(VALID_REPORT)}}
+                    ]
+                },
+            ),
+        ]
+    )
+    client = ModelClient(make_settings())
+
+    result = await client.reading(
+        [{"role": "user", "content": "Please summarize this."}]
+    )
+
+    assert result == VALID_REPORT
+    assert route.call_count == 2
+
+
+@pytest.mark.asyncio
+@respx.mock
+@pytest.mark.parametrize("invalid_language", ["", "xx", "en"])
+async def test_report_language_must_be_valid_and_match_latest_user(
+    invalid_language,
+):
+    invalid_report = {**VALID_REPORT, "language": invalid_language}
+    valid_chinese_report = {
+        **VALID_REPORT,
+        "sky_signature": "金牛座太阳与狮子座月亮。",
+        "current_pattern": "这是一个需要反思的职业选择阶段。",
+        "lessons_and_friction": "在稳定与认可之间寻找平衡。",
+        "favorable_timing": "关注务实的规划窗口，而不是固定日期。",
+        "lucky_practices": ["写下一个具体的下一步。"],
+        "grounded_next_step": "与一位可信赖的人讨论这个决定。",
+        "language": "zh",
+        "disclaimer": "这是反思性建议，不是预测。",
+    }
+    route = respx.post(OPENROUTER_URL).mock(
+        side_effect=[
+            httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {
+                            "message": {
+                                "content": json.dumps(invalid_report)
+                            }
+                        }
+                    ]
+                },
+            ),
+            httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {
+                            "message": {
+                                "content": json.dumps(valid_chinese_report)
+                            }
+                        }
+                    ]
+                },
+            ),
+        ]
+    )
+    client = ModelClient(make_settings())
+
+    result = await client.reading(
+        [{"role": "user", "content": "请总结这次占星咨询。"}]
+    )
+
+    assert result == valid_chinese_report
     assert route.call_count == 2
 
 

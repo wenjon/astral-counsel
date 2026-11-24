@@ -26,6 +26,8 @@ CHART_FACT_FIELDS = (
     "houses",
     "aspects",
 )
+PLACEMENT_FIELDS = ("longitude", "sign", "degree_in_sign")
+ASPECT_FIELDS = ("left", "right", "type", "orb")
 ALLOWED_HISTORY_ROLES = {"user", "assistant"}
 READING_FIELDS = (
     "sky_signature",
@@ -76,12 +78,40 @@ def _chart_facts(chart) -> str:
     else:
         raise TypeError("chart must be a model or mapping")
 
-    allowed_payload = {
-        field: payload[field]
-        for field in CHART_FACT_FIELDS
-        if field in payload
-    }
+    allowed_payload = {}
+    if "precision" in payload:
+        allowed_payload["precision"] = payload["precision"]
+    if "placements" in payload:
+        allowed_payload["placements"] = {
+            name: _allowed_mapping(placement, PLACEMENT_FIELDS)
+            for name, placement in payload["placements"].items()
+        }
+    if "rising" in payload:
+        allowed_payload["rising"] = (
+            None
+            if payload["rising"] is None
+            else _allowed_mapping(payload["rising"], PLACEMENT_FIELDS)
+        )
+    if "houses" in payload:
+        allowed_payload["houses"] = payload["houses"]
+    if "aspects" in payload:
+        allowed_payload["aspects"] = [
+            _allowed_mapping(aspect, ASPECT_FIELDS)
+            for aspect in payload["aspects"]
+        ]
     return json.dumps(allowed_payload, ensure_ascii=False, sort_keys=True)
+
+
+def _allowed_mapping(value, fields) -> dict:
+    if isinstance(value, BaseModel):
+        value = value.model_dump(mode="json")
+    if not isinstance(value, Mapping):
+        raise TypeError("chart facts must be mappings")
+    return {
+        field: value[field]
+        for field in fields
+        if field in value
+    }
 
 
 def _clean_history(history) -> list[dict[str, str]]:

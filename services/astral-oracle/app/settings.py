@@ -2,10 +2,13 @@ from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+MANDATED_OPENROUTER_MODEL = "dots-studio/dots-3-note-preview:free"
+
+
 class Settings(BaseSettings):
     openrouter_api_key: str
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
-    openrouter_model: str = "dots-studio/dots-3-note-preview:free"
+    openrouter_model: str = MANDATED_OPENROUTER_MODEL
     request_timeout_seconds: float = 45.0
 
     model_config = SettingsConfigDict(
@@ -20,3 +23,12 @@ class Settings(BaseSettings):
         if not value.strip():
             raise ValueError("openrouter_api_key must not be blank")
         return value.strip()
+
+    @field_validator("openrouter_model")
+    @classmethod
+    def model_must_be_mandated(cls, value: str) -> str:
+        if value != MANDATED_OPENROUTER_MODEL:
+            raise ValueError(
+                f"openrouter_model must be {MANDATED_OPENROUTER_MODEL}"
+            )
+        return value

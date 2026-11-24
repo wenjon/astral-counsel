@@ -62,6 +62,49 @@ def test_prompt_excludes_source_metadata_fields_from_history():
     assert set(messages[-1]) == {"role", "content"}
 
 
+def test_prompt_excludes_source_metadata_nested_in_chart_facts():
+    private_url = "https://almanac.example/nested-private"
+    private_body = "nested private article body"
+    messages = build_messages(
+        chart={
+            "precision": "exact",
+            "placements": {},
+            "rising": None,
+            "houses": [],
+            "aspects": [
+                {
+                    "left": "Sun",
+                    "right": "Moon",
+                    "type": "trine",
+                    "orb": 1.25,
+                    "source_url": private_url,
+                    "publisher": "Almanac",
+                    "article_body": private_body,
+                }
+            ],
+        },
+        history=[{"role": "user", "content": "Tell me my fate"}],
+        output_kind="conversation",
+    )
+
+    serialized = json.dumps(messages)
+    assert private_url not in serialized
+    assert private_body not in serialized
+    assert "Almanac" not in serialized
+    developer = next(
+        message for message in messages if message["role"] == "developer"
+    )
+    chart_facts = json.loads(developer["content"].split(":\n", 1)[1])
+    assert chart_facts["aspects"] == [
+        {
+            "left": "Sun",
+            "right": "Moon",
+            "type": "trine",
+            "orb": 1.25,
+        }
+    ]
+
+
 def test_conversation_prompt_requires_exactly_one_question():
     serialized = json.dumps(
         build_messages(
