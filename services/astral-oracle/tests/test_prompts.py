@@ -159,9 +159,82 @@ def test_prompt_excludes_source_metadata_nested_in_chart_facts():
                 }
             ],
         },
+        {
+            "precision": "Private article text",
+            "placements": {},
+        },
+        {
+            "placements": {},
+            "houses": ["Private article text"],
+        },
+        {
+            "placements": {
+                "Sun": {
+                    "longitude": "Private article text",
+                    "sign": "Taurus",
+                    "degree_in_sign": 14.5,
+                }
+            },
+        },
+        {
+            "placements": {
+                "Sun": {
+                    "longitude": 44.5,
+                    "sign": "Taurus",
+                    "degree_in_sign": "Private article text",
+                }
+            },
+        },
+        {
+            "placements": {},
+            "aspects": [
+                {
+                    "left": "Sun",
+                    "right": "Moon",
+                    "type": "trine",
+                    "orb": "Private article text",
+                }
+            ],
+        },
+        {
+            "placements": {},
+            "rising": {
+                "longitude": "Private article text",
+                "sign": "Taurus",
+                "degree_in_sign": 14.5,
+            },
+        },
     ],
 )
 def test_prompt_rejects_unsafe_semantic_chart_strings(chart):
+    with pytest.raises(ValueError):
+        build_messages(
+            chart=chart,
+            history=[{"role": "user", "content": "Tell me my fate"}],
+            output_kind="conversation",
+        )
+
+
+@pytest.mark.parametrize(
+    "chart",
+    [
+        {"precision": []},
+        {"placements": {"Sun": None}},
+        {"placements": {}, "rising": "Private article text"},
+        {
+            "placements": {},
+            "aspects": [
+                {
+                    "left": ["Sun"],
+                    "right": "Moon",
+                    "type": "trine",
+                    "orb": 1.25,
+                }
+            ],
+        },
+    ],
+)
+def test_prompt_rejects_malformed_chart_shapes(chart):
     with pytest.raises(ValueError):
         build_messages(
             chart=chart,

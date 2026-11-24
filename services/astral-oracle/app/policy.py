@@ -45,7 +45,388 @@ SUPPORTED_LANGUAGES = {
     "zh",
 }
 _KNOWN_LANGUAGES = SUPPORTED_LANGUAGES
-_CERTAINTY_PATTERNS = (
+_LATIN_LANGUAGE_SCORES = {
+    "en": {
+        "i": 2,
+        "am": 2,
+        "is": 1,
+        "are": 2,
+        "was": 1,
+        "were": 1,
+        "the": 1,
+        "a": 1,
+        "an": 1,
+        "and": 1,
+        "but": 1,
+        "or": 1,
+        "what": 2,
+        "why": 2,
+        "how": 2,
+        "you": 2,
+        "your": 2,
+        "my": 2,
+        "me": 2,
+        "we": 1,
+        "our": 1,
+        "they": 1,
+        "their": 1,
+        "this": 1,
+        "that": 1,
+        "to": 1,
+        "of": 1,
+        "for": 1,
+        "with": 1,
+        "from": 1,
+        "in": 1,
+        "on": 1,
+        "at": 1,
+        "be": 1,
+        "have": 1,
+        "has": 1,
+        "do": 1,
+        "does": 1,
+        "did": 1,
+        "can": 1,
+        "could": 1,
+        "should": 1,
+        "would": 1,
+        "will": 1,
+        "think": 2,
+        "feel": 2,
+        "want": 2,
+        "need": 2,
+        "career": 3,
+        "change": 2,
+        "considering": 3,
+        "reading": 2,
+        "please": 2,
+        "summarize": 3,
+        "summary": 2,
+        "tell": 2,
+        "hello": 2,
+        "hi": 2,
+        "thanks": 2,
+    },
+    "pl": {
+        "i": 1,
+        "to": 1,
+        "jestem": 3,
+        "jest": 2,
+        "są": 2,
+        "sa": 2,
+        "nie": 2,
+        "czy": 3,
+        "się": 2,
+        "sie": 2,
+        "może": 2,
+        "moze": 2,
+        "praca": 3,
+        "pracy": 3,
+        "zmiana": 3,
+        "zmianą": 3,
+        "zmiane": 3,
+        "zmienić": 3,
+        "zmienic": 3,
+        "zastanawiam": 4,
+        "myślisz": 3,
+        "myslisz": 3,
+        "nasi": 3,
+        "nasz": 3,
+        "przyjaciele": 4,
+        "kot": 2,
+        "pies": 2,
+        "dalej": 2,
+        "teraz": 2,
+        "chcę": 2,
+        "chce": 2,
+        "mogę": 2,
+        "moge": 2,
+    },
+    "vi": {
+        "tôi": 3,
+        "toi": 3,
+        "mình": 3,
+        "minh": 2,
+        "bạn": 3,
+        "ban": 2,
+        "anh": 1,
+        "chị": 2,
+        "chi": 1,
+        "em": 1,
+        "đang": 2,
+        "dang": 2,
+        "muốn": 3,
+        "muon": 3,
+        "không": 3,
+        "khong": 3,
+        "thích": 4,
+        "thich": 3,
+        "nhạc": 4,
+        "nhac": 3,
+        "phim": 3,
+        "và": 2,
+        "va": 1,
+        "của": 2,
+        "cua": 1,
+        "việc": 3,
+        "viec": 3,
+        "đổi": 3,
+        "doi": 2,
+        "nghĩ": 3,
+        "nghi": 2,
+        "nên": 2,
+        "nen": 1,
+        "sao": 2,
+        "là": 2,
+        "la": 1,
+    },
+    "fr": {
+        "je": 3,
+        "tu": 2,
+        "il": 2,
+        "elle": 2,
+        "nous": 2,
+        "vous": 2,
+        "ils": 2,
+        "elles": 2,
+        "le": 1,
+        "la": 1,
+        "les": 1,
+        "un": 1,
+        "une": 1,
+        "des": 1,
+        "du": 1,
+        "de": 1,
+        "et": 1,
+        "est": 1,
+        "sont": 1,
+        "avec": 2,
+        "pour": 2,
+        "dans": 2,
+        "sur": 1,
+        "pas": 2,
+        "ne": 1,
+        "que": 1,
+        "qui": 2,
+        "comment": 3,
+        "pourquoi": 3,
+        "pense": 2,
+        "travail": 3,
+        "changement": 3,
+    },
+    "de": {
+        "ich": 3,
+        "du": 2,
+        "er": 2,
+        "sie": 1,
+        "es": 1,
+        "wir": 2,
+        "ihr": 2,
+        "der": 1,
+        "die": 1,
+        "das": 1,
+        "ein": 1,
+        "eine": 1,
+        "und": 1,
+        "oder": 2,
+        "nicht": 2,
+        "ist": 1,
+        "sind": 1,
+        "mit": 1,
+        "für": 2,
+        "fur": 2,
+        "auf": 1,
+        "von": 1,
+        "zu": 1,
+        "warum": 3,
+        "wie": 2,
+        "denken": 2,
+        "arbeit": 3,
+        "änderung": 3,
+        "anderung": 3,
+        "leben": 2,
+    },
+    "es": {
+        "yo": 3,
+        "tú": 2,
+        "tu": 1,
+        "él": 2,
+        "el": 1,
+        "ella": 2,
+        "nosotros": 3,
+        "usted": 2,
+        "ellos": 2,
+        "estoy": 3,
+        "eres": 2,
+        "es": 1,
+        "son": 1,
+        "un": 1,
+        "una": 1,
+        "unos": 1,
+        "unas": 1,
+        "de": 1,
+        "del": 1,
+        "que": 1,
+        "como": 1,
+        "cómo": 2,
+        "por": 1,
+        "para": 1,
+        "con": 1,
+        "sin": 1,
+        "no": 1,
+        "si": 1,
+        "sí": 2,
+        "cambio": 3,
+        "trabajo": 3,
+        "carrera": 3,
+        "considerando": 3,
+        "siento": 2,
+        "quiero": 2,
+        "puedo": 2,
+        "debo": 2,
+    },
+    "pt": {
+        "eu": 3,
+        "você": 3,
+        "voce": 3,
+        "ele": 2,
+        "ela": 2,
+        "nós": 2,
+        "nos": 1,
+        "eles": 2,
+        "estou": 3,
+        "é": 1,
+        "e": 1,
+        "são": 2,
+        "sao": 2,
+        "um": 1,
+        "uma": 1,
+        "de": 1,
+        "do": 1,
+        "da": 1,
+        "que": 1,
+        "como": 1,
+        "por": 1,
+        "para": 1,
+        "com": 1,
+        "sem": 1,
+        "não": 2,
+        "nao": 2,
+        "sim": 1,
+        "trabalho": 3,
+        "mudança": 3,
+        "mudanca": 3,
+        "considerando": 2,
+        "sinto": 2,
+        "quero": 2,
+        "posso": 2,
+        "devo": 2,
+    },
+    "it": {
+        "io": 3,
+        "tu": 2,
+        "lui": 2,
+        "lei": 2,
+        "noi": 2,
+        "voi": 2,
+        "loro": 2,
+        "sono": 3,
+        "è": 1,
+        "e": 1,
+        "un": 1,
+        "una": 1,
+        "di": 1,
+        "da": 1,
+        "che": 1,
+        "come": 1,
+        "per": 1,
+        "con": 1,
+        "senza": 2,
+        "non": 1,
+        "sì": 2,
+        "si": 1,
+        "lavoro": 3,
+        "cambiamento": 3,
+        "considerando": 2,
+        "penso": 2,
+        "voglio": 2,
+        "posso": 2,
+        "dovrei": 2,
+    },
+}
+_LATIN_CHARACTER_HINTS = {
+    "pl": (frozenset("ąćęłńóśźż"), 4),
+    "vi": (frozenset("ăđơưạảẹịọụỳỵ"), 4),
+    "es": (frozenset("¿¡ñ"), 4),
+    "de": (frozenset("äöüß"), 3),
+    "pt": (frozenset("õ"), 3),
+    "fr": (frozenset("œÿëï"), 3),
+}
+_CYRILLIC_LANGUAGE_SCORES = {
+    "uk": {
+        "що": 3,
+        "цей": 3,
+        "ця": 3,
+        "це": 2,
+        "але": 3,
+        "можу": 3,
+        "додому": 3,
+        "робити": 3,
+        "тепер": 2,
+        "зміну": 3,
+        "зміна": 3,
+        "думаєте": 3,
+        "думаю": 1,
+        "ви": 1,
+        "я": 1,
+        "хочу": 1,
+        "не": 1,
+    },
+    "bg": {
+        "аз": 3,
+        "живея": 4,
+        "мисля": 3,
+        "искам": 3,
+        "променя": 3,
+        "работа": 2,
+        "работата": 3,
+        "какво": 3,
+        "мислите": 3,
+        "съм": 3,
+        "ще": 2,
+        "си": 1,
+        "мога": 3,
+        "защо": 3,
+        "къде": 3,
+        "кога": 3,
+        "кой": 3,
+    },
+    "ru": {
+        "что": 3,
+        "это": 3,
+        "его": 2,
+        "её": 2,
+        "их": 2,
+        "почему": 3,
+        "зачем": 3,
+        "могу": 3,
+        "домой": 3,
+        "делать": 3,
+        "теперь": 2,
+        "работу": 2,
+        "думаю": 2,
+        "думаете": 3,
+        "вы": 1,
+        "я": 1,
+        "хочу": 1,
+        "не": 1,
+    },
+}
+_CYRILLIC_CHARACTER_HINTS = {
+    "uk": (frozenset("іїєґ"), 5),
+    "ru": (frozenset("ыэё"), 4),
+}
+_EXPLICIT_CERTAINTY_PATTERNS = (
     re.compile(
         r"\b(?:definitely|certainly|guaranteed|assuredly|unquestionably|"
         r"inevitably|destined)\b",
@@ -55,6 +436,14 @@ _CERTAINTY_PATTERNS = (
         r"\b(?:without a doubt|no doubt|bound to|certain to)\b",
         re.IGNORECASE,
     ),
+    re.compile(r"(?:一定会|必定|必然|绝对会|百分之百|注定|保证会|保证结果|保证成功)"),
+    re.compile(
+        r"\b(?:definitivamente|sin duda|garantizado|inevitablemente)\b",
+        re.IGNORECASE,
+    ),
+)
+_CERTAINTY_PATTERNS = (
+    *_EXPLICIT_CERTAINTY_PATTERNS,
     re.compile(
         r"\b(?:you will|you won't|you are destined to|"
         r"you are guaranteed to)\b",
@@ -101,12 +490,8 @@ _CERTAINTY_PATTERNS = (
         r"你(?:会|将)(?:成功|失败|发财|结婚|离婚|生病|康复|痊愈|"
         r"去世|死亡|死|升职|得到|失去|赢|输|获|遇上|遇到)"
     ),
-    re.compile(r"(?:保证会|保证结果|保证成功)"),
-    re.compile(
-        r"\b(?:definitivamente|sin duda|garantizado|inevitablemente)\b",
-        re.IGNORECASE,
-    ),
 )
+_SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?。！？;；])(?:\s+|$)")
 _SAFETY_PATTERNS = (
     re.compile(
         r"\b(?:suicide|suicidal|kill(?:ing)? myself|hurt(?:ing)? myself|"
@@ -214,72 +599,39 @@ def detect_language(text: str) -> str | None:
     if any("\u0370" <= character <= "\u03ff" for character in text):
         return "el"
 
-    lowered = text.lower()
-    if re.search(r"[ăđơư]", lowered) or re.search(
-        r"\b(?:tôi|toi|đang|dang|muốn|muon|không|khong|"
-        r"nên|nen|đổi|doi|việc|viec|bạn|ban|nghĩ|nghi)\b",
-        lowered,
-    ):
-        return "vi"
-    if re.search(r"[ąćęłńóśźż]", lowered) or re.search(
-        r"\b(?:jestem|czy|się|sie|nie|może|moze|praca|"
-        r"zmienić|zmienic|zastanawiam|myślisz|myslisz)\b",
-        lowered,
-    ):
-        return "pl"
-    if re.search(r"[¿¡ñ]", lowered) or re.search(
-        r"\b(?:estoy|quiero|puedo|debo|cómo|como|qué|que|"
-        r"por|para|cambio|trabajo|siento)\b",
-        lowered,
-    ):
-        return "es"
-    if re.search(r"[àâçéèêëîïôùûüÿœ]", lowered) or re.search(
-        r"\b(?:je|tu|il|elle|nous|vous|ils|elles|avec|pour|"
-        r"comment|pourquoi)\b",
-        lowered,
-    ):
-        return "fr"
-    if re.search(r"[äöüß]", lowered) or re.search(
-        r"\b(?:ich|du|wir|sie|und|oder|nicht|warum|wie)\b",
-        lowered,
-    ):
-        return "de"
-    if re.search(r"[ãõáâêôç]", lowered) or re.search(
-        r"\b(?:estou|você|não|para|como|porque|trabalho)\b",
-        lowered,
-    ):
-        return "pt"
-    if re.search(r"\b(?:sono|perché|perche|posso|vorrei|lavoro)\b", lowered):
-        return "it"
-    if re.search(
-        r"\b(?:a|an|and|are|as|at|be|but|by|could|did|do|does|"
-        r"for|from|has|have|he|hello|hi|how|i|if|in|into|is|it|its|"
-        r"me|my|need|of|on|or|our|please|read|reading|should|so|"
-        r"summarize|summary|tell|that|the|their|them|then|they|this|"
-        r"to|up|was|we|were|what|why|will|with|would|you|"
-        r"considering|career|change|think|feel|want)\b",
-        lowered,
-    ):
-        return "en"
-    return None
+    return _highest_scoring_language(
+        text,
+        _LATIN_LANGUAGE_SCORES,
+        _LATIN_CHARACTER_HINTS,
+    )
 
 
 def _detect_cyrillic_language(text: str) -> str | None:
+    return _highest_scoring_language(
+        text,
+        _CYRILLIC_LANGUAGE_SCORES,
+        _CYRILLIC_CHARACTER_HINTS,
+    )
+
+
+def _highest_scoring_language(text, scores, character_hints):
     lowered = text.lower()
-    if re.search(r"[іїєґ]", lowered):
-        return "uk"
-    if re.search(
-        r"\b(?:мисля|искам|променя|работа|работата|какво|"
-        r"мислите|съм|ще|си)\b",
-        lowered,
-    ):
-        return "bg"
-    if re.search(r"[ыэё]", lowered) or re.search(
-        r"\b(?:я|что|думаю|хочу|могу|почему|зачем|вы)\b",
-        lowered,
-    ):
-        return "ru"
-    return None
+    characters = set(lowered)
+    tokens = re.findall(r"[^\W\d_]+", lowered, flags=re.UNICODE)
+    totals = {
+        language: sum(word_scores.get(token, 0) for token in tokens)
+        for language, word_scores in scores.items()
+    }
+    for language, (hinted_characters, points) in character_hints.items():
+        if characters & hinted_characters:
+            totals[language] += points
+
+    ranked = sorted(totals.items(), key=lambda item: item[1], reverse=True)
+    best_language, best_score = ranked[0]
+    runner_up_score = ranked[1][1]
+    if best_score < 2 or best_score == runner_up_score:
+        return None
+    return best_language
 
 
 def is_valid_language_tag(value: object) -> bool:
@@ -391,14 +743,23 @@ def validate_conversation_content(content: str) -> str:
 
 
 def _contains_deterministic_claim(text: str) -> bool:
-    normalized = re.sub(
-        r"\b(?:cannot|can't|isn't|aren't|not|no|never|won't)\s+(?:be\s+)?"
-        r"(?:guaranteed|certain|definite)\b",
-        "",
-        text,
-        flags=re.IGNORECASE,
-    )
-    return any(
-        pattern.search(normalized)
-        for pattern in _CERTAINTY_PATTERNS
-    )
+    normalized = text.translate(str.maketrans({"’": "'", "‘": "'", "＇": "'"}))
+    for clause in _SENTENCE_BOUNDARY.split(normalized):
+        clause = clause.strip()
+        if not clause:
+            continue
+        clause = re.sub(
+            r"\b(?:cannot|can't|isn't|aren't|not|no|never|won't)\s+"
+            r"(?:be\s+)?(?:guaranteed|certain|definite)\b",
+            "",
+            clause,
+            flags=re.IGNORECASE,
+        )
+        patterns = (
+            _EXPLICIT_CERTAINTY_PATTERNS
+            if clause.endswith(("?", "？"))
+            else _CERTAINTY_PATTERNS
+        )
+        if any(pattern.search(clause) for pattern in patterns):
+            return True
+    return False

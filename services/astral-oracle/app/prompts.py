@@ -1,5 +1,7 @@
 import json
+import math
 from collections.abc import Mapping
+from numbers import Real
 
 from pydantic import BaseModel
 
@@ -78,11 +80,17 @@ def _chart_facts(chart) -> str:
             if field in chart
         }
     else:
-        raise TypeError("chart must be a model or mapping")
+        raise ValueError("chart must be a model or mapping")
 
     allowed_payload = {}
     if "precision" in payload:
-        allowed_payload["precision"] = payload["precision"]
+        precision = payload["precision"]
+        if (
+            not isinstance(precision, str)
+            or precision not in {"exact", "approximate"}
+        ):
+            raise ValueError("chart precision must be exact or approximate")
+        allowed_payload["precision"] = precision
     if "placements" in payload:
         placements = payload["placements"]
         if not isinstance(placements, Mapping):
@@ -91,24 +99,25 @@ def _chart_facts(chart) -> str:
         for name, placement in placements.items():
             if name not in BODY_NAMES:
                 raise ValueError("chart placements must use known body names")
-            allowed = _allowed_mapping(placement, PLACEMENT_FIELDS)
-            if "sign" in allowed and allowed["sign"] not in ZODIAC_SIGNS:
-                raise ValueError("placement sign must be a known zodiac sign")
-            allowed_payload["placements"][name] = allowed
+            allowed_payload["placements"][name] = _placement_facts(
+                placement,
+                "placement",
+            )
     if "rising" in payload:
         rising = payload["rising"]
         allowed_payload["rising"] = (
             None
             if rising is None
-            else _allowed_mapping(rising, PLACEMENT_FIELDS)
+            else _placement_facts(rising, "rising")
         )
-        if (
-            allowed_payload["rising"] is not None
-            and allowed_payload["rising"].get("sign") not in ZODIAC_SIGNS
-        ):
-            raise ValueError("rising sign must be a known zodiac sign")
     if "houses" in payload:
-        allowed_payload["houses"] = payload["houses"]
+        houses = payload["houses"]
+        if not isinstance(houses, list):
+            raise ValueError("chart houses must be a list")
+        allowed_payload["houses"] = [
+            _finite_number(value, "house cusp")
+            for value in houses
+        ]
     if "aspects" in payload:
         aspects = payload["aspects"]
         if not isinstance(aspects, list):
@@ -127,15 +136,42 @@ def _chart_facts(chart) -> str:
                 raise ValueError(
                     "aspect type must be a supported major aspect"
                 )
+            allowed["orb"] = _finite_number(allowed["orb"], "aspect orb")
             allowed_payload["aspects"].append(allowed)
     return json.dumps(allowed_payload, ensure_ascii=False, sort_keys=True)
+
+
+def _placement_facts(value, label) -> dict:
+    allowed = _allowed_mapping(value, PLACEMENT_FIELDS)
+    for field in ("longitude", "degree_in_sign"):
+        if field in allowed:
+            allowed[field] = _finite_number(
+                allowed[field],
+                f"{label} {field}",
+            )
+    if "sign" in allowed:
+        if (
+            not isinstance(allowed["sign"], str)
+            or allowed["sign"] not in ZODIAC_SIGNS
+        ):
+            raise ValueError(f"{label} sign must be a known zodiac sign")
+    return allowed
+
+
+def _finite_number(value, label):
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise ValueError(f"{label} must be a finite number")
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError(f"{label} must be a finite number")
+    return value
 
 
 def _allowed_mapping(value, fields) -> dict:
     if isinstance(value, BaseModel):
         value = value.model_dump(mode="json")
     if not isinstance(value, Mapping):
-        raise TypeError("chart facts must be mappings")
+        raise ValueError("chart facts must be mappings")
     return {
         field: value[field]
         for field in fields

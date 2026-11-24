@@ -1,12 +1,18 @@
 import pytest
 
-from app.policy import detect_language, languages_match
+from app.policy import (
+    detect_language,
+    languages_match,
+    normalize_reading_payload,
+    validate_conversation_content,
+)
 
 
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
         ("I am considering a career change. What do you think?", "en"),
+        ("Please summarize this.", "en"),
         ("我正在考虑换工作。你会怎么想？", "zh"),
         (
             "Zastanawiam się nad zmianą pracy. Co o tym myślisz?",
@@ -18,6 +24,10 @@ from app.policy import detect_language, languages_match
             "Tôi đang nghĩ đến việc đổi việc làm. Bạn nghĩ sao?",
             "vi",
         ),
+        ("Kot i pies to nasi przyjaciele.", "pl"),
+        ("Anh thích âm nhạc và phim.", "vi"),
+        ("Я хочу додому, але не можу.", "uk"),
+        ("Аз живея в София.", "bg"),
     ],
 )
 def test_detect_language_for_advertised_supported_inputs(text, expected):
@@ -38,6 +48,13 @@ def test_detect_language_for_advertised_supported_inputs(text, expected):
         ("ru", "Я думаю про зміну роботи.", False),
         ("fr", "Tôi đang nghĩ đến việc đổi việc làm.", False),
         ("nl", "I am considering a career change.", False),
+        ("pl", "Kot i pies to nasi przyjaciele.", True),
+        ("en", "Kot i pies to nasi przyjaciele.", False),
+        ("vi", "Anh thích âm nhạc và phim.", True),
+        ("fr", "Anh thích âm nhạc và phim.", False),
+        ("uk", "Я хочу додому, але не можу.", True),
+        ("ru", "Я хочу додому, але не можу.", False),
+        ("bg", "Аз живея в София.", True),
     ],
 )
 def test_report_language_matches_latest_nonblank_user_message(
@@ -53,3 +70,61 @@ def test_unknown_latin_language_does_not_fall_back_to_english():
 
     assert detect_language(user_text) is None
     assert languages_match("en", user_text) is False
+
+
+@pytest.mark.parametrize("text", ["Hi", "Thanks"])
+def test_detects_short_english_conversational_phrases(text):
+    assert detect_language(text) == "en"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "How do you think you'll feel afterward?",
+        "How do you think you’ll feel afterward?",
+        "你会失去什么？",
+        "你会遇到什么阻碍？",
+    ],
+)
+def test_conversation_allows_reflective_questions(text):
+    assert validate_conversation_content(text) == text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "You’re going to get the job. What feels uncertain?",
+        "You’ll find clarity. What feels uncertain?",
+        "Your legal case will succeed. What worries you most?",
+        "You have a serious illness. What support do you have?",
+    ],
+)
+def test_conversation_rejects_typographic_deterministic_claims(text):
+    with pytest.raises(ValueError, match="non-deterministic"):
+        validate_conversation_content(text)
+
+
+def test_conversation_rejects_certainty_across_semicolon_clause():
+    text = "You will get the job; what feels uncertain?"
+
+    with pytest.raises(ValueError, match="non-deterministic"):
+        validate_conversation_content(text)
+
+
+def test_reading_rejects_typographic_deterministic_claim():
+    report = {
+        "sky_signature": "Taurus Sun",
+        "current_pattern": "You’re going to get the job.",
+        "lessons_and_friction": "Notice what feels uncertain.",
+        "favorable_timing": "When your plans are ready.",
+        "lucky_practices": ["Write down the next practical step."],
+        "grounded_next_step": "Ask a trusted person for feedback.",
+        "language": "en",
+        "disclaimer": "Reflective guidance only.",
+    }
+
+    with pytest.raises(ValueError, match="non-deterministic"):
+        normalize_reading_payload(
+            report,
+            "I am considering a career change.",
+        )
