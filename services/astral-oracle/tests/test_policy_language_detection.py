@@ -1,0 +1,123 @@
+import pytest
+
+from app.policy import SUPPORTED_LANGUAGES, detect_language, languages_match
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        # Review round 7 finding 4: short Latin-script sentences must not fall
+        # through to English or to None.
+        ("Me gusta esto.", "es"),
+        ("Me voy a suicidar.", "es"),
+        ("Necesito orientación.", "es"),
+        ("No sé qué decidir.", "es"),
+        ("Quero me matar.", "pt"),
+        ("Pode me ajudar?", "pt"),
+        ("Você pode me ajudar?", "pt"),
+        ("Preciso de orientação sobre minha carreira.", "pt"),
+        ("Voglio uccidermi.", "it"),
+        ("Puoi aiutarmi?", "it"),
+        ("Ho bisogno di un consiglio.", "it"),
+        ("Come posso decidere?", "it"),
+        ("Ich brauche einen Rat.", "de"),
+        ("Ich weiß nicht, was ich tun soll.", "de"),
+        ("Je cherche un conseil.", "fr"),
+        ("Je ne sais pas quoi décider.", "fr"),
+        ("Chciałem porozmawiać o pracy.", "pl"),
+        ("Zamówienie jest gotowe.", "pl"),
+        ("Tôi cần một lời khuyên.", "vi"),
+        ("Tôi không biết nên chọn gì.", "vi"),
+        ("Хочу померти.", "uk"),
+        ("Хочу умереть.", "ru"),
+        ("Искам да умра.", "bg"),
+    ],
+)
+def test_detect_language_for_short_realistic_messages(text, expected):
+    assert detect_language(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        # Review round 7 finding 3: Polish must keep working after the
+        # Spanish fix, including single tokens that rely on Polish diacritics.
+        ("Kraków", "pl"),
+        ("Zamówienie", "pl"),
+        ("Kolorowe wzory są gotowe.", "pl"),
+        ("Mieszkam w Krakowie i szukam pracy.", "pl"),
+    ],
+)
+def test_polish_detection_is_not_regressed(text, expected):
+    assert detect_language(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("report_language", "user_text", "expected"),
+    [
+        ("en", "Me gusta esto.", False),
+        ("en", "Quero me matar.", False),
+        ("en", "Puoi aiutarmi?", False),
+        ("es", "Puoi aiutarmi?", False),
+        ("pt", "Puoi aiutarmi?", False),
+        ("it", "Pode me ajudar?", False),
+        ("es", "Me gusta esto.", True),
+        ("pt", "Quero me matar.", True),
+        ("it", "Voglio uccidermi.", True),
+    ],
+)
+def test_report_language_mismatch_is_rejected_for_latin_languages(
+    report_language,
+    user_text,
+    expected,
+):
+    assert languages_match(report_language, user_text) is expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Necesito orientación.",
+        "Me voy a suicidar.",
+        "No sé qué decidir.",
+        "Ich brauche einen Rat.",
+        "Je cherche un conseil.",
+        "Chciałem porozmawiać o pracy.",
+        "Ich weiß nicht, was ich tun soll.",
+        "Kolorowe wzory są gotowe.",
+        "Zamówienie jest gotowe.",
+    ],
+)
+def test_supported_language_detection_does_not_return_none(text):
+    assert detect_language(text) in SUPPORTED_LANGUAGES
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Ik overweeg een andere baan.", None),
+        ("Jag behöver ett råd.", None),
+        ("Potrebujem radu.", None),
+    ],
+)
+def test_languages_outside_the_supported_set_are_not_mapped(text, expected):
+    assert detect_language(text) is expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("आपकी सुरक्षा सबसे ज़रूरी है।", "hi"),
+        ("আমি মরতে চাই।", "bn"),
+        ("আপনার নিরাপত্তা এখন সবচেয়ে গুরুত্বপূর্ণ।", "bn"),
+        ("நீங்கள் பாதுகாப்பாக இருங்கள்.", "ta"),
+        ("మీ భద్రత ముఖ్యం.", "te"),
+        ("ปลอดภัยไว้ก่อนนะครับ", "th"),
+        ("Είμαι έτοιμος να αλλάξω δουλειά.", "el"),
+        ("בטיחותך היא חשובה.", "he"),
+        ("安全が最優先です。", "ja"),
+        ("안전이 가장 중요합니다.", "ko"),
+    ],
+)
+def test_non_latin_scripts_map_to_their_own_language(text, expected):
+    assert detect_language(text) == expected

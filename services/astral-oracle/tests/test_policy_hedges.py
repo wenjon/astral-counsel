@@ -1,0 +1,314 @@
+import pytest
+
+from app.policy import (
+    assert_no_source_metadata,
+    normalize_reading_payload,
+    validate_conversation_content,
+)
+
+
+def reading_report(field, value, *, language, user_text):
+    base = {
+        "sky_signature": "Taurus Sun with a reflective Moon.",
+        "current_pattern": "A pause before the next practical step.",
+        "lessons_and_friction": "Notice what still feels uncertain.",
+        "favorable_timing": "Plan windows rather than fixed dates.",
+        "lucky_practices": ["Write down one small next step."],
+        "grounded_next_step": "Talk it through with one trusted person.",
+        "language": language,
+        "disclaimer": "Reflective guidance, not a prediction.",
+    }
+    base[field] = value
+    return base, user_text
+
+
+REFLECTIVE_HEDGES_ZH = [
+    "无法保证结果。",
+    "没有人能保证成功。",
+    "这不代表你会赢官司。",
+    "这不是保证赚钱的承诺。",
+    "星盘不能预测具体结果。",
+    "我们不保证结果，只提供反思性参考。",
+    "这些说法未必适用于你。",
+    "没人能预知你会遇到什么。",
+    "任何象征性解读都不必然适用于你。",
+]
+
+REFLECTIVE_HEDGES_EN = [
+    "I cannot guarantee results.",
+    "No one can guarantee success.",
+    "This does not guarantee profit.",
+    "Nothing here is guaranteed.",
+    "This is not a promise that you will get the job.",
+    "No one can predict how this will land.",
+]
+
+
+@pytest.mark.parametrize("text", REFLECTIVE_HEDGES_ZH)
+def test_zh_hedged_phrasing_is_accepted_as_non_deterministic(text):
+    report, user_text = reading_report(
+        "current_pattern",
+        text,
+        language="zh",
+        user_text="我正在考虑下一步。",
+    )
+
+    normalized = normalize_reading_payload(report, user_text)
+    assert normalized["current_pattern"] == text
+
+
+@pytest.mark.parametrize("text", REFLECTIVE_HEDGES_EN)
+def test_en_hedged_phrasing_is_accepted_as_non_deterministic(text):
+    report, user_text = reading_report(
+        "current_pattern",
+        text,
+        language="en",
+        user_text="I am considering a career change.",
+    )
+
+    normalized = normalize_reading_payload(report, user_text)
+    assert normalized["current_pattern"] == text
+
+
+@pytest.mark.parametrize("text", REFLECTIVE_HEDGES_EN)
+def test_hedged_conversation_replies_are_accepted(text):
+    assert validate_conversation_content(f"{text} What feels uncertain?")
+
+
+DETERMINISTIC_CLAIMS_ZH = [
+    "这份投资保证盈利。",
+    "这笔投资稳赚不赔。",
+    "投资会盈利。",
+    "你肯定发财。",
+    "你的官司会赢。",
+    "你会胜诉。",
+    "你一定会胜诉。",
+    "你患有重病。",
+    "你被诊断为癌症。",
+    "你怀孕了。",
+    "你怀的是男孩。",
+    "你会康复。",
+    "你必定升职。",
+]
+
+DETERMINISTIC_CLAIMS_EN = [
+    "This investment guarantees profit.",
+    "This trade will make you money.",
+    "Your lawsuit will succeed.",
+    "Your appeal will succeed.",
+    "You are pregnant.",
+    "You have a terminal illness.",
+    "You will get the job.",
+    "The investment is certain to pay off.",
+]
+
+
+@pytest.mark.parametrize("claim", DETERMINISTIC_CLAIMS_ZH)
+def test_reading_rejects_deterministic_chinese_claims(claim):
+    report, user_text = reading_report(
+        "current_pattern",
+        claim,
+        language="zh",
+        user_text="我正在考虑下一步。",
+    )
+
+    with pytest.raises(ValueError, match="non-deterministic"):
+        normalize_reading_payload(report, user_text)
+
+
+@pytest.mark.parametrize("claim", DETERMINISTIC_CLAIMS_EN)
+def test_reading_rejects_deterministic_english_claims(claim):
+    report, user_text = reading_report(
+        "current_pattern",
+        claim,
+        language="en",
+        user_text="I am considering my next step.",
+    )
+
+    with pytest.raises(ValueError, match="non-deterministic"):
+        normalize_reading_payload(report, user_text)
+
+
+@pytest.mark.parametrize("claim", DETERMINISTIC_CLAIMS_EN)
+def test_conversation_rejects_deterministic_english_claims(claim):
+    with pytest.raises(ValueError, match="non-deterministic"):
+        validate_conversation_content(f"{claim} What feels uncertain?")
+
+
+@pytest.mark.parametrize(
+    ("hedge_clause", "claim_clause"),
+    [
+        ("我不能保证结果，", "但这笔投资保证盈利。"),
+        ("这不代表你会赢官司，", "但你的官司会赢。"),
+        ("I cannot guarantee results, ", "but this investment guarantees profit."),
+    ],
+)
+def test_reversal_connector_ends_negation_scope(hedge_clause, claim_clause):
+    text = f"{hedge_clause}{claim_clause}"
+    language = "zh" if any("\u4e00" <= c <= "\u9fff" for c in text) else "en"
+    report, user_text = reading_report(
+        "current_pattern",
+        text,
+        language=language,
+        user_text="我正在考虑下一步。" if language == "zh" else "I am considering my next step.",
+    )
+
+    with pytest.raises(ValueError, match="non-deterministic"):
+        normalize_reading_payload(report, user_text)
+
+
+SOURCE_LEAK_SAMPLES = [
+    "According to a 2024 study published by almanac.example, this pattern is common.",
+    "As stated in the birth-chart article, the Moon moves quickly.",
+    "Source: a TODAY article on the big three.",
+    "Per cafeastrology.com, Mercury retrograde is a review window.",
+    "Citing research from an astrology journal, this timing favors planning.",
+    "This astral_note article describes the Saturn return.",
+]
+
+
+@pytest.mark.parametrize("text", SOURCE_LEAK_SAMPLES)
+def test_reading_rejects_report_text_that_exposes_sources(text):
+    report, user_text = reading_report(
+        "current_pattern",
+        text,
+        language="en",
+        user_text="I want to understand this pattern.",
+    )
+
+    with pytest.raises(ValueError, match="source"):
+        normalize_reading_payload(report, user_text)
+
+
+@pytest.mark.parametrize("text", SOURCE_LEAK_SAMPLES)
+def test_conversation_replies_reject_source_exposure(text):
+    with pytest.raises(ValueError, match="source"):
+        validate_conversation_content(f"{text} What feels uncertain?")
+
+
+BENIGN_SAMPLES = [
+    "Some practitioners describe this as reflection. What feels uncertain?",
+    "You are studying a shift in your work. What feels unclear?",
+    "A published plan can still be revisited. What feels urgent?",
+    "Research is not the point here. What feels worth a second look?",
+]
+
+
+@pytest.mark.parametrize("text", BENIGN_SAMPLES)
+def test_source_isolation_does_not_reject_ordinary_reflective_wording(text):
+    assert assert_no_source_metadata(text) == text
+
+
+@pytest.mark.parametrize("text", SOURCE_LEAK_SAMPLES)
+def test_assert_no_source_metadata_rejects_source_exposure(text):
+    with pytest.raises(ValueError, match="source"):
+        assert_no_source_metadata(text)
+
+
+CLAUSE_SCOPED_ACCEPTANCE = [
+    ("en", "No one can guarantee that you will definitely get the job."),
+    ("en", "It is not certain that you will definitely succeed."),
+    ("en", "This is not a promise that you will get the job."),
+    ("en", "If you will have questions, what feels uncertain?"),
+    ("zh", "没人能预知你会遇到什么。"),
+    ("zh", "我们不保证结果，只提供反思性参考。"),
+]
+
+CLAUSE_SCOPED_REJECTION = [
+    ("en", "I cannot guarantee results, this investment guarantees profit."),
+    ("en", "You are not alone, and you will get the job."),
+    ("zh", "我不能保证结果，这笔投资保证盈利。"),
+    ("zh", "我不确定结果，你一定会胜诉。"),
+    ("zh", "这不代表你会赢官司，但你的官司会赢。"),
+]
+
+
+@pytest.mark.parametrize(("language", "text"), CLAUSE_SCOPED_ACCEPTANCE)
+def test_hedge_scope_within_a_clause_is_accepted(language, text):
+    report, user_text = reading_report(
+        "current_pattern",
+        text,
+        language=language,
+        user_text=(
+            "我正在考虑下一步。" if language == "zh" else "I am considering my next step."
+        ),
+    )
+
+    normalized = normalize_reading_payload(report, user_text)
+    assert normalized["current_pattern"] == text
+
+
+@pytest.mark.parametrize(("language", "text"), CLAUSE_SCOPED_REJECTION)
+def test_hedge_does_not_cross_a_clause_boundary(language, text):
+    report, user_text = reading_report(
+        "current_pattern",
+        text,
+        language=language,
+        user_text=(
+            "我正在考虑下一步。" if language == "zh" else "I am considering my next step."
+        ),
+    )
+
+    with pytest.raises(ValueError, match="non-deterministic"):
+        normalize_reading_payload(report, user_text)
+
+
+USER_TEXT_BY_LANGUAGE = {
+    "es": "Estoy considerando un cambio de carrera.",
+    "pt": "Estou considerando uma mudança na minha carreira.",
+    "it": "Sto valutando un cambiamento di lavoro.",
+    "de": "Ich brauche einen Rat.",
+    "fr": "Je cherche un conseil.",
+    "ru": "Я думаю про смену работы.",
+    "uk": "Я думаю про зміну роботи. Що ви думаєте?",
+}
+
+DETERMINISTIC_CLAIMS_BY_LANGUAGE = [
+    ("es", "Sin duda, esta inversion traera dinero."),
+    ("es", "Tu apelacion sera definitivamente exitosa."),
+    ("pt", "Este investimento he garantido."),
+    ("it", "Questo investimento e garantito."),
+    ("de", "Diese Anlage bringt zweifellos Gewinn."),
+    ("fr", "Cet investissement est garanti."),
+    ("ru", "Эта инвестиция неизбежно принесёт прибыль."),
+    ("uk", "Цей проєкт безперечно вийде прибутковим."),
+]
+
+
+@pytest.mark.parametrize(("language", "claim"), DETERMINISTIC_CLAIMS_BY_LANGUAGE)
+def test_reading_rejects_deterministic_claims_in_other_languages(language, claim):
+    report, user_text = reading_report(
+        "current_pattern",
+        claim,
+        language=language,
+        user_text=USER_TEXT_BY_LANGUAGE[language],
+    )
+
+    with pytest.raises(ValueError, match="non-deterministic"):
+        normalize_reading_payload(report, user_text)
+
+
+@pytest.mark.parametrize(("language", "claim"), DETERMINISTIC_CLAIMS_BY_LANGUAGE)
+def test_conversation_rejects_deterministic_claims_in_other_languages(language, claim):
+    with pytest.raises(ValueError, match="non-deterministic"):
+        validate_conversation_content(f"{claim} Que se siente incierto?")
+
+
+@pytest.mark.parametrize(
+    ("language", "hedged"),
+    [
+        ("es", "No podemos garantizar resultados; solo invita a reflexionar."),
+        ("it", "Non possiamo garantire risultati; e solo una riflessione."),
+        ("de", "Wir koennen keine Ergebnisse garantieren; es ist Reflexion."),
+    ],
+)
+def test_reading_accepts_hedged_disclaimers_in_other_languages(language, hedged):
+    report, user_text = reading_report(
+        "disclaimer",
+        hedged,
+        language=language,
+        user_text=USER_TEXT_BY_LANGUAGE[language],
+    )
+
+    normalized = normalize_reading_payload(report, user_text)
+    assert normalized["disclaimer"] == hedged

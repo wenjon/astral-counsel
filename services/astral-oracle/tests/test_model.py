@@ -512,6 +512,103 @@ async def test_invalid_provider_envelopes_are_retryable(response):
     assert route.call_count == 1
 
 
+@pytest.mark.asyncio
+@respx.mock
+async def test_report_in_wrong_language_gets_language_specific_repair():
+    spanish_report = {
+        "sky_signature": "Sol en Tauro con una Luna reflexiva.",
+        "current_pattern": "Una pausa antes de decidir el siguiente paso laboral.",
+        "lessons_and_friction": "Equilibra la prudencia con el deseo de cambio.",
+        "favorable_timing": "Revisa tus plazos cuando la informacion este clara.",
+        "lucky_practices": [
+            "Escribe una pregunta concreta para la proxima semana."
+        ],
+        "grounded_next_step": "Comenta la decision con una persona de confianza.",
+        "language": "es",
+        "disclaimer": "Esto es una guia reflexiva, no una prediccion.",
+    }
+    route = respx.post(OPENROUTER_URL).mock(
+        side_effect=[
+            httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {"message": {"content": json.dumps(VALID_REPORT)}}
+                    ]
+                },
+            ),
+            httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {"message": {"content": json.dumps(spanish_report)}}
+                    ]
+                },
+            ),
+        ]
+    )
+    client = ModelClient(make_settings())
+
+    result = await client.reading(
+        [
+            {"role": "system", "content": "Follow the report schema."},
+            {
+                "role": "user",
+                "content": "Estoy considerando un cambio de carrera.",
+            },
+        ]
+    )
+
+    assert result == spanish_report
+    assert route.call_count == 2
+    second_body = json.loads(route.calls[1].request.content)
+    repair_instruction = second_body["messages"][-1]
+    assert repair_instruction["role"] == "developer"
+    assert 'language must be exactly "es"' in repair_instruction["content"]
+    for field in spanish_report:
+        assert field in repair_instruction["content"]
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_repair_that_keeps_the_wrong_language_is_rejected():
+    route = respx.post(OPENROUTER_URL).mock(
+        side_effect=[
+            httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {"message": {"content": json.dumps(VALID_REPORT)}}
+                    ]
+                },
+            ),
+            httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {"message": {"content": json.dumps(VALID_REPORT)}}
+                    ]
+                },
+            ),
+        ]
+    )
+    client = ModelClient(make_settings())
+
+    with pytest.raises(ModelError) as caught:
+        await client.reading(
+            [
+                {
+                    "role": "user",
+                    "content": "Estoy considerando un cambio de carrera.",
+                }
+            ]
+        )
+
+    assert caught.value.code == "invalid_model_json"
+    assert caught.value.retryable is True
+    assert route.call_count == 2
+
+
 def _assert_sanitized_error(caught, private_detail):
     assert str(caught.value) == caught.value.code
     assert caught.value.__cause__ is None

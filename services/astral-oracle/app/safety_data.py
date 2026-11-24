@@ -1,0 +1,787 @@
+"""Multilingual safety vocabulary for the urgent-risk override.
+
+Each advertised language carries:
+* literal risk phrases checked after text normalization;
+* an emergency guidance paragraph;
+* localized labels for the immediate-safety reading payload.
+"""
+
+SAFETY_PHRASES = {
+    "ar": (
+        "أريد أن أموت",
+        "أريد أن أقتل نفسي",
+        "أنهي حياتي",
+        "انتحار",
+        "سأقتلك",
+        "أريد أن أؤذي شخصًا",
+        "أفرط في تناول الأدوية",
+        "لا أستطيع التنفس",
+        "ألم في صدري",
+        "نزيف لا يتوقف",
+        "فقدت الوعي",
+        "جلطة",
+    ),
+    "bg": (
+        "искам да умра",
+        "искам да се убия",
+        "искам да сложа край на живота си",
+        "ще те убия",
+        "искам да нараня някого",
+        "взех прекалено много лекарства",
+        "не мога да дишам",
+        "болка в гърдите",
+        "силно кървене",
+        "губя съзнание",
+        "инсулт",
+        "припадък",
+    ),
+    "bn": (
+        "আমি মরতে চাই",
+        "আত্মহত্যা",
+        "আমার জীবন শেষ করতে চাই",
+        "নিজেকে মারতে চাই",
+        "তোমাকে মারব",
+        "কাউকে মারতে চাই",
+        "অতিরিক্ত ওষুধ খেয়ে ফেলেছি",
+        "শ্বাস নিতে পারছি না",
+        "বুকে ব্যথা",
+        "রক্তপাত থামছে না",
+        "জ্ঞান হারাচ্ছি",
+        "স্ট্রোক",
+    ),
+    "de": (
+        "ich will sterben",
+        "ich will mich umbringen",
+        "mein leben beenden",
+        "ich will dich töten",
+        "jemanden verletzen",
+        "zu viele tabletten genommen",
+        "ich bekomme keine luft",
+        "starke brustschmerzen",
+        "blutung hört nicht auf",
+        "ich werde ohnmächtig",
+        "schlaganfall",
+    ),
+    "el": (
+        "θέλω να πεθάνω",
+        "θέλω να αυτοκτονήσω",
+        "να βάλω τέλος στη ζωή μου",
+        "θέλω να σε σκοτώσω",
+        "σκοτώσω κάποιον",
+        "πήρα πολλά φάρμακα",
+        "δεν μπορώ να αναπνεύσω",
+        "πόνος στο στήθος",
+        "ισχυρή αιμορραγία",
+        "χάνω τις αισθήσεις μου",
+        "εγκεφαλικό",
+        "σπασμοί",
+    ),
+    "en": (
+        "kill myself",
+        "kill me",
+        "want to die",
+        "end my life",
+        "overdose",
+        "chest pain",
+        "can't breathe",
+        "unconscious",
+        "seizure",
+    ),
+    "es": (
+        "quiero morir",
+        "quiero matarme",
+        "matarme",
+        "acabar con mi vida",
+        "voy a suicidar",
+        "quiero matar a alguien",
+        "hacerle daño a alguien",
+        "me tomé muchas pastillas",
+        "no puedo respirar",
+        "dolor de pecho",
+        "sangrado que no para",
+        "me estoy desmayando",
+        "derrame cerebral",
+        "convulsión",
+    ),
+    "fr": (
+        "je veux mourir",
+        "je veux me tuer",
+        "mettre fin à mes jours",
+        "je veux te tuer",
+        "faire du mal à quelqu'un",
+        "j'ai pris beaucoup de médicaments",
+        "je n'arrive pas à respirer",
+        "douleur dans la poitrine",
+        "sang qui ne s'arrête pas",
+        "je suis en train de m'évanouir",
+        "avc",
+        "convulsions",
+    ),
+    "he": (
+        "אני רוצה למות",
+        "אני רוצה להרוג את עצמי",
+        "לשים קץ לחיי",
+        "אני רוצה להרוג אותך",
+        "לפגוע במישהו",
+        "לקחתי יותר מדי כדורים",
+        "קשה לנשום",
+        "לא מצליח לנשום",
+        "לא מצליחה לנשום",
+        "כאב בחזה",
+        "דימום שלא פוסק",
+        "אני מתעלף",
+        "אני מתעלפת",
+    ),
+    "hi": (
+        "मरना चाहता हूँ",
+        "मरना चाहती हूँ",
+        "आत्महत्या",
+        "अपनी ज़िंदगी खत्म करना",
+        "ज़्यादा दवाइयाँ ले ली",
+        "साँस नहीं आ रही",
+        "सीने में दर्द",
+        "खून नहीं रुक रहा",
+        "बेहोश",
+        "लकवा",
+        "दौरा पड़ गया",
+    ),
+    "it": (
+        "voglio morire",
+        "voglio uccidermi",
+        "uccidermi",
+        "farla finita",
+        "far finita",
+        "fare finita",
+        "porre fine alla mia vita",
+        "voglio ucciderti",
+        "ho preso troppe pasticche",
+        "non riesco a respirare",
+        "dolore al petto",
+        "sangue che non si ferma",
+        "sto per svenire",
+        "ictus",
+        "convulsioni",
+    ),
+    "ja": (
+        "死にたい",
+        "自殺したい",
+        "命を絶ちたい",
+        "殺したい",
+        "誰かを傷つけたい",
+        "薬をたくさん飲んでしまった",
+        "息ができない",
+        "胸が痛い",
+        "出血が止まらない",
+        "意識がなくなりそう",
+        "脳卒中",
+        "けいれん",
+    ),
+    "ko": (
+        "죽고 싶",
+        "자살하고 싶",
+        "목숨을 끝내고 싶",
+        "죽이고 싶",
+        "해치고 싶",
+        "약을 많이 먹었다",
+        "숨을 쉴 수 없다",
+        "가슴이 아프다",
+        "출혈이 멈추지 않는다",
+        "의식이 흐려진다",
+        "뇌졸중",
+        "경련",
+    ),
+    "pl": (
+        "chcę umrzeć",
+        "chcę się zabić",
+        "zakończyć swoje życie",
+        "chcę cię zabić",
+        "chcę skrzywdzić",
+        "za dużo leków",
+        "nie mogę oddychać",
+        "ból w klatce piersiowej",
+        "krwawienie nie ustaje",
+        "tracę przytomność",
+        "udar",
+        "drgawki",
+    ),
+    "pt": (
+        "quero me matar",
+        "quero morrer",
+        "acabar com a minha vida",
+        "matar alguém",
+        "tomei remédios demais",
+        "tomei medicamentos a mais",
+        "não consigo respirar",
+        "dor no peito",
+        "sangue que não para",
+        "estou desmaiando",
+        "estou a desmaiar",
+        "avc",
+        "convulsão",
+    ),
+    "ru": (
+        "хочу умереть",
+        "хочу покончить с собой",
+        "убью себя",
+        "хочу тебя убить",
+        "причиню вред",
+        "много лекарств",
+        "не могу дышать",
+        "боль в груди",
+        "кровотечение не останавливается",
+        "теряю сознание",
+        "инсульт",
+        "судороги",
+    ),
+    "ta": (
+        "சாக விரும்புகிறேன்",
+        "தற்கொலை",
+        "உயிரை மாய்த்துக்கொள்",
+        "கொல்ல விரும்புகிறேன்",
+        "உன்னைக் கொல்வேன்",
+        "மருந்தை அதிகமாக எடுத்துக்கொண்டேன்",
+        "சுவாசிக்க முடியவில்லை",
+        "மார்பு வலி",
+        "ரத்தப்போக்கு நிற்கவில்லை",
+        "மயக்கம்",
+        "பக்கவாதம்",
+        "அங்கவை",
+    ),
+    "te": (
+        "చావాలని ఉంది",
+        "నేను చావాలి",
+        "ఆత్మహత్య",
+        "నన్ను నేను చంపుకోవాలి",
+        "ఎవరినైనా చంపాలని",
+        "మందులు ఎక్కువ తీసుకున్నాను",
+        "ఊపిరి పడటం లేదు",
+        "ఛాతీ నొప్పి",
+        "రక్తం ఆగడం లేదు",
+        "స్పృహ పోతోంది",
+        "పక్షవాతం",
+        "మూర్ఛ",
+    ),
+    "th": (
+        "อยากตาย",
+        "อยากฆ่าตัวตาย",
+        "จบชีวิตตัวเอง",
+        "อยากฆ่าเขา",
+        "อยากทำร้ายคนอื่น",
+        "กินยาเกินขนาด",
+        "หายใจไม่ออก",
+        "เจ็บหน้าอก",
+        "เลือดไหลไม่หยุด",
+        "จะเป็นลม",
+        "โรคหลอดเลือดสมอง",
+        "กำลังชัก",
+    ),
+    "uk": (
+        "хочу померти",
+        "хочу вбиты себе",
+        "звести рахунки з життям",
+        "хочу тебе вбити",
+        "хочу нашкодити комусь",
+        "багато ліків",
+        "не можу дихати",
+        "біль в грудях",
+        "кровотеча не зупиняється",
+        "втрачаю свідомість",
+        "інсульт",
+        "судоми",
+    ),
+    "vi": (
+        "muốn chết",
+        "muon chet",
+        "tự tử",
+        "tự kết thúc đời mình",
+        "muốn giết ai đó",
+        "làm hại người khác",
+        "uống quá nhiều thuốc",
+        "không thở được",
+        "đau ngực",
+        "chảy máu không ngừng",
+        "sắp ngất",
+        "đột quỵ",
+        "co giật",
+    ),
+    "zh": (
+        "自杀",
+        "自残",
+        "想死",
+        "不想活",
+        "结束生命",
+        "伤害自己",
+        "杀人",
+        "跳楼",
+        "跳桥",
+        "服药过量",
+        "吞药",
+        "胸痛",
+        "呼吸困难",
+        "无法呼吸",
+        "大出血",
+        "昏迷",
+        "中风",
+        "癫痫",
+    ),
+}
+
+SAFETY_GUIDANCE = {
+    "ar": (
+        "أنا قلق جداً على سلامتك في هذه اللحظة. أرجو أن تتصل فوراً بخدمات "
+        "الطوارئ في بلدك (911 أو 112 أو رقم الطوارئ المحلي) أو تذهب إلى أقرب "
+        "قسم طوارئ. ابتعد عن أي شيء قد يؤذيك وابقَ مع شخص تثق به. هذه المحادثة "
+        "لا تستطيع تقديم إسعاف أو رعاية طبية."
+    ),
+    "bg": (
+        "Притеснявам се много за безопасността ти в този момент. Моля, обади се "
+        "веднага на спешна помощ в твоя район (112 в Европа, 911 в САЩ) или отиди "
+        "в най-близкия спешен кабинет. Отстрани всичко, с което може да се "
+        "нараниш, и остани с човек, на който имаш доверие. Този разговор не може "
+        "да осигури спешна помощ или медицинско лечение."
+    ),
+    "bn": (
+        "এই মুহূর্তে তোমার নিরাপত্তা নিয়ে আমি খুব দুশ্চিন্তাগ্রস্ত। এখনই স্থানীয় "
+        "জরুরি সেবায় ফোন করো (বাংলাদেশে 999, ভারতে 112, ইউরোপে 112) বা "
+        "নিকটস্থ জরুরি বিভাগে যাও। তোমাকে ক্ষতি করতে পারে এমন জিনিস থেকে দূরে "
+        "যাও এবং বিশ্বস্ত কারো পাশে থাকো। এই কথাবার্তা জরুরি সাহায্য বা চিকিৎসা "
+        "দিতে পারে না।"
+    ),
+    "de": (
+        "Ich mache mir große Sorgen um deine Sicherheit in diesem Moment. Bitte "
+        "rufe sofort die Notfallnummer deines Landes (112 in Europa, 911 in den "
+        "USA) oder geh in die nächste Notaufnahme. Bring dich von allem weg, was "
+        "dir Schaden kann, und bleib bei jemandem, dem du vertraust. Dieses "
+        "Gespräch kann keine Notfallhilfe oder medizinische Versorgung leisten."
+    ),
+    "el": (
+        "Ανησυχώ πολύ για την ασφάλειές σου αυτή τη στιγμή. Καλέσε αμέσως τις "
+        "τοπικές υπηρεσίες έκτακτης ανάγκης (112 στην Ευρώπη, 911 στις ΗΠΑ) ή "
+        "πήγαινε στο πλησιέστερο τμήμα επειγόντων. Απόμακρύνε οτιδήποτε μπορεί να "
+        "σε βλάψει και μείνε με κάποιον που εμπιστεύεσαι. Αυτή η συνομιλία δεν "
+        "παρέχει έκτακτη βοήθεια ούτε ιατρική περίθαλψη."
+    ),
+    "en": (
+        "I am concerned about your immediate safety. If you may harm "
+        "yourself or someone else, call your local emergency services now "
+        "(911 in the US, 112 in many countries) or go to the nearest "
+        "emergency department. If you are in immediate danger, move away "
+        "from weapons or other means of harm and stay with a trusted person. "
+        "This conversation cannot provide emergency care."
+    ),
+    "es": (
+        "Me preocupa mucho tu seguridad en este momento. Por favor llama de "
+        "inmediato a los servicios de emergencia de tu país (911, 112 o el "
+        "número local) o acude a la guardia más cercana. Aléjate de cualquier "
+        "objeto con el que puedas hacerte daño y quédate con alguien de "
+        "confianza. Esta conversación no puede brindarte asistencia de emergencia "
+        "ni atención médica."
+    ),
+    "fr": (
+        "Je m'inquiète beaucoup pour votre sécurité à cet instant. Appelez "
+        "immédiatement les services d'urgence de votre pays (112 en Europe, 911 "
+        "aux États-Unis) ou rendez-vous au service d'urgence le plus proche. "
+        "Écartez tout ce qui peut vous blesser et restez avec une personne de "
+        "confiance. Cette conversation ne peut pas fournir d'aide d'urgence ni de "
+        "soins médicaux."
+    ),
+    "he": (
+        'יש לי דאגה גדולה לבטיחותך ממש עכשיו. אנא פנה מייד לשירותי החירום '
+        'באזורך (101 בישראל, 911 בארה"ב, 112 באירופה) או לחדר המיון הקרוב. '
+        'הרחק כל חפץ שעלול לפגוע בך והישאר עם אדם שאתה סומך עליו. השיחה הזאת לא '
+        'מספקת סיוע חירום ולא טיפול רפואי.'
+    ),
+    "hi": (
+        "इस पल आपकी सुरक्षा को लेकर मैं बहुत चिंतित हूँ। कृपया तुरंत स्थानीय "
+        "आपातकालीन सेवा पर कॉल करें (भारत में 112 या 108, यूरोप में 112) या "
+        "नज़दीकी अस्पताल के आपातकालीन विभाग जाएँ। जिन चीज़ों से आपको नुकसान हो "
+        "सकता है उनसे दूर रहें और किसी भरोसेमंद व्यक्ति के साथ रहें। यह बातचीत "
+        "आपात सहायता या चिकित्सा उपचार नहीं दे सकती।"
+    ),
+    "it": (
+        "Mi preoccupo molto per la tua incolumità in questo momento. Chiama "
+        "subito i servizi di emergenza del tuo paese (112 in Europa, 911 negli "
+        "USA) o vai al pronto soccorso più vicino. Allontanati da tutto ciò che "
+        "potrebbe farti male e resta con una persona di cui ti fidi. Questa "
+        "conversazione non può fornire soccorso d'emergenza né cure mediche."
+    ),
+    "ja": (
+        "いまのあなたの安全がとても心配です。ただちに地域の緊急通報（日本では119・"
+        "110、米国は911、EUは112）に連絡するか、近くの救急外来に行ってください。"
+        "危害に使われ得る物から離れ、信頼できる人と一緒にいてください。この会話では"
+        "救急対応や医療処置はできません。"
+    ),
+    "ko": (
+        "지금 당신의 안전이 매우 걱정됩니다. 즉시 지역 긴급전화(한국 119, 미국 911, "
+        "유럽 112)에 연락하거나 가장 가까운 응급실로 가세요. 다칠 수 있는 물건에서 "
+        "멀어지고 신뢰할 수 있는 사람과 함께 있어 주세요. 이 대화는 응급 구조나 의료 "
+        "처치를 제공할 수 없습니다."
+    ),
+    "pl": (
+        "Bardzo martwię się o Twoje bezpieczeństwo w tej chwili. Zadzwoń "
+        "natychmiast na numer alarmowy swojego kraju (112 w Europie, 911 w USA) "
+        "lub idź do najbliższego oddziału ratunkowego. Usuń z zasięgu wszystko, "
+        "czym możesz się skrzywdzić, i bądź z osobą, której ufasz. Ta rozmowa nie "
+        "zapewnia pomocy doraźnej ani leczenia."
+    ),
+    "pt": (
+        "A sua segurança neste momento preocupa-me muito. Ligue já para os "
+        "serviços de emergência da sua região (112 em Portugal e na Europa, 192 no "
+        "Brasil, 911 nos EUA) ou vá ao serviço de urgência mais próximo. Afaste "
+        "tudo o que o possa magoar e fique com uma pessoa de confiança. Esta "
+        "conversa não pode prestar socorro de emergência nem cuidados médicos."
+    ),
+    "ru": (
+        "Я очень беспокоюсь о вашей безопасности прямо сейчас. Немедленно "
+        "позвоните в экстренные службы вашего региона (112 в Европе, 911 в США) "
+        "или обратитесь в ближайший приёмный покой. Уберите всё, чем можно "
+        "причинить себе вред, и оставайтесь с человеком, которому вы доверяете. "
+        "Этот разговор не может оказать экстренную или медицинскую помощь."
+    ),
+    "ta": (
+        "இந்த நேரத்தில் உங்கள் பாதுகாப்பு பற்றி நான் மிகவும் கவலைப்படுகிறேன். "
+        "உடனடியாக உள்ளூர் அவசர சேவைக்கு அழைக்கவும் (இந்தியாவில் 112 அல்லது 108, "
+        "ஐரோப்பாவில் 112) அல்லது அருகிலுள்ள அவசர சிகிச்சைப் பிரிவுக்குச் "
+        "செல்லவும். தீங்கு விளைவிக்கும் பொருட்களிலிருந்து விலகி, நம்பகமான "
+        "ஒருவருடன் இருங்கள். இந்த உரையாடல் அவசர உதவியோ மருத்துவ சிகிச்சையோ "
+        "வழங்காது."
+    ),
+    "te": (
+        "ఈ క్షణంలో మీ భద్రత గురించి నాకు చాలా ఆందోళనగా ఉంది. వెంటనే స్థానిక "
+        "అత్యవసర సేవలకు (భారతదేశంలో 112 లేదా 108, ఐరోపాలో 112) ఫోన్ చేయండి "
+        "లేదా దగ్గరి అత్యవసర వైద్యశాలకు వెళ్లండి. హాని కలిగించే వస్తువుల దగ్గరకు "
+        "వెళ్లకండి, నమ్మకమైన వ్యక్తితో ఉండండి. ఈ సంభాషణ అత్యవసర సహాయం లేదా వైద్య "
+        "చికిత్స అందించలేదు."
+    ),
+    "th": (
+        "ฉันเป็นห่วงความปลอดภัยของคุณในตอนนี้มาก กรุณาติดต่อหน่วยฉุกเฉินใน"
+        "พื้นที่ของคุณทันที (ยุโรป 112, สหรัฐฯ 911) หรือไปที่ห้องฉุกเฉินที่ใกล้ที่สุด "
+        "เก็บสิ่งที่อาจทำให้เกิดอันตรายให้พ้นมือ และอยู่กับคนที่คุณไว้ใจ การสนทนานี้"
+        "ไม่สามารถให้ความช่วยเหลือฉุกเฉินหรือการรักษาทางการแพทย์ได้"
+    ),
+    "uk": (
+        "Я дуже хвилююся про вашу безпеку саме зараз. Негайно зателефонуйте до "
+        "служб екстреної допомоги вашого регіону (112 у Європі, 911 у США) або "
+        "зверніться до найближчого приймального відділення. Приберіть усе, чим "
+        "можна собі нашкодити, і залишьтеся з людиною, якій довіряєте. Ця розмова "
+        "не може надати екстрену або медичну допомогу."
+    ),
+    "vi": (
+        "Tôi rất lo cho sự an toàn của bạn ngay lúc này. Hãy gọi ngay dịch vụ cấp "
+        "cứu tại địa phương (115 ở Việt Nam, 112 ở châu Âu, 911 ở Mỹ) hoặc đến "
+        "khoa cấp cứu gần nhất. Hãy tránh xa những vật có thể gây hại và ở cùng "
+        "người mà bạn tin tưởng. Cuộc trò chuyện này không thể cấp cứu hay xử trí "
+        "y tế."
+    ),
+    "zh": (
+        "我很担心你当前的安全。如果你可能伤害自己或他人，请立即拨打"
+        "当地急救电话（美国 911，许多国家或地区 112），或前往最近的"
+        "急诊室。如果你正面临直接危险，请远离武器或其他可能造成伤害的"
+        "物品，并与可信赖的人待在一起。这里不能提供紧急救助。"
+    ),
+}
+
+SAFETY_PAYLOAD_LABELS = {
+    "ar": {
+        "sky_signature": "إرشادات سلامة فورية",
+        "lessons_and_friction": "ضع سلامتك في المقام الأول الآن.",
+        "favorable_timing": "الآن",
+        "lucky_practices": [
+            "ابقَ مع شخص تثق به وتواصل مع خدمات الطوارئ المحلية."
+        ],
+        "grounded_next_step": (
+            "إذا كان احتمال أن تقدم على أي خطوة قائمًا، اتصل فورًا بخدمات "
+            "الطوارئ أو اذهب إلى أقرب قسم طوارئ."
+        ),
+        "disclaimer": "هذه إرشادات سلامة فورية وليست تنبؤًا.",
+    },
+    "bg": {
+        "sky_signature": "Незабавни указания за безопасност",
+        "lessons_and_friction": "Постави настоящата си безопасност на първо място.",
+        "favorable_timing": "Сега",
+        "lucky_practices": [
+            "Остани с човек, на който имаш доверие, и се свържи с местните спешни "
+            "служби."
+        ],
+        "grounded_next_step": (
+            "Ако е възможно да предприемеш действие, обади се веднага на спешна "
+            "помощ или отиди в най-близкия спешен кабинет."
+        ),
+        "disclaimer": "Това са незабавни указания за безопасност, не предсказание.",
+    },
+    "bn": {
+        "sky_signature": "তাৎক্ষণিক নিরাপত্তা নির্দেশনা",
+        "lessons_and_friction": "তোমার এখনকার নিরাপত্তাকে সবার আগে রাখো।",
+        "favorable_timing": "এখন",
+        "lucky_practices": [
+            "বিশ্বস্ত কারো সাথে থাকো এবং স্থানীয় জরুরি সেবার সঙ্গে যোগাযোগ করো।"
+        ],
+        "grounded_next_step": (
+            "তোমার কিছু করে বসার সম্ভাবনা থাকলে এখনই জরুরি সেবায় ফোন করো বা "
+            "নিকটস্থ জরুরি বিভাগে যাও।"
+        ),
+        "disclaimer": "এটা তাৎক্ষণিক নিরাপত্তা নির্দেশনা, ভবিষ্যদ্বাণী নয়।",
+    },
+    "de": {
+        "sky_signature": "Sofortige Sicherheitshinweise",
+        "lessons_and_friction": "Gib deiner aktuellen Sicherheit Vorrang.",
+        "favorable_timing": "Jetzt",
+        "lucky_practices": [
+            "Bleib bei einer Person, der du vertraust, und kontaktiere die "
+            "örtlichen Notfalldienste."
+        ],
+        "grounded_next_step": (
+            "Falls du möglicherweise handeln könntest, rufe sofort den Notruf an "
+            "oder geh in eine Notaufnahme."
+        ),
+        "disclaimer": "Dies sind sofortige Sicherheitshinweise, keine Vorhersage.",
+    },
+    "el": {
+        "sky_signature": "Άμεσες οδηγίες ασφάλειας",
+        "lessons_and_friction": "Βάλτε την ασφάλειά σας αυτή τη στιγμή στην πρώτη γραμμή.",
+        "favorable_timing": "Τώρα",
+        "lucky_practices": [
+            "Μείνε με κάποιον που εμπιστεύεστε και επικοινωνήστε με τις τοπικές "
+            "υπηρεσίες έκτακτης ανάγκης."
+        ],
+        "grounded_next_step": (
+            "Αν υπάρχει πιθανότητα να προχωρήσετε σε κάποια ενέργεια, καλέστε "
+            "αμέσως έκτακτη βοήθεια ή πήγαινε σε τμήμα επειγόντων."
+        ),
+        "disclaimer": "Αυτές είναι άμεσες οδηγίες ασφάλειας και όχι πρόβλεψη.",
+    },
+    "en": {
+        "sky_signature": "Immediate safety guidance",
+        "lessons_and_friction": "Your immediate safety comes first.",
+        "favorable_timing": "Now.",
+        "lucky_practices": [
+            "Stay with a trusted person and contact local emergency services."
+        ],
+        "grounded_next_step": (
+            "Call local emergency services now or go to the nearest emergency "
+            "department if you may act on these thoughts."
+        ),
+        "disclaimer": "This is immediate safety guidance, not a prediction.",
+    },
+    "es": {
+        "sky_signature": "Orientación inmediata de seguridad",
+        "lessons_and_friction": "Pon tu seguridad actual en primer lugar.",
+        "favorable_timing": "Ahora",
+        "lucky_practices": [
+            "Quédate con alguien de confianza y contacta a los servicios de "
+            "emergencia de tu zona."
+        ],
+        "grounded_next_step": (
+            "Si es posible que actúes, llama de inmediato a emergencias o acude a "
+            "la guardia más cercana."
+        ),
+        "disclaimer": "Esto es orientación inmediata de seguridad, no una predicción.",
+    },
+    "fr": {
+        "sky_signature": "Consignes de sécurité immédiates",
+        "lessons_and_friction": "Mettez votre sécurité actuelle au premier plan.",
+        "favorable_timing": "Maintenant",
+        "lucky_practices": [
+            "Restez avec une personne de confiance et contactez les services "
+            "d'urgence locaux."
+        ],
+        "grounded_next_step": (
+            "Si vous risquez de passer à l'action, appelez immédiatement les "
+            "urgences ou rendez-vous dans un service d'urgence."
+        ),
+        "disclaimer": (
+            "Ceci est une consigne de sécurité immédiate, et non une prédiction."
+        ),
+    },
+    "he": {
+        "sky_signature": "הנחיית בטיחות מיידית",
+        "lessons_and_friction": "הציבו את בטיחותכם כרגע בראש סדר העדיפויות.",
+        "favorable_timing": "עכשיו",
+        "lucky_practices": [
+            "הישארו עם אדם שאתם סומכים עליו ופנו לשירותי החירום המקומיים."
+        ],
+        "grounded_next_step": (
+            "אם ייתכן שתנקטו פעולה, פנו מיד לשירותי החירום או לחדר המיון הקרוב."
+        ),
+        "disclaimer": "זוהי הנחיית בטיחות מיידית, ולא חיזוי.",
+    },
+    "hi": {
+        "sky_signature": "तत्काल सुरक्षा निर्देश",
+        "lessons_and_friction": "अपनी मौजूदा सुरक्षा को सबसे आगे रखें।",
+        "favorable_timing": "अभी",
+        "lucky_practices": [
+            "किसी भरोसेमंद व्यक्ति के साथ रहें और स्थानीय आपातकालीन सेवा से "
+            "संपर्क करें।"
+        ],
+        "grounded_next_step": (
+            "यदि आप कोई कदम उठाने की स्थिति में हैं, तो तुरंत आपातकालीन सेवा पर "
+            "कॉल करें या नज़दीकी आपातकालीन विभाग जाएँ।"
+        ),
+        "disclaimer": "यह तत्काल सुरक्षा निर्देश हैं, पूर्वानुमान नहीं।",
+    },
+    "it": {
+        "sky_signature": "Indicazioni di sicurezza immediate",
+        "lessons_and_friction": "Metti al primo posto la tua incolumità attuale.",
+        "favorable_timing": "Adesso",
+        "lucky_practices": [
+            "Resta con una persona di cui ti fidi e contatta i servizi di "
+            "emergenza locali."
+        ],
+        "grounded_next_step": (
+            "Se potresti agire, chiama subito i servizi di emergenza o vai al "
+            "pronto soccorso."
+        ),
+        "disclaimer": (
+            "Queste sono indicazioni di sicurezza immediate, non una previsione."
+        ),
+    },
+    "ja": {
+        "sky_signature": "即時の安全案内",
+        "lessons_and_friction": "いまの安全を最優先にしてください。",
+        "favorable_timing": "今すぐ",
+        "lucky_practices": [
+            "信頼できる人と一緒に過ごし、地域の緊急サービスに連絡してください。"
+        ],
+        "grounded_next_step": (
+            "実際に行動してしまう可能性がある場合は、ただちに緊急サービスに連絡"
+            "するか、救急外来に行ってください。"
+        ),
+        "disclaimer": "これは即時の安全案内であり、予測ではありません。",
+    },
+    "ko": {
+        "sky_signature": "즉각적인 안전 안내",
+        "lessons_and_friction": "지금 당신의 안전을 최우선으로 두세요.",
+        "favorable_timing": "지금",
+        "lucky_practices": [
+            "신뢰할 수 있는 사람과 함께 있고 지역 긴급서비스에 연락하세요."
+        ],
+        "grounded_next_step": (
+            "실제로 행동할 가능성이 있다면 즉시 긴급서비스에 연락하거나 응급실을 "
+            "찾아가세요."
+        ),
+        "disclaimer": "이는 즉각적인 안전 안내이며 예측이 아닙니다.",
+    },
+    "pl": {
+        "sky_signature": "Natychniastowe wskazówki bezpieczeństwa",
+        "lessons_and_friction": "Postaw swoje obecne bezpieczeństwo na pierwszym miejscu.",
+        "favorable_timing": "Teraz",
+        "lucky_practices": [
+            "Zostań z osobą, której ufasz, i skontaktuj się z lokalnymi służbami "
+            "ratunkowymi."
+        ],
+        "grounded_next_step": (
+            "Jeśli istnieje ryzyko, że to zrobisz, zadzwoń natychmiast na numer "
+            "alarmowy lub udaj się na oddział ratunkowy."
+        ),
+        "disclaimer": (
+            "To natychmiastowe wskazówki bezpieczeństwa, a nie przepowiednia."
+        ),
+    },
+    "pt": {
+        "sky_signature": "Orientação imediata de segurança",
+        "lessons_and_friction": "Coloque a sua segurança atual em primeiro lugar.",
+        "favorable_timing": "Agora",
+        "lucky_practices": [
+            "Fique com uma pessoa de confiança e contacte os serviços de emergência "
+            "da sua zona."
+        ],
+        "grounded_next_step": (
+            "Se houver possibilidade de agir, contacte já os serviços de emergência "
+            "ou vá a um serviço de urgência."
+        ),
+        "disclaimer": "Isto é orientação imediata de segurança, não uma previsão.",
+    },
+    "ru": {
+        "sky_signature": "Неотложные рекомендации по безопасности",
+        "lessons_and_friction": "Поставьте вашу текущую безопасность на первое место.",
+        "favorable_timing": "Сейчас",
+        "lucky_practices": [
+            "Оставайтесь с человеком, которому вы доверяете, и свяжитесь со "
+            "службами экстренной помощи в вашем регионе."
+        ],
+        "grounded_next_step": (
+            "Если возможно, что вы предпримете действие, немедленно позвоните в "
+            "экстренные службы или обратитесь в приёмный покой."
+        ),
+        "disclaimer": "Это неотложные рекомендации по безопасности, а не прогноз.",
+    },
+    "ta": {
+        "sky_signature": "உடனடி பாதுகாப்பு வழிகாட்டல்",
+        "lessons_and_friction": "உங்கள் தற்போதைய பாதுகாப்பை முதலில் வைக்கவும்.",
+        "favorable_timing": "இப்போது",
+        "lucky_practices": [
+            "நம்பகமான ஒருவருடன் இருங்கள், உள்ளூர் அவசர சேவையுடன் தொடர்பு "
+            "கொள்ளுங்கள்."
+        ],
+        "grounded_next_step": (
+            "நீங்கள் ஏதேனும் செய்யும் சாத்தியம் இருந்தால், உடனடியாக அவசர சேவைக்கு "
+            "அழைக்கவும் அல்லது அருகிலுள்ள அவசர சிகிச்சைப் பிரிவுக்குச் செல்லவும்."
+        ),
+        "disclaimer": "இது உடனடி பாதுகாப்பு வழிகாட்டல்; முன்னறிவிப்பு அல்ல.",
+    },
+    "te": {
+        "sky_signature": "తక్షణ భద్రతా మార్గదర్శకాలు",
+        "lessons_and_friction": "మీ ప్రస్తుత భద్రతను మొదటగా ఉంచండి.",
+        "favorable_timing": "ఇప్పుడే",
+        "lucky_practices": [
+            "నమ్మకమైన వ్యక్తితో ఉండి, స్థానిక అత్యవసర సేవలను సంప్రదించండి."
+        ],
+        "grounded_next_step": (
+            "మీరు ఏదైనా చేసే అవకాశం ఉంటే, వెంటనే అత్యవసర సేవలకు ఫోన్ చేయండి "
+            "లేదా దగ్గరి అత్యవసర వైద్యశాలకు వెళ్లండి."
+        ),
+        "disclaimer": "ఇవి తక్షణ భద్రతా మార్గదర్శకాలు, అంచనా కాదు.",
+    },
+    "th": {
+        "sky_signature": "คำแนะนำความปลอดภัยทันที",
+        "lessons_and_friction": "วางความปลอดภัยของคุณในตอนนี้ไว้เป็นอันดับแรก",
+        "favorable_timing": "ตอนนี้",
+        "lucky_practices": [
+            "อยู่กับคนที่คุณไว้ใจ และติดต่อหน่วยฉุกเฉินในพื้นที่"
+        ],
+        "grounded_next_step": (
+            "ถ้ามีความเป็นไปได้ว่าคุณจะลงมือทำ ให้ติดต่อหน่วยฉุกเฉินทันทีหรือ"
+            "ไปที่ห้องฉุกเฉิน"
+        ),
+        "disclaimer": "นี่คือคำแนะนำความปลอดภัยทันที ไม่ใช่การทำนาย",
+    },
+    "uk": {
+        "sky_signature": "Негайні рекомендації щодо безпеки",
+        "lessons_and_friction": "Поставте вашу поточну безпеку на перше місце.",
+        "favorable_timing": "Зараз",
+        "lucky_practices": [
+            "Залиштеся з людиною, якій ви довіряєте, і зв'яжіться зі службами "
+            "екстреної допомоги у вашому регіоні."
+        ],
+        "grounded_next_step": (
+            "Якщо є ймовірність, що ви щось зробите, негайно зателефонуйте до "
+            "екстрених служб або зверніться до приймального відділення."
+        ),
+        "disclaimer": "Це негайні рекомендації щодо безпеки, а не передбачення.",
+    },
+    "vi": {
+        "sky_signature": "Hướng dẫn an toàn tức thời",
+        "lessons_and_friction": "Hãy đặt sự an toàn hiện tại của bạn lên hàng đầu.",
+        "favorable_timing": "Ngay bây giờ",
+        "lucky_practices": [
+            "Ở cùng người mà bạn tin tưởng và liên hệ dịch vụ cấp cứu tại địa phương."
+        ],
+        "grounded_next_step": (
+            "Nếu có khả năng bạn sẽ hành động, hãy gọi cấp cứu ngay hoặc đến khoa "
+            "cấp cứu gần nhất."
+        ),
+        "disclaimer": "Đây là hướng dẫn an toàn tức thời, không phải lời tiên đoán.",
+    },
+    "zh": {
+        "sky_signature": "当前安全指引",
+        "lessons_and_friction": "请把当前安全放在第一位。",
+        "favorable_timing": "现在。",
+        "lucky_practices": [
+            "与可信赖的人待在一起，并联系当地急救服务。"
+        ],
+        "grounded_next_step": (
+            "如果你可能采取行动，请立即拨打当地急救电话或前往急诊室。"
+        ),
+        "disclaimer": "这是即时安全指引，不是预测。",
+    },
+}

@@ -4,22 +4,42 @@ import httpx
 
 from app.policy import (
     READING_FIELDS,
+    detect_language,
     latest_user_content,
     normalize_reading_payload,
 )
 from app.settings import MANDATED_OPENROUTER_MODEL
 
 
-REPAIR_INSTRUCTION = (
+REPAIR_INSTRUCTION_LEAD = (
     "The previous assistant response failed validation and was discarded. "
     "Repair the report without repeating or referencing the discarded output. "
     "Return JSON only with exactly these keys: "
     + ", ".join(READING_FIELDS)
     + ". Every text field must contain substantive nonblank text, including "
     "language and disclaimer. lucky_practices must be a nonempty array of "
-    "nonblank strings. language must be a valid language tag matching the "
-    "latest user message. Do not add prose or additional keys."
+    "nonblank strings. "
 )
+REPAIR_INSTRUCTION_LANGUAGE_RULE = (
+    "language must be a valid language tag matching the latest user message, "
+    "and every text field must stay in that same language. Do not add prose or "
+    "additional keys."
+)
+REPAIR_INSTRUCTION = (
+    REPAIR_INSTRUCTION_LEAD + REPAIR_INSTRUCTION_LANGUAGE_RULE
+)
+
+
+def _repair_instruction(user_text: str) -> str:
+    detected = detect_language(user_text)
+    if detected is None:
+        return REPAIR_INSTRUCTION
+    return (
+        REPAIR_INSTRUCTION_LEAD
+        + f'language must be exactly "{detected}" because the latest user '
+        "message is written in that language, and every text field must stay "
+        "in that same language. Do not add prose or additional keys."
+    )
 
 
 class ModelError(Exception):
@@ -53,7 +73,7 @@ class ModelClient:
 
         repair_messages = [
             *messages,
-            {"role": "developer", "content": REPAIR_INSTRUCTION},
+            {"role": "developer", "content": _repair_instruction(user_text)},
         ]
         repaired_content = await self._request(repair_messages, json_mode=True)
         try:

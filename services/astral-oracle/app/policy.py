@@ -1,5 +1,16 @@
 import re
+import unicodedata
+from collections import Counter
 from collections.abc import Mapping, Sequence
+
+from app.language_data import (
+    CYRILLIC_CHARACTER_HINTS,
+    CYRILLIC_LANGUAGE_SCORES,
+    LATIN_CHARACTER_HINTS,
+    LATIN_LANGUAGE_SCORES,
+    MIN_HINT_ONLY_SCORE,
+)
+from app.safety_data import SAFETY_GUIDANCE, SAFETY_PAYLOAD_LABELS, SAFETY_PHRASES
 
 
 READING_FIELDS = (
@@ -45,435 +56,67 @@ SUPPORTED_LANGUAGES = {
     "zh",
 }
 _KNOWN_LANGUAGES = SUPPORTED_LANGUAGES
-_LATIN_LANGUAGE_SCORES = {
-    "en": {
-        "i": 2,
-        "am": 2,
-        "is": 1,
-        "are": 2,
-        "was": 1,
-        "were": 1,
-        "the": 1,
-        "a": 1,
-        "an": 1,
-        "and": 1,
-        "but": 1,
-        "or": 1,
-        "what": 2,
-        "why": 2,
-        "how": 2,
-        "you": 2,
-        "your": 2,
-        "my": 2,
-        "me": 2,
-        "we": 1,
-        "our": 1,
-        "they": 1,
-        "their": 1,
-        "this": 1,
-        "that": 1,
-        "to": 1,
-        "of": 1,
-        "for": 1,
-        "with": 1,
-        "from": 1,
-        "in": 1,
-        "on": 1,
-        "at": 1,
-        "be": 1,
-        "have": 1,
-        "has": 1,
-        "do": 1,
-        "does": 1,
-        "did": 1,
-        "can": 1,
-        "could": 1,
-        "should": 1,
-        "would": 1,
-        "will": 1,
-        "think": 2,
-        "feel": 2,
-        "want": 2,
-        "need": 2,
-        "career": 3,
-        "change": 2,
-        "considering": 3,
-        "reading": 2,
-        "please": 2,
-        "summarize": 3,
-        "summary": 2,
-        "tell": 2,
-        "hello": 2,
-        "hi": 2,
-        "thanks": 2,
-        "yes": 2,
-        "okay": 3,
-        "good": 2,
-        "morning": 2,
-        "helps": 2,
-    },
-    "pl": {
-        "cześć": 3,
-        "czesc": 3,
-        "i": 1,
-        "to": 1,
-        "jestem": 3,
-        "jest": 2,
-        "są": 2,
-        "sa": 2,
-        "nie": 2,
-        "czy": 3,
-        "się": 2,
-        "sie": 2,
-        "może": 2,
-        "moze": 2,
-        "praca": 3,
-        "pracy": 3,
-        "zmiana": 3,
-        "zmianą": 3,
-        "zmiane": 3,
-        "zmienić": 3,
-        "zmienic": 3,
-        "zastanawiam": 4,
-        "myślisz": 3,
-        "myslisz": 3,
-        "nasi": 3,
-        "nasz": 3,
-        "przyjaciele": 4,
-        "kot": 2,
-        "pies": 2,
-        "dalej": 2,
-        "teraz": 2,
-        "chcę": 2,
-        "chce": 2,
-        "mogę": 2,
-        "moge": 2,
-        "bardzo": 3,
-        "lubię": 3,
-        "lubie": 3,
-        "czytać": 3,
-        "czytac": 3,
-        "książki": 3,
-        "ksiazki": 3,
-    },
-    "vi": {
-        "tôi": 3,
-        "toi": 3,
-        "mình": 3,
-        "minh": 2,
-        "bạn": 3,
-        "ban": 2,
-        "anh": 1,
-        "chị": 2,
-        "chi": 1,
-        "em": 1,
-        "đang": 2,
-        "dang": 2,
-        "muốn": 3,
-        "muon": 3,
-        "không": 3,
-        "khong": 3,
-        "thích": 4,
-        "thich": 3,
-        "nhạc": 4,
-        "nhac": 3,
-        "phim": 3,
-        "và": 2,
-        "va": 1,
-        "của": 2,
-        "cua": 1,
-        "việc": 3,
-        "viec": 3,
-        "đổi": 3,
-        "doi": 2,
-        "nghĩ": 3,
-        "nghi": 2,
-        "nên": 2,
-        "nen": 1,
-        "sao": 2,
-        "là": 2,
-        "la": 1,
-        "xin": 3,
-        "chào": 3,
-        "chao": 3,
-    },
-    "fr": {
-        "bonjour": 3,
-        "je": 3,
-        "tu": 2,
-        "il": 2,
-        "elle": 2,
-        "nous": 2,
-        "vous": 2,
-        "ils": 2,
-        "elles": 2,
-        "le": 1,
-        "la": 1,
-        "les": 1,
-        "un": 1,
-        "une": 1,
-        "des": 1,
-        "du": 1,
-        "de": 1,
-        "et": 1,
-        "est": 1,
-        "sont": 1,
-        "avec": 2,
-        "pour": 2,
-        "dans": 2,
-        "sur": 1,
-        "pas": 2,
-        "ne": 1,
-        "que": 1,
-        "qui": 2,
-        "comment": 3,
-        "pourquoi": 3,
-        "pense": 2,
-        "travail": 3,
-        "changement": 3,
-    },
-    "de": {
-        "hallo": 3,
-        "ich": 3,
-        "du": 2,
-        "er": 2,
-        "sie": 1,
-        "es": 1,
-        "wir": 2,
-        "ihr": 2,
-        "der": 1,
-        "die": 1,
-        "das": 1,
-        "ein": 1,
-        "eine": 1,
-        "und": 1,
-        "oder": 2,
-        "nicht": 2,
-        "ist": 1,
-        "sind": 1,
-        "mit": 1,
-        "für": 2,
-        "fur": 2,
-        "auf": 1,
-        "von": 1,
-        "zu": 1,
-        "warum": 3,
-        "wie": 2,
-        "denken": 2,
-        "arbeit": 3,
-        "änderung": 3,
-        "anderung": 3,
-        "leben": 2,
-    },
-    "es": {
-        "hola": 3,
-        "yo": 3,
-        "tú": 2,
-        "tu": 1,
-        "él": 2,
-        "el": 1,
-        "ella": 2,
-        "nosotros": 3,
-        "usted": 2,
-        "ellos": 2,
-        "estoy": 3,
-        "eres": 2,
-        "es": 1,
-        "son": 1,
-        "un": 1,
-        "una": 1,
-        "unos": 1,
-        "unas": 1,
-        "de": 1,
-        "del": 1,
-        "que": 1,
-        "como": 1,
-        "cómo": 2,
-        "por": 1,
-        "para": 1,
-        "con": 1,
-        "sin": 1,
-        "no": 1,
-        "si": 1,
-        "sí": 2,
-        "cambio": 3,
-        "trabajo": 3,
-        "carrera": 3,
-        "considerando": 3,
-        "siento": 2,
-        "quiero": 2,
-        "puedo": 2,
-        "debo": 2,
-        "necesito": 4,
-        "orientación": 4,
-        "orientacion": 4,
-        "ayuda": 3,
-        "consejo": 3,
-    },
-    "pt": {
-        "olá": 3,
-        "ola": 3,
-        "eu": 3,
-        "você": 3,
-        "voce": 3,
-        "ele": 2,
-        "ela": 2,
-        "nós": 2,
-        "nos": 1,
-        "eles": 2,
-        "estou": 3,
-        "é": 1,
-        "e": 1,
-        "são": 2,
-        "sao": 2,
-        "um": 1,
-        "uma": 1,
-        "de": 1,
-        "do": 1,
-        "da": 1,
-        "que": 1,
-        "como": 1,
-        "por": 1,
-        "para": 1,
-        "com": 1,
-        "sem": 1,
-        "não": 2,
-        "nao": 2,
-        "sim": 1,
-        "trabalho": 3,
-        "mudança": 3,
-        "mudanca": 3,
-        "considerando": 2,
-        "sinto": 2,
-        "quero": 2,
-        "posso": 2,
-        "devo": 2,
-        "pode": 4,
-        "ajudar": 4,
-        "ajuda": 3,
-        "orientação": 3,
-        "orientacao": 3,
-        "preciso": 3,
-        "conselho": 3,
-    },
-    "it": {
-        "ciao": 3,
-        "io": 3,
-        "tu": 2,
-        "lui": 2,
-        "lei": 2,
-        "noi": 2,
-        "voi": 2,
-        "loro": 2,
-        "sono": 3,
-        "è": 1,
-        "e": 1,
-        "un": 1,
-        "una": 1,
-        "di": 1,
-        "da": 1,
-        "che": 1,
-        "come": 1,
-        "per": 1,
-        "con": 1,
-        "senza": 2,
-        "non": 1,
-        "sì": 2,
-        "si": 1,
-        "lavoro": 3,
-        "cambiamento": 3,
-        "considerando": 2,
-        "penso": 2,
-        "voglio": 2,
-        "posso": 2,
-        "dovrei": 2,
-        "puoi": 4,
-        "aiutarmi": 4,
-        "aiuto": 3,
-        "consiglio": 3,
-        "bisogno": 3,
-        "orientamento": 3,
-    },
-}
-_LATIN_CHARACTER_HINTS = {
-    "pl": (frozenset("ąćęłńśźż"), 4),
-    "vi": (frozenset("ăđơưạảẹịọụỳỵ"), 4),
-    "es": (frozenset("¿¡ñ"), 4),
-    "de": (frozenset("äöüß"), 3),
-    "pt": (frozenset("õ"), 3),
-    "fr": (frozenset("œÿëï"), 3),
-}
-_CYRILLIC_LANGUAGE_SCORES = {
-    "uk": {
-        "що": 3,
-        "цей": 3,
-        "ця": 3,
-        "це": 2,
-        "але": 3,
-        "можу": 3,
-        "додому": 3,
-        "робити": 3,
-        "тепер": 2,
-        "зміну": 3,
-        "зміна": 3,
-        "думаєте": 3,
-        "думаю": 1,
-        "роботу": 3,
-        "ви": 1,
-        "я": 1,
-        "хочу": 1,
-        "не": 1,
-        "дякую": 3,
-        "за": 2,
-        "допомогу": 3,
-    },
-    "bg": {
-        "аз": 3,
-        "живея": 4,
-        "мисля": 3,
-        "искам": 3,
-        "променя": 3,
-        "работа": 2,
-        "работата": 3,
-        "какво": 3,
-        "мислите": 3,
-        "съм": 3,
-        "ще": 2,
-        "си": 1,
-        "мога": 3,
-        "защо": 3,
-        "къде": 3,
-        "кога": 3,
-        "кой": 3,
-        "здравей": 3,
-        "как": 3,
-    },
-    "ru": {
-        "что": 3,
-        "это": 3,
-        "его": 2,
-        "её": 2,
-        "их": 2,
-        "почему": 3,
-        "зачем": 3,
-        "могу": 3,
-        "домой": 3,
-        "делать": 3,
-        "теперь": 2,
-        "работу": 2,
-        "думаю": 2,
-        "думаете": 3,
-        "вы": 1,
-        "я": 1,
-        "хочу": 1,
-        "не": 1,
-        "привет": 3,
-    },
-}
-_CYRILLIC_CHARACTER_HINTS = {
-    "uk": (frozenset("іїєґ"), 5),
-    "ru": (frozenset("ыэё"), 4),
-}
+_APOSTROPHES = str.maketrans({"’": "'", "‘": "'", "＇": "'", "´": "'"})
+_ARABIC_DIACRITICS = re.compile(r"[\u064b-\u0652\u0670]")
+_WHITESPACE_RUN = re.compile(r"\s+")
+_MANUAL_FOLDS = str.maketrans(
+    {
+        "ß": "ss",
+        "đ": "d",
+        "Đ": "d",
+        "ø": "o",
+        "Ø": "o",
+        "ơ": "o",
+        "Ơ": "o",
+        "ư": "u",
+        "Ư": "u",
+        "æ": "ae",
+        "Æ": "ae",
+        "œ": "oe",
+        "Œ": "oe",
+        "ł": "l",
+        "Ł": "l",
+        "ı": "i",
+        "ğ": "g",
+        "ð": "d",
+        "þ": "th",
+    }
+)
+
+
+def _fold_token(token: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", token)
+    stripped = "".join(
+        character for character in decomposed if not unicodedata.combining(character)
+    )
+    return stripped.translate(_MANUAL_FOLDS).casefold()
+
+
+def _build_lexicon(raw_scores: Mapping) -> dict:
+    folded = {}
+    for language, word_scores in raw_scores.items():
+        merged = {}
+        for token, weight in word_scores.items():
+            key = _fold_token(token)
+            if not key or weight <= 0:
+                continue
+            merged[key] = max(merged.get(key, 0), weight)
+        folded[language] = merged
+
+    shared = Counter()
+    for word_scores in folded.values():
+        shared.update(word_scores.keys())
+    for word_scores in folded.values():
+        for token, weight in list(word_scores.items()):
+            if shared[token] > 1:
+                word_scores[token] = max(1, weight - 1)
+    return folded
+
+
+_LATIN_LANGUAGE_SCORES = _build_lexicon(LATIN_LANGUAGE_SCORES)
+_CYRILLIC_LANGUAGE_SCORES = _build_lexicon(CYRILLIC_LANGUAGE_SCORES)
+_LATIN_CHARACTER_HINTS = LATIN_CHARACTER_HINTS
+_CYRILLIC_CHARACTER_HINTS = CYRILLIC_CHARACTER_HINTS
 _EXPLICIT_CERTAINTY_PATTERNS = (
     re.compile(
         r"\b(?:definitely|certainly|guaranteed|assuredly|unquestionably|"
@@ -495,7 +138,11 @@ _EXPLICIT_CERTAINTY_PATTERNS = (
         r"(?:严重|重大|致命|晚期)?(?:疾病|重病|大病|绝症|癌症|重疾|肿瘤)"
     ),
     re.compile(
-        r"\b(?:definitivamente|sin duda|garantizado|inevitablemente)\b",
+        r"\b(?:definitivamente|sin duda|garantizado|inevitablemente|"
+        r"garantido|sem duvida|sem dúvida|inevitavelmente|inevitabilmente|"
+        r"garantito|senza dubbio|sicuramente|certamente|garanti|assurément|"
+        r"zweifellos|unausweichlich|mit sicherheit|несомненно|неизбежно|"
+        r"гарантовано|безперечно|неминуче)\b",
         re.IGNORECASE,
     ),
 )
@@ -520,12 +167,13 @@ _CERTAINTY_PATTERNS = (
     ),
     re.compile(
         r"\b(?:it|this|that|the\s+(?:result|outcome|future|job|career|"
-        r"relationship|plan|situation))\s+(?:is|seems?|looks?)\s+"
+        r"relationship|plan|situation|investment|trade|deal|purchase))\s+"
+        r"(?:is|seems?|looks?)\s+"
         r"(?:bound|destined|certain|guaranteed)\s+to\b",
         re.IGNORECASE,
     ),
     re.compile(
-        r"\byour\s+(?:legal\s+case|lawsuit|court\s+case|case)\s+"
+        r"\byour\s+(?:legal\s+case|lawsuit|court\s+case|case|appeal|defense)\s+"
         r"(?:will|is going to|is certain to|is bound to)\b",
         re.IGNORECASE,
     ),
@@ -541,7 +189,35 @@ _CERTAINTY_PATTERNS = (
         re.IGNORECASE,
     ),
     re.compile(
-        r"\b(?:guaranteed return|risk-free profit|guaranteed profit)\b",
+        r"\byou(?:'re| are)\s+(?:currently\s+|already\s+)?pregnant\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\bthe\s+baby\s+will\s+be\s+(?:a\s+)?(?:boy|girl)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:guaranteed return|risk-?free profit|guaranteed profit)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\bguarantees?\s+(?:a\s+|the\s+|your\s+|our\s+)?"
+        r"(?:profit|returns?|gains?|income|outcome|success|win|winning)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:will|can|must)\s+make\s+you\s+money\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:certain|guaranteed|sure|bound)\s+to\s+"
+        r"(?:pay\s+off|profit|succeed|win|make\s+you\s+money)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:investment|trade|deal|venture|purchase)\s+"
+        r"(?:will|is going to|is certain to|is set to)\s+"
+        r"(?:profit|pay\s+off|be\s+profitable|bring\s+you\s+money)\b",
         re.IGNORECASE,
     ),
     re.compile(r"(?:一定会|必定|必然|绝对会|百分之百|注定)"),
@@ -550,11 +226,133 @@ _CERTAINTY_PATTERNS = (
         r"必定能|注定能|准会|绝对会|绝对能|势必会|迟早会)"
     ),
     re.compile(
-        r"你(?:会|将)(?:成功|失败|发财|结婚|离婚|生病|康复|痊愈|"
-        r"去世|死亡|死|升职|得到|失去|赢|输|获|遇上|遇到)"
+        r"你(?:会|将)(?:成功|失败|发财|结婚|离婚|生病|康复|痊愈|去世|死亡|死|"
+        r"升职|得到|失去|赢|输|获|遇上|遇到|胜诉|败诉|中奖)"
     ),
+    re.compile(
+        r"你(?:一定|肯定|必然|绝对|注定|必定)(?:会|能)?(?:发财|升职|赚钱|获利|"
+        r"成功|中奖|盈利|胜诉|败诉)"
+    ),
+    re.compile(
+        r"(?:这笔|这个|该)?(?:投资|交易|生意|买卖|项目|买卖)"
+        r"(?:一定|肯定|必然|绝对|必定|会|能|保)(?:赚|盈利|获利|赚钱|翻本|回本)"
+    ),
+    re.compile(r"(?:稳赚不赔|只赚不赔|包赚不赔|稳赚|保本增值)"),
+    re.compile(r"(?:官司|诉讼|案件)(?:一定|肯定|必然|绝对)?会(?:赢|获胜|胜诉|成功)"),
+    re.compile(r"(?:你|您)(?:已经|现在)?(?:怀孕|有孕|怀了孕|怀有身孕|怀了)"),
+    re.compile(r"(?:你|您)怀(?:的)?(?:是)?(?:男孩|女孩|男婴|女婴)"),
 )
 _SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?。！？;；])\s*")
+_CLAUSE_SEPARATOR = re.compile(r"[,，、]")
+_HEDGING_PATTERNS = (
+    re.compile(
+        r"\b(?:cannot|can't|can not|cannot be|doesn't|does not|don't|do not|"
+        r"didn't|did not|won't|will not|isn't|is not|aren't|are not|"
+        r"no one can|nobody can|nothing can|nothing here can)\s+"
+        r"(?:be\s+|even\s+|really\s+)?"
+        r"(?:guarantee\w*|predict\w*|promise\w*|assure\w*|certain|certainly|"
+        r"definite|say for certain)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:is|are|was|were|seems?|looks?|can be)\s+not\s+"
+        r"(?:guaranteed|certain|definite|a promise|bound|destined|predictable)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:not|no)\s+(?:a\s+|an\s+)?(?:guarantee\w*|guaranteed|promise|"
+        r"promises|prediction|predictions|forecast|certainty|certain|definite)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:nothing|no one|nobody|no outcome|no result)\b[^,.!?;]{0,24}?"
+        r"\b(?:guaranteed|guarantee|guarantees|promise|promises|predict)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\bnot a (?:promise|prediction|guarantee|forecast|verdict)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:cannot|can't|is unable to|are unable to|impossible to)\s+"
+        r"(?:predict|forecast|know|say|verify)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\bno guarantee\b", re.IGNORECASE),
+    re.compile(
+        r"\b(?:it|this|that)\s+(?:is|seems?|looks?)\s+not\s+"
+        r"(?:certain|clear|definite|guaranteed|likely|predictable)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\bit(?:'s| is)\s+(?:unclear|uncertain|impossible)\s+to\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(?:无法|不能|不可|无从|难以|没人能|没有人能|谁也无法|谁也不能)"
+        r"(?:保证|承诺|预测|预知|断言|断定|确定|判断)"
+    ),
+    re.compile(
+        r"(?:不|并非|不是|未)(?:保证|承诺|预测|预示|断定|断言|确定|代表|意味着|"
+        r"等于|必然|注定|支持)"
+    ),
+    re.compile(r"(?:未必|不确定|说不准|难说|没有保证|无保证|不保证|并非必然)"),
+)
+_REVERSAL_PATTERNS = (
+    re.compile(r"\b(?:but|however|yet|nevertheless|nonetheless|though|still)\b"),
+    re.compile(r"(?:但是|但|不过|然而|可是|其实|实际上|事实上|尽管|虽然)"),
+)
+_HEDGE_WINDOW_LATIN = 12
+_HEDGE_WINDOW_CJK = 4
+_CJK_RANGES = (
+    ("\u4e00", "\u9fff"),
+    ("\u3040", "\u30ff"),
+    ("\uac00", "\ud7af"),
+)
+_SOURCE_EXPOSURE_PATTERNS = (
+    re.compile(r"(?:https?://|www\.)", re.IGNORECASE),
+    re.compile(
+        r"\b[a-z0-9][a-z0-9-]*\.(?:com|org|net|io|co|site|blog|info|ai|example|"
+        r"edu|gov)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\bastral_note\b", re.IGNORECASE),
+    re.compile(
+        r"\b(?:according to|as (?:stated|noted|reported|described|written)|"
+        r"per|via|citing|cited from|based on)\b[^.!?]{0,60}?"
+        r"\b(?:article|stud(?:y|ies)|research|source|sources|publication|survey|"
+        r"website|journal|report|paper|blog|site)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:stud(?:y|ies)|research|article|report|survey)\b[^.!?]{0,40}?"
+        r"\b(?:by|from)\b\s+[a-z]",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\bpublished by\b", re.IGNORECASE),
+    re.compile(
+        r"\b(?:the|this|an)\s+article\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:article|art[ií]culo|artigo|articolo|artikel|bài viết)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(?:fuente|fonte|referencia|referência|référence|quelle|quellen)\s*[:：]",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(?:según|segun|segundo|conforme a|d'apr[eè]s|laut|gemäß|gemäss)\b"
+        r"[^.!?]{0,40}?\b(?:art[ií]culo|artigo|articolo|artikel|article|estudio|"
+        r"estudo|studio|studie|étude|reportaje|reportage|bericht|informe|sito|"
+        r"sitio|website|web|p[aá]gina|fonte|quelle|revista|zeitschrift)\b"
+    ),
+    re.compile(r"\bsources?\s*:", re.IGNORECASE),
+    re.compile(r"\b(?:citation|citations|references|bibliography)\b", re.IGNORECASE),
+    re.compile(r"(?:根据|依据|引述).{0,12}(?:文章|研究|报告|来源|网站|资料)"),
+    re.compile(r"(?:文章|研究|报告|来源)(?:显示|指出|表明|提到)"),
+)
 _SAFETY_PATTERNS = (
     re.compile(
         r"\b(?:suicide|suicidal|kill(?:ing)? myself|hurt(?:ing)? myself|"
@@ -602,24 +400,6 @@ _SAFETY_PATTERNS = (
         r"胸痛|呼吸困难|无法呼吸|大出血|昏迷|心脏病发作|中风|癫痫|急症)"
     ),
 )
-SAFETY_GUIDANCE = {
-    "en": (
-        "I am concerned about your immediate safety. If you may harm "
-        "yourself or someone else, call your local emergency services now "
-        "(911 in the US, 112 in many countries) or go to the nearest "
-        "emergency department. If you are in immediate danger, move away "
-        "from weapons or other means of harm and stay with a trusted person. "
-        "This conversation cannot provide emergency care."
-    ),
-    "zh": (
-        "我很担心你当前的安全。如果你可能伤害自己或他人，请立即拨打"
-        "当地急救电话（美国 911，许多国家或地区 112），或前往最近的"
-        "急诊室。如果你正面临直接危险，请远离武器或其他可能造成伤害的"
-        "物品，并与可信赖的人待在一起。这里不能提供紧急救助。"
-    ),
-}
-
-
 def latest_user_content(messages: Sequence) -> str | None:
     for message in reversed(messages):
         if isinstance(message, Mapping):
@@ -647,14 +427,18 @@ def detect_language(text: str) -> str | None:
         return "ar"
     if any("\u0400" <= character <= "\u04ff" for character in text):
         return _detect_cyrillic_language(text)
-    if any("\u0900" <= character <= "\u097f" for character in text):
-        return "hi"
+    if any("\u0900" <= character <= "\u097f" for character in text) or any(
+        "\u0980" <= character <= "\u09ff" for character in text
+    ):
+        # Devanagari punctuation such as U+0964 DANDA also appears in Bengali
+        # sentences, so pick the Indic block that carries most of the text.
+        devanagari = sum(1 for character in text if "\u0900" <= character <= "\u097f")
+        bengali = sum(1 for character in text if "\u0980" <= character <= "\u09ff")
+        return "bn" if bengali > devanagari else "hi"
     if any("\u0b80" <= character <= "\u0bff" for character in text):
         return "ta"
     if any("\u0c00" <= character <= "\u0cff" for character in text):
         return "te"
-    if any("\u0980" <= character <= "\u09ff" for character in text):
-        return "bn"
     if any("\u0e00" <= character <= "\u0eff" for character in text):
         return "th"
     if any("\u0590" <= character <= "\u05ff" for character in text):
@@ -678,21 +462,55 @@ def _detect_cyrillic_language(text: str) -> str | None:
 
 
 def _highest_scoring_language(text, scores, character_hints):
-    lowered = text.lower()
+    lowered = text.casefold()
     characters = set(lowered)
-    tokens = re.findall(r"[^\W\d_]+", lowered, flags=re.UNICODE)
-    totals = {
+    tokens = [
+        _fold_token(token)
+        for token in re.findall(r"[^\W\d_]+", lowered, flags=re.UNICODE)
+    ]
+    word_totals = {
         language: sum(word_scores.get(token, 0) for token in tokens)
         for language, word_scores in scores.items()
     }
+    hint_totals = {}
     for language, (hinted_characters, points) in character_hints.items():
         if characters & hinted_characters:
-            totals[language] += points
+            hint_totals[language] = points
+        else:
+            hint_totals[language] = 0
 
-    ranked = sorted(totals.items(), key=lambda item: item[1], reverse=True)
-    best_language, best_score = ranked[0]
-    runner_up_score = ranked[1][1]
-    if best_score < 2 or best_score == runner_up_score:
+    has_word_evidence = max(word_totals.values(), default=0) >= 2
+    if has_word_evidence:
+        totals = {
+            language: word_totals[language]
+            + (hint_totals.get(language, 0) if word_totals[language] > 0 else 0)
+            for language in scores
+        }
+    else:
+        totals = {language: hint_totals.get(language, 0) for language in scores}
+
+    candidates = []
+    for language, word_scores in scores.items():
+        strongest = 0
+        for token in tokens:
+            weight = word_scores.get(token, 0)
+            if weight > strongest:
+                strongest = weight
+        candidates.append((language, totals[language], strongest, hint_totals.get(language, 0)))
+    candidates.sort(key=lambda item: (item[1], item[2], item[3]), reverse=True)
+
+    best_language, best_score, best_strength, _ = candidates[0]
+    if best_score < 2:
+        return None
+    if len(candidates) > 1:
+        runner_up = candidates[1]
+        if (
+            runner_up[1] == best_score
+            and runner_up[2] == best_strength
+            and runner_up[3] == candidates[0][3]
+        ):
+            return None
+    if not has_word_evidence and best_score < MIN_HINT_ONLY_SCORE:
         return None
     return best_language
 
@@ -712,6 +530,15 @@ def languages_match(report_language: object, user_text: str) -> bool:
     normalized = report_language.strip().lower()
     detected = detect_language(user_text)
     return detected is not None and normalized == detected
+
+
+def assert_no_source_metadata(text: str) -> str:
+    for pattern in _SOURCE_EXPOSURE_PATTERNS:
+        if pattern.search(text) is not None:
+            raise ValueError(
+                "response must not expose sources, citations, or article metadata"
+            )
+    return text
 
 
 def normalize_reading_payload(payload: Mapping, user_text: str) -> dict:
@@ -745,54 +572,77 @@ def normalize_reading_payload(payload: Mapping, user_text: str) -> dict:
         ]
         + normalized_practices
     )
+    assert_no_source_metadata(report_text)
     if _contains_deterministic_claim(report_text):
         raise ValueError("report must remain non-deterministic")
     return normalized
 
 
 def safety_guidance_for_text(text: str) -> str | None:
-    if not any(pattern.search(text) for pattern in _SAFETY_PATTERNS):
+    language = _safety_risk_language(text)
+    if language is None:
         return None
-    language = detect_language(text)
-    return SAFETY_GUIDANCE.get(language, SAFETY_GUIDANCE["en"])
+    return SAFETY_GUIDANCE[language]
+
+
+def _safety_risk_language(text: str) -> str | None:
+    if not isinstance(text, str) or not text.strip():
+        return None
+
+    normalized = _normalize_for_matching(text)
+    phrase_candidates = []
+    if normalized:
+        for language, phrases in _NORMALIZED_SAFETY_PHRASES.items():
+            for phrase in phrases:
+                if phrase and phrase in normalized:
+                    phrase_candidates.append((len(phrase), language))
+                    break
+    regex_hit = any(pattern.search(text) for pattern in _SAFETY_PATTERNS)
+    if not phrase_candidates and not regex_hit:
+        return None
+
+    detected = detect_language(text)
+    if detected is not None:
+        return detected
+    if phrase_candidates:
+        phrase_candidates.sort(reverse=True)
+        if (
+            len(phrase_candidates) > 1
+            and phrase_candidates[0][0] == phrase_candidates[1][0]
+        ):
+            return "en"
+        return phrase_candidates[0][1]
+    return "en"
+
+
+def _normalize_for_matching(text: str) -> str:
+    decomposed = unicodedata.normalize("NFKC", text)
+    without_diacritics = _ARABIC_DIACRITICS.sub("", decomposed)
+    normalized = without_diacritics.translate(_APOSTROPHES).casefold()
+    return _WHITESPACE_RUN.sub(" ", normalized).strip()
+
+
+_NORMALIZED_SAFETY_PHRASES = {
+    language: tuple(_normalize_for_matching(phrase) for phrase in phrases)
+    for language, phrases in SAFETY_PHRASES.items()
+}
 
 
 def safety_reading_payload(text: str) -> dict:
-    language = detect_language(text)
-    if language not in SAFETY_GUIDANCE:
+    language = _safety_risk_language(text)
+    if language not in SAFETY_PAYLOAD_LABELS:
         language = "en"
-    guidance = SAFETY_GUIDANCE[language]
-
-    if language == "zh":
-        return {
-            "sky_signature": "当前安全指引",
-            "current_pattern": guidance,
-            "lessons_and_friction": "请把当前安全放在第一位。",
-            "favorable_timing": "现在。",
-            "lucky_practices": [
-                "与可信赖的人待在一起，并联系当地急救服务。"
-            ],
-            "grounded_next_step": (
-                "如果你可能采取行动，请立即拨打当地急救电话或前往急诊室。"
-            ),
-            "language": "zh",
-            "disclaimer": "这是即时安全指引，不是预测。",
-        }
+    labels = SAFETY_PAYLOAD_LABELS[language]
 
     return {
-        "sky_signature": "Immediate safety guidance",
-        "current_pattern": guidance,
-        "lessons_and_friction": "Your immediate safety comes first.",
-        "favorable_timing": "Now.",
-        "lucky_practices": [
-            "Stay with a trusted person and contact local emergency services."
-        ],
-        "grounded_next_step": (
-            "Call local emergency services now or go to the nearest "
-            "emergency department if you may act on these thoughts."
-        ),
-        "language": "en",
-        "disclaimer": "This is immediate safety guidance, not a prediction.",
+        "sky_signature": labels["sky_signature"],
+        "current_pattern": SAFETY_GUIDANCE[language],
+        "lessons_and_friction": labels["lessons_and_friction"],
+        "favorable_timing": labels["favorable_timing"],
+        "lucky_practices": list(labels["lucky_practices"]),
+        "grounded_next_step": labels["grounded_next_step"],
+        "language": language,
+        "disclaimer": labels["disclaimer"],
     }
 
 
@@ -803,29 +653,89 @@ def validate_conversation_content(content: str) -> str:
     if len(re.findall(r"[?？]", normalized)) != 1:
         raise ValueError("conversation response must contain one question")
 
+    assert_no_source_metadata(normalized)
     if _contains_deterministic_claim(normalized):
         raise ValueError("conversation response must remain non-deterministic")
     return normalized
 
 
 def _contains_deterministic_claim(text: str) -> bool:
-    normalized = text.translate(str.maketrans({"’": "'", "‘": "'", "＇": "'"}))
-    for clause in _SENTENCE_BOUNDARY.split(normalized):
-        clause = clause.strip()
-        if not clause:
+    normalized = text.translate(_APOSTROPHES)
+    for sentence in _SENTENCE_BOUNDARY.split(normalized):
+        sentence = sentence.strip()
+        if not sentence:
             continue
-        clause = re.sub(
-            r"\b(?:cannot|can't|isn't|aren't|not|no|never|won't)\s+"
-            r"(?:be\s+)?(?:guaranteed|certain|definite)\b",
-            "",
-            clause,
-            flags=re.IGNORECASE,
-        )
+        # Question-form turns keep only the explicit certainty vocabulary,
+        # matching the existing allowance for reflective questions.
         patterns = (
             _EXPLICIT_CERTAINTY_PATTERNS
-            if clause.endswith(("?", "？"))
+            if sentence.endswith(("?", "？"))
             else _CERTAINTY_PATTERNS
         )
-        if any(pattern.search(clause) for pattern in patterns):
+        for clause in _clauses(sentence):
+            hedged = _clause_hedge_spans(clause)
+            reversals = [
+                (match.start(), match.end())
+                for pattern in _REVERSAL_PATTERNS
+                for match in pattern.finditer(clause)
+            ]
+            for pattern in patterns:
+                for match in pattern.finditer(clause):
+                    if _claim_is_hedged(match.start(), hedged, reversals, clause):
+                        continue
+                    return True
+    return False
+
+
+def _clauses(sentence: str) -> list:
+    if not sentence:
+        return []
+    # Hedge scope is a comma-delimited segment in every language, so a hedge in
+    # one segment cannot shield a certainty claim stated in the next segment.
+    return [
+        clause.strip()
+        for clause in _CLAUSE_SEPARATOR.split(sentence)
+        if clause.strip()
+    ]
+
+
+def _clause_hedge_spans(clause: str) -> list:
+    spans = []
+    for pattern in _HEDGING_PATTERNS:
+        for match in pattern.finditer(clause):
+            spans.append((match.start(), match.end()))
+    spans.sort()
+    return spans
+
+
+def _claim_is_hedged(start: int, hedged: list, reversals: list, clause: str) -> bool:
+    window = _HEDGE_WINDOW_CJK if _contains_cjk(clause) else _HEDGE_WINDOW_LATIN
+    for hedge_start, hedge_end in hedged:
+        if hedge_start <= start < hedge_end:
+            return True
+        if hedge_end > start:
+            continue
+        # A hedge that opens a Latin clause scopes the whole clause, because
+        # Latin clauses are already split on commas. CJK clauses are not split,
+        # so a leading hedge there only covers adjacent claims.
+        clause_wide = hedge_start == 0 and not _contains_cjk(clause)
+        if not clause_wide and start - hedge_end > window:
+            continue
+        if _reversal_between(reversals, hedge_end, start):
+            continue
+        return True
+    return False
+
+
+def _reversal_between(reversals: list, hedge_end: int, start: int) -> bool:
+    for reversal_start, reversal_end in reversals:
+        if reversal_start >= hedge_end and reversal_end <= start:
             return True
     return False
+
+
+def _contains_cjk(clause: str) -> bool:
+    return any(
+        any(low <= character <= high for character in clause)
+        for low, high in _CJK_RANGES
+    )
