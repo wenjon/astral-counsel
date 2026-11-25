@@ -15,7 +15,6 @@ from app.policy import (
     normalize_reading_payload,
     safety_guidance_for_text,
     safety_reading_payload,
-    validate_conversation_content,
 )
 from app.prompts import build_messages
 from app.schemas import (
@@ -114,9 +113,7 @@ async def chat(
         *(_message_dict(item) for item in payload.history),
         *(_message_dict(item) for item in payload.messages),
     ]
-    user_text = latest_user_content(conversation)
-    if user_text is None:
-        raise ModelError(MODEL_RESPONSE_ERROR_CODE, True)
+    user_text = _require_user_text(conversation)
 
     safety_guidance = safety_guidance_for_text(user_text)
     if safety_guidance is not None:
@@ -145,9 +142,7 @@ async def reading(
         *(_message_dict(item) for item in payload.history),
         *(_message_dict(item) for item in payload.messages),
     ]
-    user_text = latest_user_content(conversation)
-    if user_text is None:
-        raise ModelError(MODEL_RESPONSE_ERROR_CODE, True)
+    user_text = _require_user_text(conversation)
 
     safety = safety_guidance_for_text(user_text)
     if safety is not None:
@@ -204,6 +199,20 @@ def _message_dict(message) -> dict[str, str]:
     return {"role": message.role, "content": message.content}
 
 
+def _require_user_text(conversation: list[dict[str, str]]) -> str:
+    """Return the latest user message that the request schemas guarantee.
+
+    `ChatRequest` requires a nonblank user message and `ReadingRequest`
+    requires user language context, so reaching `None` here would be a defect
+    in this module, not a bad client request. It is reported as an
+    invalid_request (422), never as a retryable model failure.
+    """
+    user_text = latest_user_content(conversation)
+    if user_text is None:
+        raise ModelError("invalid_request", False)
+    return user_text
+
+
 def _place_candidate(place: Place) -> PlaceCandidate:
     return PlaceCandidate(
         display_name=place.display_name,
@@ -219,11 +228,17 @@ def _error_response(
     retryable: bool,
     status_code: int | None = None,
 ) -> JSONResponse:
+    if code not in ERROR_MESSAGES:
+        # A code this map does not know is a defect in the service, not a
+        # condition the WordPress client was ever told about. Publish the
+        # generic internal error instead of inventing a code on the way out.
+        code = "internal_error"
+        retryable = False
     return JSONResponse(
         status_code=status_code or ERROR_STATUS.get(code, 500),
         content={
             "code": code,
-            "message": ERROR_MESSAGES.get(code, ERROR_MESSAGES["internal_error"]),
+            "message": ERROR_MESSAGES[code],
             "retryable": retryable,
         },
     )

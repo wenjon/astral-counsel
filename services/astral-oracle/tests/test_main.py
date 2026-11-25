@@ -9,8 +9,13 @@ from fastapi.testclient import TestClient
 import app.main as main_module
 from app.chart import ChartError
 from app.geocoder import GeocoderError, Place
-from app.model import ModelError
-from app.policy import MODEL_RESPONSE_ERROR_CODE, validate_conversation_content
+from app.model import ModelClient, ModelError
+from app.policy import (
+    MODEL_RESPONSE_ERROR_CODE,
+    latest_user_content,
+    normalize_reading_payload,
+    validate_conversation_content,
+)
 from app.safety_data import SAFETY_GUIDANCE
 from app.schemas import ChartResult, Placement
 
@@ -67,13 +72,23 @@ def _conversation_is_acceptable(content: str, user_text: str) -> bool:
     return True
 
 
+def _report_is_acceptable(payload, user_text: str) -> bool:
+    try:
+        normalize_reading_payload(payload, user_text)
+    except ValueError:
+        return False
+    return True
+
+
 class FakeModelClient:
     """Stand-in that validates replies the way ModelClient does.
 
     ModelClient checks the reply, spends its one repair attempt, and raises
     ModelError(invalid_model_response) when the second reply is still unusable.
-    The fake follows the same order so endpoint tests see the real status code
-    instead of a pass-through.
+    The fake follows the same order for chat and for reading, so an endpoint
+    test sees the same status code and the same number of upstream calls the
+    real client produces. The client-level behaviour itself is tested against
+    the real client in test_model.py.
     """
 
     def __init__(self):
@@ -86,6 +101,7 @@ class FakeModelClient:
         )
         self.repair_response = None
         self.reading_response = REPORT
+        self.repair_reading_response = None
 
     async def chat(self, messages, user_text=None):
         self.chat_calls.append(messages)
@@ -112,6 +128,39 @@ class FakeModelClient:
         self.reading_calls.append(messages)
         if self.reading_error is not None:
             raise self.reading_error
+
+        user_text = latest_user_content(messages) or ""
+        if _report_is_acceptable(self.reading_response, user_text):
+            return self.reading_response
+
+        repaired = (
+            self.reading_response
+            if self.repair_reading_response is None
+            else self.repair_reading_response
+        )
+        self.reading_calls.append(
+            [*messages, {"role": "developer", "content": "repair the report"}]
+        )
+        if not _report_is_acceptable(repaired, user_text):
+            raise ModelError(MODEL_RESPONSE_ERROR_CODE, True)
+        return repaired
+
+
+class UnvalidatingModelClient:
+    """A client that hands back whatever the model said, with no checks."""
+
+    def __init__(self, chat_response=None, reading_response=None):
+        self.chat_response = chat_response
+        self.reading_response = reading_response
+        self.chat_calls = []
+        self.reading_calls = []
+
+    async def chat(self, messages, user_text=None):
+        self.chat_calls.append(messages)
+        return self.chat_response
+
+    async def reading(self, messages):
+        self.reading_calls.append(messages)
         return self.reading_response
 
 
@@ -789,7 +838,92 @@ def test_reading_rejects_incomplete_or_mismatched_report(
         "message": response.json()["message"],
         "retryable": True,
     }
-    assert len(model_client.reading_calls) == 1
+    # The client spends its single repair attempt before giving up.
+    assert len(model_client.reading_calls) == 2
+    assert model_client.reading_calls[1][-1]["role"] == "developer"
+
+
+def test_reading_repairs_an_unusable_report_once(client, model_client):
+    model_client.reading_response = {**REPORT, "language": "zh"}
+    model_client.repair_reading_response = REPORT
+    response = client.post(
+        "/reading",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [
+                {"role": "user", "content": "Please summarize this."}
+            ],
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json() == REPORT
+    assert len(model_client.reading_calls) == 2
+
+
+def test_reading_rejects_a_report_from_a_client_that_skipped_validation(
+    client,
+    monkeypatch,
+):
+    # /reading does not trust the injected client: a payload that never went
+    # through normalize_reading_payload is rejected here as well.
+    skipping = UnvalidatingModelClient(
+        reading_response={**REPORT, "current_pattern": "You will definitely win the case."}
+    )
+    main_module.app.dependency_overrides[
+        main_module.get_model_client
+    ] = lambda: skipping
+    try:
+        response = client.post(
+            "/reading",
+            json={
+                "chart": chart_payload(),
+                "history": [],
+                "messages": [
+                    {"role": "user", "content": "Please summarize this."}
+                ],
+            },
+        )
+    finally:
+        main_module.app.dependency_overrides.clear()
+
+    assert response.status_code == 502
+    assert response.json()["code"] == MODEL_RESPONSE_ERROR_CODE
+    assert "definitely" not in response.text
+    assert len(skipping.reading_calls) == 1
+
+
+@pytest.mark.parametrize(
+    "messages",
+    [
+        [],
+        [{"role": "assistant", "content": "What feels uncertain?"}],
+        [{"role": "user", "content": "   "}],
+        [
+            {"role": "user", "content": "I am stuck."},
+            {"role": "assistant", "content": "What part feels stuck?"},
+        ],
+    ],
+)
+def test_malformed_conversation_is_rejected_before_any_model_call(
+    client,
+    model_client,
+    messages,
+):
+    response = client.post(
+        "/chat",
+        json={"chart": chart_payload(), "history": [], "messages": messages},
+    )
+
+    assert response.status_code == 422
+    assert response.json() == {
+        "code": "invalid_request",
+        "message": "The request is invalid.",
+        "retryable": False,
+    }
+    assert model_client.chat_calls == []
+    assert model_client.reading_calls == []
 
 
 @pytest.mark.parametrize(
@@ -898,3 +1032,47 @@ def test_chart_and_model_errors_use_stable_envelopes(
         "retryable": retryable,
     }
     assert response.json()["message"]
+
+
+def test_unknown_error_code_publishes_the_internal_envelope(client, model_client):
+    model_client.chat_error = ModelError("code_nobody_documented", True)
+    response = client.post(
+        "/chat",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [{"role": "user", "content": "hello"}],
+        },
+    )
+
+    assert response.status_code == 500
+    assert response.json() == {
+        "code": "internal_error",
+        "message": main_module.ERROR_MESSAGES["internal_error"],
+        "retryable": False,
+    }
+
+
+def test_unexpected_exception_publishes_the_internal_envelope(client, model_client):
+    async def explode(messages, user_text=None):
+        raise ValueError("internal detail that must not be published")
+
+    model_client.chat = explode
+    # Starlette re-raises after the handler, so this call needs the raw client.
+    with TestClient(main_module.app, raise_server_exceptions=False) as raw_client:
+        response = raw_client.post(
+            "/chat",
+            json={
+                "chart": chart_payload(),
+                "history": [],
+                "messages": [{"role": "user", "content": "hello"}],
+            },
+        )
+
+    assert response.status_code == 500
+    assert response.json() == {
+        "code": "internal_error",
+        "message": main_module.ERROR_MESSAGES["internal_error"],
+        "retryable": False,
+    }
+    assert "internal detail" not in response.text

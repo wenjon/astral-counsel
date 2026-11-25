@@ -7,6 +7,7 @@ import respx
 from pydantic import ValidationError
 
 from app.model import ModelClient, ModelError
+from app.policy import MODEL_RESPONSE_ERROR_CODE
 from app.schemas import ReadingResult
 from app.settings import Settings
 
@@ -90,6 +91,109 @@ async def test_chat_sends_fixed_model_and_server_side_auth():
     assert "response_format" not in body
     assert request.headers["Authorization"] == "Bearer test-key"
     assert request.headers["HTTP-Referer"] == "https://luckplusone.cfifa.com"
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_chat_rejects_a_policy_violating_reply_and_repairs_once():
+    route = respx.post(OPENROUTER_URL).mock(
+        side_effect=[
+            httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {"message": {"content": "You will definitely win the case."}}
+                    ]
+                },
+            ),
+            httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {
+                            "message": {
+                                "content": "What part of this case feels least settled?"
+                            }
+                        }
+                    ]
+                },
+            ),
+        ]
+    )
+    client = ModelClient(make_settings())
+
+    result = await client.chat(
+        [{"role": "user", "content": "Will I win my case?"}],
+        "Will I win my case?",
+    )
+
+    assert result == "What part of this case feels least settled?"
+    assert route.call_count == 2
+    repair_body = json.loads(route.calls[1].request.content)
+    assert repair_body["messages"][-1]["role"] == "developer"
+    assert "failed validation" in repair_body["messages"][-1]["content"]
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_chat_gives_up_after_one_failed_repair():
+    route = respx.post(OPENROUTER_URL).mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {"message": {"content": "You are guaranteed to win the case."}}
+                ]
+            },
+        )
+    )
+    client = ModelClient(make_settings())
+
+    with pytest.raises(ModelError) as caught:
+        await client.chat(
+            [{"role": "user", "content": "Will I win my case?"}],
+            "Will I win my case?",
+        )
+
+    assert caught.value.code == MODEL_RESPONSE_ERROR_CODE
+    assert caught.value.retryable is True
+    assert route.call_count == 2
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_chat_rejects_a_reply_written_in_the_wrong_language():
+    route = respx.post(OPENROUTER_URL).mock(
+        side_effect=[
+            httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {"message": {"content": "¿Qué te preocupa más?"}}
+                    ]
+                },
+            ),
+            httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {"message": {"content": "What worries you most here?"}}
+                    ]
+                },
+            ),
+        ]
+    )
+    client = ModelClient(make_settings())
+
+    result = await client.chat(
+        [{"role": "user", "content": "What should I notice about this decision?"}],
+        "What should I notice about this decision?",
+    )
+
+    assert result == "What worries you most here?"
+    assert route.call_count == 2
+    repair_body = json.loads(route.calls[1].request.content)
+    assert 'Reply again in "en"' in repair_body["messages"][-1]["content"]
 
 
 @pytest.mark.asyncio

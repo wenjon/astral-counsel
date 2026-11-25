@@ -3,7 +3,12 @@ from fastapi.testclient import TestClient
 
 import app.main as main_module
 from app.model import ModelError
-from app.policy import MODEL_RESPONSE_ERROR_CODE, validate_conversation_content
+from app.policy import (
+    MODEL_RESPONSE_ERROR_CODE,
+    latest_user_content,
+    normalize_reading_payload,
+    validate_conversation_content,
+)
 from app.safety_data import SAFETY_GUIDANCE, SAFETY_PAYLOAD_LABELS
 
 
@@ -98,13 +103,23 @@ def _conversation_is_acceptable(content: str, user_text: str) -> bool:
     return True
 
 
+def _report_is_acceptable(payload, user_text: str) -> bool:
+    try:
+        normalize_reading_payload(payload, user_text)
+    except ValueError:
+        return False
+    return True
+
+
 class FakeModelClient:
     """Stand-in that validates replies the way ModelClient does.
 
     ModelClient checks the reply, spends its one repair attempt, and raises
     ModelError(invalid_model_response) when the second reply is still unusable.
-    The fake follows the same order so endpoint tests see the real status code
-    instead of a pass-through.
+    The fake follows the same order for chat and for reading, so an endpoint
+    test sees the same status code and the same number of upstream calls the
+    real client produces. The client-level behaviour itself is tested against
+    the real client in test_model.py.
     """
 
     def __init__(self):
@@ -113,6 +128,7 @@ class FakeModelClient:
         self.chat_response = "What part of this decision feels least reversible?"
         self.repair_response = None
         self.reading_response = SPANISH_REPORT
+        self.repair_reading_response = None
 
     async def chat(self, messages, user_text=None):
         self.chat_calls.append(messages)
@@ -135,7 +151,22 @@ class FakeModelClient:
 
     async def reading(self, messages):
         self.reading_calls.append(messages)
-        return self.reading_response
+
+        user_text = latest_user_content(messages) or ""
+        if _report_is_acceptable(self.reading_response, user_text):
+            return self.reading_response
+
+        repaired = (
+            self.reading_response
+            if self.repair_reading_response is None
+            else self.repair_reading_response
+        )
+        self.reading_calls.append(
+            [*messages, {"role": "developer", "content": "repair the report"}]
+        )
+        if not _report_is_acceptable(repaired, user_text):
+            raise ModelError(MODEL_RESPONSE_ERROR_CODE, True)
+        return repaired
 
 
 @pytest.fixture
@@ -345,7 +376,9 @@ def test_report_with_source_metadata_is_rejected(client, model_client, leaked_re
     assert response.status_code == 502
     assert response.json()["code"] == "invalid_model_response"
     assert "almanac.example" not in response.text
-    assert len(model_client.reading_calls) == 1
+    # The client gets one repair attempt before it gives up.
+    assert len(model_client.reading_calls) == 2
+    assert model_client.reading_calls[1][-1]["role"] == "developer"
 
 
 def test_chat_reply_with_source_metadata_is_rejected(client, model_client):

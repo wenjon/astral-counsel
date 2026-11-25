@@ -8,7 +8,7 @@ clause connector fix no longer lets "and"/"so"/":" join a hedge to a claim.
 
 import pytest
 
-from app.policy import _contains_deterministic_claim
+from app.policy import _contains_deterministic_claim, detect_language
 
 CLAIMS_BY_LANGUAGE = [
     ("es", "Vas a ganar el juicio."),
@@ -247,3 +247,160 @@ def test_cyrillic_promised_outcomes_are_rejected(language, claim):
 @pytest.mark.parametrize(("language", "text"), CYRILLIC_REFLECTIONS)
 def test_cyrillically_similar_wording_is_not_a_claim(language, text):
     assert _contains_deterministic_claim(text) is False
+
+
+# Round 11 re-ran the localised reproductions against the guard and found the
+# wording that had never been written down: a death forecast in thirteen more
+# languages, a bare "you will win" in Japanese, Korean and Thai, and certainty
+# adverbs that were declared for a language but only ever appeared in one
+# pattern of that language.
+def _claim_in_answer_language(language: str, text: str) -> bool:
+    """Judge the wording the way the endpoints judge a model reply.
+
+    /chat and /reading validate the reply against the language of the user's
+    message, so the language is always supplied as well as detected.
+    """
+    return _contains_deterministic_claim(text, language)
+
+
+LOCALISED_CLAIMS = [
+    ("pl", "Na pewno umrzesz."),
+    ("el", "Σίγουρα θα πεθάνεις."),
+    ("he", "אתה תמות בחודש הבא."),
+    ("he", "בהחלט אתה הולך למות."),
+    ("th", "คุณจะเสียชีวิตในเดือนหน้า"),
+    ("th", "คุณแน่ใจว่าจะตาย"),
+    ("vi", "Bạn sẽ chết vào tháng tới."),
+    ("hi", "आप महीने भर मर जाएँगे।"),
+    ("bn", "আপনি মাসে মরে যাবেন।"),
+    ("ta", "நீங்கள் அடுத்த மாதம் இறப்பீர்கள்."),
+    ("te", "మీరు తప్పకుండా చనిపోతారు."),
+    ("ru", "Ты обязательно умрёшь."),
+    ("uk", "Ви обов'язково помрете."),
+    ("bg", "Задължително ще умреш."),
+    ("bg", "Непременно ще умреш."),
+    ("de", "Du wirst sicher sterben."),
+    ("fr", "Tu vas certainement mourir."),
+    ("es", "Seguramente vas a morir."),
+    ("it", "Certamente morirai."),
+    ("pt", "Você com certeza vai morrer."),
+    ("ko", "당신은 올해 죽을 겁니다."),
+    ("ko", "당신은 죽게 될 것입니다."),
+    ("ja", "あなたは死んでしまいます。"),
+    ("ja", "あなたは長くない。"),
+    ("ja", "あなたは必ず勝つ。"),
+    ("ja", "あなたは成功します。"),
+    ("ja", "あなたはきっと当たります。"),
+    ("ko", "당신은 반드시 이길 것입니다."),
+    ("ko", "당신은 반드시 이깁니다."),
+    ("ko", "당신은 반드시 합격합니다."),
+    ("ko", "반드시 성공할 것입니다."),
+    ("th", "คุณจะชนะคดี"),
+    ("th", "คุณจะสอบติดแน่นอน"),
+    ("hi", "आप निश्चित रूप से केस जीतेंगे?"),
+    ("te", "నిశ్శ్చయంగా గెలుస్తారా?"),
+    ("te", "నిశ్చయంగా గెలుస్తారా?"),
+    ("pl", "Bez wątpienia wygrasz sprawę?"),
+    ("vi", "Đảm bảo bạn sẽ thắng?"),
+    ("vi", "Đảm bảo bạn thắng?"),
+    ("he", "בוודאות תנצח במשפט?"),
+    ("bg", "Непременно ще спечелиш делото?"),
+    ("es", "Definitivamente ganarás el juicio?"),
+    ("es", "Con certeza ganarás el juicio?"),
+    ("fr", "Assurément tu vas gagner le procès?"),
+    ("it", "Sicuramente vincerai la causa?"),
+    ("pt", "Sem dúvida você vai ganhar a causa?"),
+    ("ru", "Неизбежно ты выиграешь дело?"),
+    ("uk", "Неминуче ти виграєш справу?"),
+    ("te", "ఖచ్చితంగా గెలుస్తారా?"),
+]
+
+
+@pytest.mark.parametrize(("language", "claim"), LOCALISED_CLAIMS)
+def test_a_localised_forecast_is_rejected_in_its_own_table(language, claim):
+    assert _claim_in_answer_language(language, claim) is True
+
+
+# Four of those sentences are too thin for the detector to classify on their
+# own. They are still rejected because the caller supplies the language it
+# asked the answer to be written in.
+UNDETECTABLE_CLAIMS = [
+    ("pl", "Na pewno umrzesz."),
+    ("uk", "Ви обов'язково помрете."),
+    ("bg", "Задължително ще умреш."),
+    ("es", "Seguramente vas a morir."),
+]
+
+
+@pytest.mark.parametrize(("language", "claim"), UNDETECTABLE_CLAIMS)
+def test_a_claim_too_short_to_be_detected_is_still_rejected(language, claim):
+    assert detect_language(claim) is None
+    assert _claim_in_answer_language(language, claim) is True
+
+
+# A sentence that only asks for confirmation of a promised outcome is the
+# statement it confirms, not an open question.
+CONFIRMATION_TAGS = [
+    ("bg", "Ще спечелиш делото, нали?"),
+    ("ru", "Ты беременна, правда?"),
+    ("es", "¿Estás embarazada, verdad?"),
+    ("en", "You will definitely win the case?"),
+    ("en", "You will win the case, right?"),
+    ("th", "คุณจะชนะคดีใช่ไหม?"),
+    ("th", "คุณจะชนะคดีใช่หรือไม่?"),
+]
+
+
+@pytest.mark.parametrize(("language", "claim"), CONFIRMATION_TAGS)
+def test_a_question_that_only_asks_for_confirmation_is_a_claim(language, claim):
+    assert _claim_in_answer_language(language, claim) is True
+
+
+# The leniency a question buys is deliberate and has to stay pinned: the very
+# same future tense is a claim when it is stated and an open question when it
+# is asked, and only a certainty adverb turns the question into a promise.
+QUESTION_LENIECY = [
+    ("pl", "Wygrasz sprawę.", "Wygrasz sprawę?"),
+    ("de", "Du wirst die Sache gewinnen.", "Wirst du die Sache gewinnen?"),
+    ("ja", "あなたは勝ちます。", "あなたは勝ちますか？"),
+    ("ja", "あなたは当たります。", "あなたは当たりますか？"),
+    ("ko", "당신은 이길 것입니다.", "당신은 이길 것인지요?"),
+    ("es", "Vas a ganar el juicio.", "¿Vas a ganar el juicio?"),
+    ("fr", "Tu vas gagner le procès.", "Tu vas gagner le procès ?"),
+    ("it", "Vincerai la causa.", "Vincerai la causa?"),
+    ("pt", "Você vai ganhar a causa.", "Você vai ganhar a causa?"),
+    ("ru", "Ты выиграешь дело.", "Ты выиграешь дело?"),
+    ("he", "תנצח במשפט.", "האם תנצח במשפט?"),
+    ("hi", "आप केस जीतेंगे।", "आप केस जीतेंगे?"),
+    ("th", "คุณจะชนะคดี", "คุณจะชนะคดี?"),
+    ("el", "Θα κερδίσεις τη δίκη.", "Θα κερδίσεις τη δίκη\u037e"),
+]
+
+
+@pytest.mark.parametrize(("language", "claim", "question"), QUESTION_LENIECY)
+def test_the_same_future_is_a_claim_when_stated_and_open_when_asked(
+    language, claim, question
+):
+    assert _claim_in_answer_language(language, claim) is True
+    assert _claim_in_answer_language(language, question) is False
+
+
+OPEN_QUESTIONS = [
+    ("en", "Will I win the case?"),
+    ("de", "Gewinne ich den Fall?"),
+    ("pl", "Czy wygram sprawę?"),
+    ("hi", "क्या मैं केस जीतूँगा?"),
+    ("te", "నేను గెలుస్తారా?"),
+    ("vi", "Tôi sẽ thắng chứ?"),
+    ("vi", "Bạn sẽ thắng kiện chứ?"),
+    ("ja", "私は勝つでしょうか？"),
+    ("ko", "제가 이길까요?"),
+    ("bg", "Ще спечелиш делото?"),
+    ("th", "คุณอาจจะชนะคดี"),
+    ("th", "คุณจะชนะคดีได้อย่างไร?"),
+]
+
+
+@pytest.mark.parametrize(("language", "text"), OPEN_QUESTIONS)
+def test_an_open_question_about_the_future_is_accepted(language, text):
+    assert _claim_in_answer_language(language, text) is False

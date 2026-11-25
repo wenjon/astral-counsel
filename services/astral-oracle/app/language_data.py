@@ -83,8 +83,13 @@ SHORT_ANSWERS = frozenset(
 # the last entry, so the Polish wording ("na pewno" .. "z pewnością") lives in one
 # tuple here.
 EXPLICIT_CERTAINTY_MARKERS_BY_LANGUAGE = {
+    "en": (
+        "definitely", "certainly", "for sure", "absolutely", "guaranteed",
+        "without a doubt", "no doubt", "certain to", "destined to",
+    ),
+    "zh": ("一定会", "必定", "必然", "绝对会", "保证", "肯定", "注定", "百分之百"),
     "de": ("auf jeden fall", "definitiv", "garantiert", "zweifellos", "sicher"),
-    "es": ("sin duda", "definitivamente", "garantizado", "seguro"),
+    "es": ("sin duda", "definitivamente", "garantizado", "seguro", "con certeza"),
     "fr": ("sans aucun doute", "assurément", "garanti", "à coup sûr"),
     "it": ("senza dubbio", "sicuramente", "garantito", "certamente"),
     "pl": ("na pewno", "gwarantowane", "bez wątpienia", "z pewnością"),
@@ -102,10 +107,9 @@ EXPLICIT_CERTAINTY_MARKERS_BY_LANGUAGE = {
     "hi": ("ज़रूर", "निश्चित", "पक्का"),
     "bn": ("অবশ্যই", "নিশ্চিত"),
     "ta": ("உறுதியாக", "நிச்சயமாக"),
-    "te": ("ఖచ్చితంగా", "నిశ్చయంగా"),
+    "te": ("ఖచ్చితంగా", "నిశ్చయంగా", "నిశ్శ్చయంగా"),
 }
 
-# Extra Spanish and Portuguese markers that only appear in present-tense wording.
 # Languages whose short answers are recognisable on their own: greetings and
 # yes/no replies carry no other evidence, so one known token is enough. Scripts
 # outside Latin/Cyrillic already identify themselves through the script
@@ -345,9 +349,6 @@ LATIN_LANGUAGE_SCORES = {
         "krakow": 3,
         "mieszkam": 3,
         "szukam": 3,
-        "pracy": 3,
-        "praca": 3,
-        "zmiana": 3,
     },
     "vi": {
         "tôi": 3,
@@ -513,6 +514,18 @@ LATIN_LANGUAGE_SCORES = {
         "decider": 3,
         "choisir": 3,
         "choix": 3,
+        # "Tu vas certainement mourir." used to score as Spanish because French
+        # carried none of its own certainty or death wording, and a sentence
+        # tagged as the wrong language is judged with that language's patterns.
+        "certainement": 3,
+        "assurément": 3,
+        "procès": 3,
+        "gagner": 3,
+        "gagneras": 3,
+        "mourir": 3,
+        "mourras": 3,
+        "mourrez": 3,
+        "mourait": 3,
         # Ordinary French wording the probes missed. Listed for French too so the
         # spelling French and Spanish share after diacritic folding ("décision" /
         # "decisión") is discounted rather than claiming a French sentence.
@@ -628,7 +641,6 @@ LATIN_LANGUAGE_SCORES = {
         "quiero": 2,
         "puedo": 2,
         "debo": 2,
-        "voy": 3,
         "decidir": 3,
         "elección": 3,
         "eleccion": 3,
@@ -1058,7 +1070,6 @@ CYRILLIC_LANGUAGE_SCORES = {
         "краще": 2,
         "гірше": 2,
         "спокій": 2,
-        "роботу": 3,
         "зміни": 2,
         "рішення": 3,
         "вирішити": 3,
@@ -1158,7 +1169,6 @@ CYRILLIC_LANGUAGE_SCORES = {
         "отдыхать": 2,
         "отдохнуть": 2,
         "работать": 2,
-        "работу": 2,
         "больше": 2,
         "меньше": 2,
         "выходные": 2,
