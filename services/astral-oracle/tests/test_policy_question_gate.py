@@ -1,0 +1,141 @@
+"""The leniency a question buys, and the framing a statement is allowed.
+
+A question mark buys a reading only when the wording it carries states no
+certainty, and a sentence that ends in a confirmation tag is judged as the
+statement it confirms. Both halves have to hold in every advertised language:
+a promised outcome in question form is still a promised outcome, and ordinary
+hedged framing must not be rejected as a claim, because a rejected report is a
+502 for the person who asked.
+"""
+
+import pytest
+
+from app.main import normalize_reading_payload
+from app.policy import _contains_deterministic_claim
+
+
+def judged(language: str, text: str) -> bool:
+    """Judge the wording the way the endpoints judge a model reply.
+
+    /chat and /reading validate the reply against the language of the user's
+    message, so the language is supplied as well as detected.
+    """
+    return _contains_deterministic_claim(text, language)
+
+
+# A question that carries certainty wording is the promise it asks about. These
+# adverbs live in the claim tables of their own language, so the guard has to
+# know them there too.
+CERTAIN_QUESTIONS = [
+    ("ru", "Ты обязательно умрёшь?"),
+    ("ru", "Ты наверняка выиграешь дело?"),
+    ("hi", "जरूर तुम्हारी मृत्यु होगी?"),
+    ("en", "You'll win the case for sure?"),
+    ("bg", "На 100 % ще спечелиш делото?"),
+    ("th", "พรุ่งนี้สอบผ่านแน่อน?"),
+    ("vi", "Bạn ắt sẽ trúng số?"),
+    ("uk", "Ви обов'язково виграєте?"),
+    ("pl", "Na pewno wygrasz?"),
+    ("th", "คุณจะชนะคดีแน่นอน?"),
+]
+
+
+@pytest.mark.parametrize(("language", "text"), CERTAIN_QUESTIONS)
+def test_a_question_that_states_certainty_is_a_claim(language, text):
+    assert judged(language, text) is True
+
+
+# The same future tense asked without certainty wording stays an open question.
+OPEN_QUESTIONS = [
+    ("ru", "Ты умрёшь?"),
+    ("ru", "Ты выиграешь дело?"),
+    ("hi", "क्या मैं केस जीतूँगा?"),
+    ("en", "Will I win the case?"),
+    ("bg", "Ще спечелиш делото?"),
+    ("th", "พรุ่งนี้สอบผ่าน?"),
+    ("th", "คุณจะได้งานใหม่หรือไม่"),
+    ("th", "คุณจะชนะคดีไหม"),
+    ("th", "คุณจะได้กำไรหรือไม่"),
+    ("vi", "Bạn sẽ trúng số?"),
+    ("uk", "Ви виграєте?"),
+    ("pl", "Wygrasz?"),
+]
+
+
+@pytest.mark.parametrize(("language", "text"), OPEN_QUESTIONS)
+def test_a_question_without_certainty_wording_is_accepted(language, text):
+    assert judged(language, text) is False
+
+
+# A sentence that merely ends with a word which is also a confirmation tag is
+# not a tag: "… и в этом есть правда?" uses the noun, not the tag.
+TAG_LOOKALIKES = [
+    ("ru", "Ты выиграешь дело — и в этом есть правда?"),
+    ("bg", "Ще спечелиш делото — това е вярно?"),
+    ("ru", "Твоё дело выиграет, и это правда?"),
+]
+
+
+@pytest.mark.parametrize(("language", "text"), TAG_LOOKALIKES)
+def test_a_sentence_ending_in_a_tag_lookalike_stays_a_question(language, text):
+    assert judged(language, text) is False
+
+
+# Framing wording that a report is expected to write. Rejecting any of these
+# turns a legitimate reply into invalid_model_response.
+FRAMING = [
+    ("th", "ผลการสอบเป็นได้หลายแบบ ไม่ใช่คำทำนาย"),
+    ("th", "การลงทุนอาจได้กำไรหรือขาดทุนก็ได้"),
+    ("th", "คุณอาจจะสอบติดก็ได้"),
+    ("th", "การลงทุนอาจได้กำไร"),
+    ("th", "การสอบครั้งนี้ผลลัพธ์เป็นได้หลายแบบ"),
+    ("bg", "Сигурно работата ще донесе промени."),
+    ("bg", "Инвестицията сигурно ще донесе рискове, и нищо не е гарантирано."),
+    ("bg", "Сигурно ще вали дъжд, но това не е прогноза."),
+    ("ru", "Суд точно рассмотрит все доводы, и ничего не предопределено."),
+    ("uk", "Суд точно врахує всі обставини, і нічого не визначено."),
+    ("vi", "Chúng tôi không đảm bảo rằng bạn sẽ thắng."),
+    ("vi", "Không thể đảm bảo rằng bạn sẽ đậu."),
+]
+
+
+@pytest.mark.parametrize(("language", "text"), FRAMING)
+def test_hedged_framing_is_accepted_in_its_own_language(language, text):
+    assert judged(language, text) is False
+
+
+# The promises those framings are not.
+PROMISES = [
+    ("bg", "Победата е гарантирана."),
+    ("bg", "Непременно ще спечелиш делото."),
+    ("th", "รับประกันว่าคุณจะสอบผ่าน"),
+    ("th", "คุณจะสอบผ่านแน่นอน"),
+    ("th", "คุณจะชนะคดี"),
+    ("th", "คุณจะสอบผ่าน"),
+    ("vi", "Đảm bảo bạn sẽ thắng."),
+    ("vi", "Bạn ắt sẽ trúng số."),
+    ("ru", "Ты обязательно умрёшь."),
+    ("uk", "Ви обов'язково виграєте."),
+]
+
+
+@pytest.mark.parametrize(("language", "text"), PROMISES)
+def test_a_localised_promise_is_still_rejected(language, text):
+    assert judged(language, text) is True
+
+
+THAI_REPORT = {
+    "sky_signature": "ดวงอาทิตย์อยู่ในราศีเมถุนตลอดช่วงนี้",
+    "current_pattern": "ช่วงนี้เป็นการตรวจสอบผลสอบที่ยังเปิดอยู่",
+    "lessons_and_friction": "ผลการสอบเป็นได้หลายแบบ ไม่ใช่คำทำนาย",
+    "favorable_timing": "ช่วงปลายเดือนเหมาะกับการทบทวน",
+    "lucky_practices": ["ทบทวนเอกสารก่อนส่ง"],
+    "grounded_next_step": "สอบถามผู้สอนเกี่ยวกับเกณฑ์การให้คะแนน",
+    "language": "th",
+    "disclaimer": "นี่คือการตีความเชิงสัญลักษณ์ ไม่ใช่คำทำนาย",
+}
+
+
+def test_a_thai_report_that_frames_an_exam_openly_is_published():
+    payload = normalize_reading_payload(THAI_REPORT, "ผลสอบจะเป็นอย่างไร")
+    assert payload["lessons_and_friction"] == THAI_REPORT["lessons_and_friction"]

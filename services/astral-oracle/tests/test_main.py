@@ -12,6 +12,7 @@ from app.geocoder import GeocoderError, Place
 from app.model import ModelClient, ModelError
 from app.policy import (
     MODEL_RESPONSE_ERROR_CODE,
+    READING_FIELDS,
     latest_user_content,
     normalize_reading_payload,
     validate_conversation_content,
@@ -73,6 +74,14 @@ def _conversation_is_acceptable(content: str, user_text: str) -> bool:
 
 
 def _report_is_acceptable(payload, user_text: str) -> bool:
+    """Mirror ModelClient._parse_reading, keys included.
+
+    The real client accepts a JSON document that carries exactly the eight
+    report fields and nothing else, so a payload with an extra key is an
+    unusable report there too.
+    """
+    if not isinstance(payload, dict) or set(payload) != set(READING_FIELDS):
+        return False
     try:
         normalize_reading_payload(payload, user_text)
     except ValueError:
@@ -108,7 +117,9 @@ class FakeModelClient:
         if self.chat_error is not None:
             raise self.chat_error
 
-        target = user_text if user_text is not None else ""
+        target = user_text if user_text is not None else (
+            latest_user_content(messages) or ""
+        )
         if _conversation_is_acceptable(self.chat_response, target):
             return self.chat_response
 
@@ -892,6 +903,65 @@ def test_reading_rejects_a_report_from_a_client_that_skipped_validation(
     assert response.json()["code"] == MODEL_RESPONSE_ERROR_CODE
     assert "definitely" not in response.text
     assert len(skipping.reading_calls) == 1
+
+
+def test_reading_reports_a_report_with_extra_fields_as_unusable(client):
+    # A report carrying a field nobody asked for is an unusable model output,
+    # reported as the retryable model error rather than a server error whose
+    # traceback repeats the wording the model produced.
+    skipping = UnvalidatingModelClient(
+        reading_response={
+            **REPORT,
+            "source_url": "https://private-source.example/article",
+            "publisher": "Private Publisher",
+        }
+    )
+    main_module.app.dependency_overrides[
+        main_module.get_model_client
+    ] = lambda: skipping
+    try:
+        response = client.post(
+            "/reading",
+            json={
+                "chart": chart_payload(),
+                "history": [],
+                "messages": [
+                    {"role": "user", "content": "Please summarize this."}
+                ],
+            },
+        )
+    finally:
+        main_module.app.dependency_overrides.clear()
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "code": MODEL_RESPONSE_ERROR_CODE,
+        "message": "The model returned an unusable response.",
+        "retryable": True,
+    }
+    assert "private-source" not in response.text
+    assert "Private Publisher" not in response.text
+
+
+def test_reading_repairs_a_report_that_carries_a_field_nobody_asked_for(
+    client,
+    model_client,
+):
+    # The client mirrors ModelClient here, so an extra field is rejected before
+    # the one repair, and the second unusable report ends the request.
+    model_client.reading_response = {**REPORT, "publisher": "Private Publisher"}
+    response = client.post(
+        "/reading",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [{"role": "user", "content": "Please summarize this."}],
+        },
+    )
+
+    assert response.status_code == 502
+    assert response.json()["code"] == MODEL_RESPONSE_ERROR_CODE
+    assert len(model_client.reading_calls) == 2
 
 
 @pytest.mark.parametrize(

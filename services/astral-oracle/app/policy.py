@@ -355,8 +355,9 @@ _QUESTION_MARKS = ("?", "？", "\u037e", "\u061f")
 
 # "You will win the case, won't you?" is an assertion that only asks for
 # confirmation, so a sentence ending in one of these tags is judged as the
-# statement it confirms. A tag is read from the final clause or from the tail of
-# a sentence that runs straight on, as Thai does.
+# statement it confirms. Thai runs its tag straight onto the sentence. The Thai
+# alternative question หรือไม่ ("or not") is deliberately absent: it asks a
+# question instead of confirming an assertion.
 _CONFIRMATION_TAGS = (
     "нали", "вярно", "правда", "чи не так",
     "verdad", "no te equivocas",
@@ -366,7 +367,7 @@ _CONFIRMATION_TAGS = (
     "vero", "non è vero",
     "né", "não é", "não é verdade",
     "phải không", "vậy chứ",
-    "ใช่หรือไม่", "ใช่ไหม",
+    "ใช่ไหม",
     "σωστά",
     "נכון",
 )
@@ -374,7 +375,18 @@ _CONFIRMATION_TAG_ALTERNATION = "|".join(re.escape(tag) for tag in _CONFIRMATION
 _CONFIRMATION_TAG = re.compile(
     r"^(?:%s)\s*$" % _CONFIRMATION_TAG_ALTERNATION, re.IGNORECASE
 )
-_CONFIRMED_TAGS = tuple(tag.casefold() for tag in _CONFIRMATION_TAGS)
+# Thai is the only advertised language that runs words together, so only its tags
+# may be read as a suffix. Everywhere else a tag has to stand on its own after a
+# separator, which keeps "… и в этом есть правда?" the question it reads as.
+_THAI_CONFIRMED_TAGS = ("ใช่ไหม",)
+_NO_WORD_SEPARATION_LANGUAGES = frozenset({"th"})
+# A confirmation tag can only sit in the piece of sentence that follows the last
+# separator.
+_CONFIRMATION_TAIL_SPLIT = re.compile(r"[,，;؛:：—–]")
+# Thai asks with a final particle rather than a question mark.
+_QUESTION_PARTICLES_BY_LANGUAGE = {
+    "th": ("ไหม", "หรือไม่", "หรือเปล่า", "จริงไหม", "ไหมล่ะ"),
+}
 _CLAUSE_SEPARATOR = re.compile(
     r"[,，、:：–—]|\s+[-–—]\s+|\s+(?:and|so|therefore|thus|hence|but|however|yet|"
     r"nevertheless|nonetheless|puis|donc|pero|por lo tanto|quindi|pertanto|"
@@ -1153,6 +1165,7 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
     hinted = (
         language_hint
         if language_hint in _CERTAINTY_PATTERNS_BY_LANGUAGE
+        or language_hint in _EXPLICIT_CERTAINTY_MARKERS_BY_LANGUAGE
         else None
     )
     if detected is None:
@@ -1169,6 +1182,7 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
         for pattern in _HEDGING_PATTERNS_BY_LANGUAGE.get(language, ())
     )
     claim_patterns = _CERTAINTY_PATTERNS + language_certainty
+    certainty_probe = _certainty_probe(consulted)
     for sentence in _SENTENCE_BOUNDARY.split(normalized):
         sentence = sentence.strip()
         if not sentence:
@@ -1177,9 +1191,11 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
         # every claim pattern: "Wygrasz sprawę?" and "Na pewno wygrasz sprawę?"
         # are the same future tense, and only the second one promises the win.
         # A sentence that ends in a confirmation tag is an assertion, and a
-        # pattern that matched only a plain future branch states no certainty in
-        # the fragment it matched, so it does not count either.
-        gated = sentence.endswith(_QUESTION_MARKS) and not _asks_for_confirmation(sentence)
+        # pattern that fired on a plain future branch states no certainty in the
+        # clause it matched, so neither counts as a claim.
+        gated = _is_question_sentence(
+            sentence, consulted
+        ) and not _asks_for_confirmation(sentence, consulted)
         for clause in _clauses(sentence):
             hedged = _clause_hedge_spans(clause, language_hedges)
             reversals = [
@@ -1189,7 +1205,7 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
             ]
             for pattern in claim_patterns:
                 for match in pattern.finditer(clause):
-                    if gated and not _states_certainty(match.group(0)):
+                    if gated and not _states_certainty(clause, certainty_probe):
                         continue
                     if _reflective_masking(clause, match):
                         continue
@@ -1199,37 +1215,93 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
     return False
 
 
-def _asks_for_confirmation(sentence: str) -> bool:
+def _is_question_sentence(sentence: str, languages) -> bool:
+    """True when the sentence asks, including the languages that ask with a
+    final particle instead of a question mark."""
+    if sentence.endswith(_QUESTION_MARKS):
+        return True
+    stripped = sentence.rstrip("".join(_QUESTION_MARKS)).rstrip()
+    for language in languages:
+        for particle in _QUESTION_PARTICLES_BY_LANGUAGE.get(language, ()):
+            if stripped.endswith(particle):
+                return True
+    return False
+
+
+def _asks_for_confirmation(sentence: str, languages) -> bool:
     """True when the sentence ends in a tag that only asks for confirmation.
 
-    The tag may sit in its own clause ("... делото, нали?") or run straight on
-    ("ชนะคดีใช่หรือไม่"), so both the final clause and the sentence tail are
-    tested.
+    A tag stands on its own after a comma, semicolon or dash: "… делото, нали?".
+    A tag that is only the last word of a longer clause ("… и в этом есть
+    правда?") is the noun or adjective it looks like, and the sentence stays a
+    question. Thai runs its tag straight onto the sentence, so there the whole
+    sentence tail is tested.
     """
-    clauses = _clauses(sentence)
-    tails = [clauses[-1]] if clauses else []
-    tails.append(sentence)
+    tails = [part for part in _CONFIRMATION_TAIL_SPLIT.split(sentence) if part]
     for tail in tails:
-        tail = tail.strip().strip("".join(_QUESTION_MARKS)).strip()
-        if not tail:
-            continue
-        if _CONFIRMATION_TAG.match(tail):
+        folded = tail.strip().strip("".join(_QUESTION_MARKS)).strip().casefold()
+        if folded and _CONFIRMATION_TAG.match(folded):
             return True
-        folded = tail.casefold()
-        if any(folded.endswith(tag) for tag in _CONFIRMED_TAGS):
+    if set(languages) & _NO_WORD_SEPARATION_LANGUAGES:
+        folded = sentence.strip().strip("".join(_QUESTION_MARKS)).strip().casefold()
+        if any(folded.endswith(tag) for tag in _THAI_CONFIRMED_TAGS):
             return True
     return False
 
 
-def _states_certainty(fragment: str) -> bool:
-    """True when the matched wording itself names absolute certainty.
+# Latin, Cyrillic and Greek markers are separated by spaces, so a marker only
+# counts as a whole word: "sicher" is not inside "unsicher", "garanti" is not
+# inside "garantie", and "seguro" is not inside "inseguro". Scripts that run
+# words together are matched as they are written.
+_ALPHABETIC_MARKER = re.compile(
+    r"[A-Za-z\u00c0-\u024f\u0400-\u04ff\u0370-\u03ff0-9%]"
+)
+_UNIVERSAL_CERTAINTY_MARKERS = ("100 %", "100%", "100\u00a0%")
+_CERTAINTY_PROBE_CACHE: dict = {}
 
-    Some language patterns carry a plain future tense next to a certainty
-    adverb. In a question sentence only the certainty branch may fire, so the
-    matched fragment, not the whole pattern, is tested for certainty wording.
+
+def _certainty_probe(languages):
+    """One alternation of the certainty wording of the consulted languages."""
+    key = tuple(languages)
+    if key in _CERTAINTY_PROBE_CACHE:
+        return _CERTAINTY_PROBE_CACHE[key]
+    markers = set(_UNIVERSAL_CERTAINTY_MARKERS)
+    for language in languages:
+        markers.update(_EXPLICIT_CERTAINTY_MARKERS_BY_LANGUAGE.get(language, ()))
+    bounded = sorted(
+        (marker for marker in markers if _ALPHABETIC_MARKER.match(marker)),
+        key=len,
+        reverse=True,
+    )
+    plain = sorted(
+        (marker for marker in markers if not _ALPHABETIC_MARKER.match(marker)),
+        key=len,
+        reverse=True,
+    )
+    parts = []
+    if bounded:
+        parts.append(
+            r"(?<![\w\u0300-\u036f])(?:%s)(?![\w\u0300-\u036f])"
+            % "|".join(re.escape(marker) for marker in bounded)
+        )
+    if plain:
+        parts.append("(?:%s)" % "|".join(re.escape(marker) for marker in plain))
+    probe = re.compile("|".join(parts), re.IGNORECASE) if parts else None
+    _CERTAINTY_PROBE_CACHE[key] = probe
+    return probe
+
+
+def _states_certainty(clause: str, probe) -> bool:
+    """True when the clause that carries a match also states absolute certainty.
+
+    A language pattern may have fired on the plain future branch of a question.
+    The clause is read with the certainty wording of the languages it is being
+    judged in, so "Wygrasz sprawę?" stays open while "Na pewno wygrasz sprawę?"
+    does not, whichever branch of the pattern matched.
     """
-    folded = fragment.casefold()
-    return any(marker in folded for marker in _EXPLICIT_CERTAINTY_SOURCES)
+    if probe is None:
+        return False
+    return probe.search(clause) is not None
 
 
 _REFLECTIVE_MASKS = (
@@ -1307,15 +1379,13 @@ _CERTAINTY_PATTERNS_BY_LANGUAGE = _compile_language_patterns(
 )
 _HEDGING_PATTERNS_BY_LANGUAGE = _compile_language_patterns(HEDGE_PATTERNS_BY_LANGUAGE)
 
-# The wordings that state certainty outright. A question sentence is only a
-# claim when the fragment it matched contains one of them, so every declared
+# The wordings that state certainty outright, kept per language because a reply
+# is read with the certainty vocabulary of the language it was asked in. Every
 # marker has to appear in real wording somewhere in the tables above.
-_EXPLICIT_CERTAINTY_SOURCES = frozenset(
-    marker.casefold()
-    for markers in _EXPLICIT_CERTAINTY_MARKERS_BY_LANGUAGE.values()
-    for marker in markers
-)
-del _EXPLICIT_CERTAINTY_MARKERS_BY_LANGUAGE
+_EXPLICIT_CERTAINTY_MARKERS_BY_LANGUAGE = {
+    language: tuple(marker.casefold() for marker in markers)
+    for language, markers in _EXPLICIT_CERTAINTY_MARKERS_BY_LANGUAGE.items()
+}
 
 
 def _claim_is_hedged(start: int, hedged: list, reversals: list, clause: str) -> bool:

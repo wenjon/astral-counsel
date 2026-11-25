@@ -159,9 +159,13 @@ async def reading(
     result = await model_client.reading(messages)
     try:
         result = normalize_reading_payload(result, user_text)
-    except ValueError:
+        reading = ReadingResult(**result)
+    except (ValueError, ValidationError):
+        # A report the schema cannot carry is an unusable model output, and is
+        # reported as one: retryable, and never a server error whose traceback
+        # repeats the text the model produced.
         raise ModelError(MODEL_RESPONSE_ERROR_CODE, True) from None
-    return ReadingResult(**result)
+    return reading
 
 
 @app.exception_handler(GeocoderError)

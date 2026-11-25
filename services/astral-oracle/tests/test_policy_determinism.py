@@ -347,7 +347,6 @@ CONFIRMATION_TAGS = [
     ("en", "You will definitely win the case?"),
     ("en", "You will win the case, right?"),
     ("th", "คุณจะชนะคดีใช่ไหม?"),
-    ("th", "คุณจะชนะคดีใช่หรือไม่?"),
 ]
 
 
@@ -398,6 +397,9 @@ OPEN_QUESTIONS = [
     ("bg", "Ще спечелиш делото?"),
     ("th", "คุณอาจจะชนะคดี"),
     ("th", "คุณจะชนะคดีได้อย่างไร?"),
+    # Thai asks an alternative question with หรือไม่, which confirms nothing.
+    ("th", "คุณจะชนะคดีใช่หรือไม่?"),
+    ("th", "คุณจะได้งานใหม่หรือไม่"),
 ]
 
 

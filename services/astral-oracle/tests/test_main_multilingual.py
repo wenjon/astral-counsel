@@ -5,6 +5,7 @@ import app.main as main_module
 from app.model import ModelError
 from app.policy import (
     MODEL_RESPONSE_ERROR_CODE,
+    READING_FIELDS,
     latest_user_content,
     normalize_reading_payload,
     validate_conversation_content,
@@ -104,6 +105,13 @@ def _conversation_is_acceptable(content: str, user_text: str) -> bool:
 
 
 def _report_is_acceptable(payload, user_text: str) -> bool:
+    """Mirror ModelClient._parse_reading, keys included.
+
+    The real client accepts a JSON document carrying exactly the eight report
+    fields, so a payload with an extra key is unusable there too.
+    """
+    if not isinstance(payload, dict) or set(payload) != set(READING_FIELDS):
+        return False
     try:
         normalize_reading_payload(payload, user_text)
     except ValueError:
@@ -133,7 +141,9 @@ class FakeModelClient:
     async def chat(self, messages, user_text=None):
         self.chat_calls.append(messages)
 
-        target = user_text if user_text is not None else ""
+        target = user_text if user_text is not None else (
+            latest_user_content(messages) or ""
+        )
         if _conversation_is_acceptable(self.chat_response, target):
             return self.chat_response
 
