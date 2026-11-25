@@ -161,10 +161,10 @@ class ModelClient:
             envelope = response.json()
             content = envelope["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError, ValueError):
-            raise ModelError("invalid_model_response", True) from None
+            raise ModelError(MODEL_RESPONSE_ERROR_CODE, True) from None
 
         if not isinstance(content, str) or not content.strip():
-            raise ModelError("invalid_model_response", True)
+            raise ModelError(MODEL_RESPONSE_ERROR_CODE, True)
         return content
 
 

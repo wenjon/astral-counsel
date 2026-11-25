@@ -10,6 +10,7 @@ from app.chart import ChartError, compute_chart
 from app.geocoder import GeocoderError, Place, resolve_city
 from app.model import ModelClient, ModelError
 from app.policy import (
+    MODEL_RESPONSE_ERROR_CODE,
     latest_user_content,
     normalize_reading_payload,
     safety_guidance_for_text,
@@ -43,7 +44,6 @@ ERROR_MESSAGES = {
     "model_unavailable": "The model is temporarily unavailable.",
     "model_timeout": "The model request timed out.",
     "model_request_failed": "The model rejected the request.",
-    "invalid_model_json": "The model returned an invalid report.",
     "invalid_model_response": "The model returned an unusable response.",
     "internal_error": "The service could not complete the request.",
     "not_found": "The requested endpoint was not found.",
@@ -62,7 +62,6 @@ ERROR_STATUS = {
     "model_unavailable": 503,
     "model_timeout": 504,
     "model_request_failed": 502,
-    "invalid_model_json": 502,
     "invalid_model_response": 502,
 }
 
@@ -148,7 +147,7 @@ async def reading(
     ]
     user_text = latest_user_content(conversation)
     if user_text is None:
-        raise ModelError("invalid_model_response", True)
+        raise ModelError(MODEL_RESPONSE_ERROR_CODE, True)
 
     safety = safety_guidance_for_text(user_text)
     if safety is not None:
@@ -166,7 +165,7 @@ async def reading(
     try:
         result = normalize_reading_payload(result, user_text)
     except ValueError:
-        raise ModelError("invalid_model_response", True) from None
+        raise ModelError(MODEL_RESPONSE_ERROR_CODE, True) from None
     return ReadingResult(**result)
 
 

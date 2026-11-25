@@ -2,6 +2,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app.main as main_module
+from app.model import ModelError
+from app.policy import MODEL_RESPONSE_ERROR_CODE, validate_conversation_content
 from app.safety_data import SAFETY_GUIDANCE, SAFETY_PAYLOAD_LABELS
 
 
@@ -88,16 +90,48 @@ def chart_payload():
     }
 
 
+def _conversation_is_acceptable(content: str, user_text: str) -> bool:
+    try:
+        validate_conversation_content(content, user_text)
+    except ValueError:
+        return False
+    return True
+
+
 class FakeModelClient:
+    """Stand-in that validates replies the way ModelClient does.
+
+    ModelClient checks the reply, spends its one repair attempt, and raises
+    ModelError(invalid_model_response) when the second reply is still unusable.
+    The fake follows the same order so endpoint tests see the real status code
+    instead of a pass-through.
+    """
+
     def __init__(self):
         self.chat_calls = []
         self.reading_calls = []
         self.chat_response = "What part of this decision feels least reversible?"
+        self.repair_response = None
         self.reading_response = SPANISH_REPORT
 
     async def chat(self, messages, user_text=None):
         self.chat_calls.append(messages)
-        return self.chat_response
+
+        target = user_text if user_text is not None else ""
+        if _conversation_is_acceptable(self.chat_response, target):
+            return self.chat_response
+
+        repaired = (
+            self.chat_response
+            if self.repair_response is None
+            else self.repair_response
+        )
+        self.chat_calls.append(
+            [*messages, {"role": "developer", "content": "repair the reply"}]
+        )
+        if not _conversation_is_acceptable(repaired, target):
+            raise ModelError(MODEL_RESPONSE_ERROR_CODE, True)
+        return repaired
 
     async def reading(self, messages):
         self.reading_calls.append(messages)
@@ -315,16 +349,19 @@ def test_report_with_source_metadata_is_rejected(client, model_client, leaked_re
 
 
 def test_chat_reply_with_source_metadata_is_rejected(client, model_client):
-    # A fake client returns its canned reply before validation, so the
-    # endpoint is a pass-through; the rejection itself lives in ModelClient.
+    # The fake validates like ModelClient, so a reply that leaks a source is
+    # rejected at the endpoint after the single repair attempt, and the leaked
+    # text never reaches the browser.
     model_client.chat_response = (
         "Per cafeastrology.com, Mercury is a review window. What feels urgent?"
     )
     response = _post(client, "/chat", "Estoy considerando un cambio de carrera.")
 
-    assert response.status_code == 200
-    assert "cafeastrology.com" in response.text
-    assert len(model_client.chat_calls) == 1
+    assert response.status_code == 502
+    assert response.json()["code"] == MODEL_RESPONSE_ERROR_CODE
+    assert response.json()["retryable"] is True
+    assert "cafeastrology.com" not in response.text
+    assert len(model_client.chat_calls) == 2
 
 
 @pytest.mark.parametrize(

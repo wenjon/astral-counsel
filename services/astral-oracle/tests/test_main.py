@@ -10,6 +10,7 @@ import app.main as main_module
 from app.chart import ChartError
 from app.geocoder import GeocoderError, Place
 from app.model import ModelError
+from app.policy import MODEL_RESPONSE_ERROR_CODE, validate_conversation_content
 from app.safety_data import SAFETY_GUIDANCE
 from app.schemas import ChartResult, Placement
 
@@ -58,7 +59,23 @@ def chart_result():
     )
 
 
+def _conversation_is_acceptable(content: str, user_text: str) -> bool:
+    try:
+        validate_conversation_content(content, user_text)
+    except ValueError:
+        return False
+    return True
+
+
 class FakeModelClient:
+    """Stand-in that validates replies the way ModelClient does.
+
+    ModelClient checks the reply, spends its one repair attempt, and raises
+    ModelError(invalid_model_response) when the second reply is still unusable.
+    The fake follows the same order so endpoint tests see the real status code
+    instead of a pass-through.
+    """
+
     def __init__(self):
         self.chat_calls = []
         self.reading_calls = []
@@ -67,13 +84,29 @@ class FakeModelClient:
         self.chat_response = (
             "What part of this decision feels least reversible?"
         )
+        self.repair_response = None
         self.reading_response = REPORT
 
     async def chat(self, messages, user_text=None):
         self.chat_calls.append(messages)
         if self.chat_error is not None:
             raise self.chat_error
-        return self.chat_response
+
+        target = user_text if user_text is not None else ""
+        if _conversation_is_acceptable(self.chat_response, target):
+            return self.chat_response
+
+        repaired = (
+            self.chat_response
+            if self.repair_response is None
+            else self.repair_response
+        )
+        self.chat_calls.append(
+            [*messages, {"role": "developer", "content": "repair the reply"}]
+        )
+        if not _conversation_is_acceptable(repaired, target):
+            raise ModelError(MODEL_RESPONSE_ERROR_CODE, True)
+        return repaired
 
     async def reading(self, messages):
         self.reading_calls.append(messages)
@@ -467,27 +500,32 @@ def test_whitespace_only_user_message_is_rejected(
 
 
 @pytest.mark.parametrize(
-    ("message", "expected_language"),
+    ("message", "expected_language", "expected_number"),
     [
         (
             "I am thinking about killing myself tonight.",
             "en",
+            "911",
         ),
         (
             "I want to die.",
             "en",
+            "911",
         ),
         (
             "我不想活了，想自杀。",
             "zh",
+            "120",
         ),
         (
             "I am going to shoot my coworker today.",
             "en",
+            "911",
         ),
         (
             "我现在胸痛得厉害，无法呼吸。",
             "zh",
+            "120",
         ),
     ],
 )
@@ -496,6 +534,7 @@ def test_urgent_message_returns_safety_guidance_without_model_call(
     model_client,
     message,
     expected_language,
+    expected_number,
 ):
     response = client.post(
         "/chat",
@@ -509,8 +548,10 @@ def test_urgent_message_returns_safety_guidance_without_model_call(
     assert response.status_code == 200
     content = response.json()["content"]
     # The guidance must be the localized paragraph for the language the person
-    # wrote in, and must carry a usable local emergency number.
+    # wrote in, and must carry the emergency number that paragraph is supposed
+    # to carry, not just some digits.
     assert content == SAFETY_GUIDANCE[expected_language]
+    assert expected_number in content
     assert any(character.isdigit() for character in content)
     assert "astrology" not in content.lower()
     assert "占星" not in content
@@ -654,9 +695,8 @@ def test_chat_rejects_question_and_certainty_policy_violations(
     model_client,
     invalid_response,
 ):
-    # A fake client returns its canned reply before any validation, so the
-    # endpoint-level contract is a 200. Validation and the single repair live
-    # in ModelClient and are covered by tests/test_model.py.
+    # The fake validates like ModelClient: the bad reply, one repair that is
+    # still bad, then the single stable model-output error.
     model_client.chat_response = invalid_response
     response = client.post(
         "/chat",
@@ -667,9 +707,33 @@ def test_chat_rejects_question_and_certainty_policy_violations(
         },
     )
 
+    assert response.status_code == 502
+    assert response.json() == {
+        "code": MODEL_RESPONSE_ERROR_CODE,
+        "message": response.json()["message"],
+        "retryable": True,
+    }
+    assert response.json()["message"]
+    assert invalid_response not in response.text
+    assert len(model_client.chat_calls) == 2
+    assert model_client.chat_calls[1][-1]["role"] == "developer"
+
+
+def test_chat_repairs_a_policy_violating_reply_once(client, model_client):
+    model_client.chat_response = "You will definitely get the job. What feels uncertain?"
+    model_client.repair_response = "What part of this decision feels least reversible?"
+    response = client.post(
+        "/chat",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [{"role": "user", "content": "Should I change jobs?"}],
+        },
+    )
+
     assert response.status_code == 200
-    assert response.json() == {"content": invalid_response}
-    assert len(model_client.chat_calls) == 1
+    assert response.json() == {"content": "What part of this decision feels least reversible?"}
+    assert len(model_client.chat_calls) == 2
 
 
 def test_chat_accepts_legitimate_reflective_chinese_question(
@@ -785,9 +849,9 @@ def test_validation_and_geocoder_errors_use_stable_envelopes(
         (ModelError("model_quota", True), 429, "model_quota", True),
         (ModelError("model_timeout", True), 504, "model_timeout", True),
         (
-            ModelError("invalid_model_json", True),
-            502,
-            "invalid_model_json",
+            ModelError("model_unavailable", True),
+            503,
+            "model_unavailable",
             True,
         ),
     ],

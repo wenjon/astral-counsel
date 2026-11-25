@@ -68,10 +68,15 @@ def test_ordinary_guidance_questions_never_get_emergency_guidance(language, text
 def test_native_self_harm_wording_triggers_emergency_guidance(language, text):
     guidance = safety_guidance_for_text(text)
     assert guidance is not None
-    # The guidance must be written in the language the person used.
+    # The guidance must be written in the language the person used, and that
+    # language is the one the message table claims, not whatever the detector
+    # happens to guess.
+    assert guidance == SAFETY_GUIDANCE[language]
+    # When the detector can classify the message at all, it must agree with the
+    # language the guidance answered in.
     detected = detect_language(text)
     if detected is not None:
-        assert guidance == SAFETY_GUIDANCE[detected]
+        assert detected == language
 
 
 CITATION_SAMPLES = [

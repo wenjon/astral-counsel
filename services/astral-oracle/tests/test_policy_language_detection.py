@@ -196,3 +196,41 @@ def test_weak_evidence_never_maps_foreign_text_to_supported_language(
 def test_short_greetings_are_detectable(text, expected):
     assert detect_language(text) == expected
 
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        # Ordinary everyday messages in the languages whose lexicons were too
+        # thin: plain statements about food, weather, walking, rest, work and a
+        # relationship carry no guidance vocabulary, so each one used to return
+        # None and a correct multilingual report was rejected as a mismatch.
+        ("Quiero aprender a cocinar paella en casa.", "es"),
+        ("Mañana quiero hablar con mi jefe sobre el nuevo proyecto.", "es"),
+        ("Tengo muchas dudas sobre mi relación.", "es"),
+        ("¿Cuándo es buen momento para viajar con la familia?", "es"),
+        ("Mi piace molto la pasta con pomodoro fresco.", "it"),
+        ("Oggi il tempo è brutto, preferisco restare a casa.", "it"),
+        ("Vorrei capire quando è il momento giusto per cambiare città.", "it"),
+        ("Non ho voglia di litigare con il mio partner.", "it"),
+        ("Сегодня погода очень хорошая, я гуляю в парке.", "ru"),
+        ("Мне нужно принять решение о работе.", "ru"),
+        ("Когда мне лучше сменить работу и отдохнуть?", "ru"),
+        ("Я хочу больше отдыхать и меньше работать.", "ru"),
+        ("Мені потрібна допомога з моїм планом.", "uk"),
+        ("Сьогодні дуже холодно, я залишаюся вдома.", "uk"),
+        ("Коли мені краще змінити роботу?", "uk"),
+        ("Хочу більше часу на відпочинок і спокій.", "uk"),
+        ("Hoje faz bom tempo e vou ao parque.", "pt"),
+        ("Estou cansado e preciso descansar um pouco.", "pt"),
+        ("Quero aprender a cozinhar melhor para a família.", "pt"),
+        ("Minha decisão sobre o emprego está me preocupando.", "pt"),
+        ("Hôm nay thời tiết rất đẹp.", "vi"),
+        ("Tôi cần một lời khuyên về công việc tuần này.", "vi"),
+        ("Tuần trước tôi rất lo lắng.", "vi"),
+        ("Nếu thời tiết xấu, tôi nên ở nhà hay đi bộ?", "vi"),
+    ],
+)
+def test_everyday_messages_are_detectable_in_their_own_language(text, expected):
+    assert detect_language(text) == expected
+    assert languages_match(expected, text) is True
+

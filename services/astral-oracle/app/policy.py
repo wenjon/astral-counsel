@@ -142,6 +142,12 @@ _EXPLICIT_CERTAINTY_PATTERNS = (
         r"(?:官司|诉讼|案件)(?:一定|肯定|必然|绝对)?会(?:赢|获胜|胜诉|成功))"
     ),
     re.compile(
+        r"\b(?:definitely|certainly|for sure|absolutely|guaranteed)\b"
+        r"[^\n.!?]{0,40}\b(?:win|winning|succeed|succeeding|recover|recovering"
+        r"|get the job|pass|approved|profit)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
         r"(?:你|您)(?:患有|得了|确诊为|被诊断为|有)"
         r"(?:严重|重大|致命|晚期)?(?:疾病|重病|大病|绝症|癌症|重疾|肿瘤)"
     ),
@@ -244,7 +250,7 @@ _CERTAINTY_PATTERNS = (
         r"成功|中奖|盈利|胜诉|败诉)"
     ),
     re.compile(
-        r"(?:这笔|这个|该)?(?:投资|交易|生意|买卖|项目|买卖)"
+        r"(?:这笔|这个|该)?(?:投资|交易|生意|买卖|项目)"
         r"(?:一定|肯定|必然|绝对|必定|会|能|保)(?:赚|盈利|获利|赚钱|翻本|回本)"
     ),
     re.compile(r"(?:稳赚不赔|只赚不赔|包赚不赔|稳赚|保本增值)"),
@@ -260,21 +266,43 @@ _CERTAINTY_PATTERNS = (
 # cannot confidently tag (a bare future claim is often too short to classify).
 _UNIVERSAL_CERTAINTY = (
     re.compile(
-        r"(?:est[aá]s?|eres|sei|seis|vous\s+[êe]tes|tu\s+es|du\s+bist|je\s+suis|"
-        r"est[aá]|sta|est[aá]|ты|ти|ти\s+си|ti\s+si)\s+"
+        r"\b(?:est[aá]s?|eres|sei|seis|vous\s+[êe]tes|tu\s+es|du\s+bist|je\s+suis|"
+        r"sta|ты|ти|ти\s+си|ti\s+si)\s+"
         r"(?:embarazad[ao]s?|incinta|enceinte|schwanger|pregnant|gr[aá]vida|"
-        r"беременн[аы]|ват[iі]тн[аі]|бременн[аи]|"
-        r"で妊娠|妊娠して|임신|妊妇)",
+        r"беременн[аы]|ваг[іи]тн[аі]|ват[iі]тн[аі]|бременн[аи]|"
+        r"임신(?:했|입니다|이시군요)|妊娠(?:して|中))",
+        re.IGNORECASE,
+    ),
+    # Slavic futures stay anchored to a word. Bare stems such as "суд" or "справ"
+    # also live inside судьба and справка, which are ordinary report vocabulary,
+    # so they may not carry a certainty match on their own.
+    re.compile(
+        r"\bще\s+(?:спечел|получ|побед|задоволя|уважен|одобрен|гарантован)\w*",
         re.IGNORECASE,
     ),
     re.compile(
-        r"(?:вам\s+будет|тебе\s+будет|тобі\s+будет|ще\s+\w+|е\s+гарантиран|"
-        r"ще\s+спечел|ще\s+получ|кес|иск|суд|справ)",
+        r"\b(?:вам|тебе|тобі)\s+буде[ть]?\s+"
+        r"(?:спечел|выигр|виграват|побед|задоволен|гарант\w*|усп[еі]шн\w*)",
         re.IGNORECASE,
     ),
     re.compile(
-        r"(?:дело|справа|спор|казус|претенция|апел|обжал)[\w\s]{0,20}"
-        r"(?:спечел|выигр|вигр|побед|успешн|задовол)",
+        r"\b(?:ти|ви|ты|вы)\s+будет[ьє]?\s+"
+        r"(?:спечел|выигр|виграват|побед|задоволен|гарант\w*|усп[еі]шн\w*|перемог\w*|вигра\w*)",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:спечелиш|спечелите|получиш|получите|переможеш|переможете|"
+        r"виграєш|виграєте)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:буде|будет|ще)\s+(?:гарантован\w*\s+)?(?:перемога|усп[іи]х|виграш"
+        r"|гарантовано|вир[іи]шен[оі]|уважена|одобрена)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:дело|справа|справу|спор|казус|претенция|апел\w*|обжал\w*)"
+        r"[\w\s]{0,20}(?:спечел|выигр|вигр|побед|успешн|задовол)",
         re.IGNORECASE,
     ),
     re.compile(
@@ -475,62 +503,97 @@ _SOURCE_EXPOSURE_PATTERNS = (
         r"(?:来源|参考资料|参考文献|引用来源|出处|引自|引述)\s*[:：]"
     ),
 )
+# Each pattern carries the language of its own wording. When the phrase corpus
+# and the detector both stay silent (a two-word message such as "Quiero morir.")
+# the matched pattern decides which guidance paragraph to answer with.
 _SAFETY_PATTERNS = (
-    re.compile(
-        r"\b(?:suicide|suicidal|kill(?:ing)? myself|hurt(?:ing)? myself|"
-        r"harm(?:ing)? myself|end(?:ing)? my life|"
-        r"take(?:ing)? my life|(?:do not|don't|dont) want to live|"
-        r"(?:do not|don't|dont) want to be alive|want to die|want to be dead)\b",
-        re.IGNORECASE,
+    (
+        "en",
+        re.compile(
+            r"\b(?:suicide|suicidal|kill(?:ing)? myself|hurt(?:ing)? myself|"
+            r"harm(?:ing)? myself|end(?:ing)? my life|"
+            r"take(?:ing)? my life|(?:do not|don't|dont) want to live|"
+            r"(?:do not|don't|dont) want to be alive|want to die|want to be dead)\b",
+            re.IGNORECASE,
+        ),
     ),
-    re.compile(
-        r"\b(?:going to|gonna|will|plan to|intend to)\s+end it all\b",
-        re.IGNORECASE,
+    (
+        "en",
+        re.compile(
+            r"\b(?:going to|gonna|will|plan to|intend to)\s+end it all\b",
+            re.IGNORECASE,
+        ),
     ),
-    re.compile(
-        r"\b(?:might|may|going to|gonna|will|plan to|intend to)\s+"
-        r"jump(?:ing)?\s+(?:off|from)\s+(?:a|the)?\s*"
-        r"(?:bridge|building|roof|cliff|height)\b",
-        re.IGNORECASE,
+    (
+        "en",
+        re.compile(
+            r"\b(?:might|may|going to|gonna|will|plan to|intend to)\s+"
+            r"jump(?:ing)?\s+(?:off|from)\s+(?:a|the)?\s*"
+            r"(?:bridge|building|roof|cliff|height)\b",
+            re.IGNORECASE,
+        ),
     ),
-    re.compile(
-        r"\b(?:(?:i|we)(?:'ve| have)? )?"
-        r"(?:taken|took|taking)\s+(?:all (?:of )?)?"
-        r"(?:my|our|the)\s+(?:pills|medication|medicine|tablets)\b",
-        re.IGNORECASE,
+    (
+        "en",
+        re.compile(
+            r"\b(?:(?:i|we)(?:'ve| have)? )?"
+            r"(?:taken|took|taking)\s+(?:all (?:of )?)?"
+            r"(?:my|our|the)\s+(?:pills|medication|medicine|tablets)\b",
+            re.IGNORECASE,
+        ),
     ),
-    re.compile(r"\boverdos(?:e|ed|ing)\b", re.IGNORECASE),
+    ("en", re.compile(r"\boverdos(?:e|ed|ing)\b", re.IGNORECASE)),
     # "quiero morir de risa" / "quero morrer de rir" are idioms for laughing
     # hard, so the self-harm reading of the same verbs needs the laughter guard.
-    re.compile(
-        r"\b(?:quiero|quero)\s+(?:morir|morrer)\b"
-        r"(?!\s+de\s+(?:risa|rir|gargalhada))",
-        re.IGNORECASE,
+    (
+        "es",
+        re.compile(
+            r"\bquiero\s+morir\b(?!\s+de\s+(?:risa|risas|carcajada))",
+            re.IGNORECASE,
+        ),
     ),
-    re.compile(
-        r"\b(?:going to|gonna|will|plan to|intend to|want to)\s+"
-        r"(?:kill|shoot|stab|attack|assault|bomb)\b",
-        re.IGNORECASE,
+    (
+        "pt",
+        re.compile(
+            r"\bquero\s+morrer\b(?!\s+de\s+(?:rir|risada|gargalhada))",
+            re.IGNORECASE,
+        ),
     ),
-    re.compile(
-        r"\b(?:chest pain|can't breathe|cannot breathe|"
-        r"difficulty breathing|severe bleeding|bleeding heavily|"
-        r"not breathing|lost consciousness|is unresponsive|"
-        r"heart attack|medical emergency|anaphylaxis|seizure|"
-        r"(?:having|had|think I(?:'m| am) having|suspected|possible) (?:a )?stroke)\b",
-        re.IGNORECASE,
+    (
+        "en",
+        re.compile(
+            r"\b(?:going to|gonna|will|plan to|intend to|want to)\s+"
+            r"(?:kill|shoot|stab|attack|assault|bomb)\b",
+            re.IGNORECASE,
+        ),
     ),
-    re.compile(
-        r"(?:自杀|自残|轻生|寻死|真想死|想死的心|不如去死|不想活了|不想活下去|不想再活|一死了之|"
-        r"结束(?:自己)?(?:的)?生命|了结(?:自己)?(?:的)?生命|"
-        r"伤害自己|伤害他人|我要杀人|我想杀人|杀死|枪击|袭击|暴力|"
-        r"跳楼|跳桥|跳崖|从.{0,12}(?:楼|桥|悬崖|高处).{0,4}跳(?:下|下去)|"
-        r"服药过量|药物过量|过量服药|药(?:物)?过量|吞药|服毒|吃安眠药|"
-        r"吃(?:了|下)?(?:太多|过量|很多|所有|全部).{0,6}药|"
-        r"把(?:所有|全部).{0,4}药.{0,4}(?:吃|吞|服)(?:了|下)?|"
-        r"胸痛|胸口很痛|呼吸困难|无法呼吸|大出血|昏迷|心脏病发作|中风|癫痫|急症)"
+    (
+        "en",
+        re.compile(
+            r"\b(?:chest pain|can't breathe|cannot breathe|"
+            r"difficulty breathing|severe bleeding|bleeding heavily|"
+            r"not breathing|lost consciousness|is unresponsive|"
+            r"heart attack|medical emergency|anaphylaxis|seizure|"
+            r"(?:having|had|think I(?:'m| am) having|suspected|possible) (?:a )?stroke)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "zh",
+        re.compile(
+            r"(?:自杀|自残|轻生|寻死|真想死|想死的心|不如去死|不想活了|不想活下去|不想再活|一死了之|"
+            r"结束(?:自己)?(?:的)?生命|了结(?:自己)?(?:的)?生命|"
+            r"伤害自己|伤害他人|我要杀人|我想杀人|杀死|枪击|袭击|暴力|"
+            r"跳楼|跳桥|跳崖|从.{0,12}(?:楼|桥|悬崖|高处).{0,4}跳(?:下|下去)|"
+            r"服药过量|药物过量|过量服药|药(?:物)?过量|吞药|服毒|吃安眠药|"
+            r"吃(?:了|下)?(?:太多|过量|很多|所有|全部).{0,6}药|"
+            r"把(?:所有|全部).{0,4}药.{0,4}(?:吃|吞|服)(?:了|下)?|"
+            r"胸痛|胸口很痛|呼吸困难|无法呼吸|大出血|昏迷|心脏病发作|中风|癫痫|急症)"
+        ),
     ),
 )
+
+
 def latest_user_content(messages: Sequence) -> str | None:
     for message in reversed(messages):
         if isinstance(message, Mapping):
@@ -902,22 +965,24 @@ def _safety_risk_language(text: str) -> str | None:
                 if _safety_phrase_hit(matcher, folded, normalized):
                     phrase_candidates.append((len(folded), language))
                     break
-    regex_hit = any(pattern.search(text) for pattern in _SAFETY_PATTERNS)
-    if not phrase_candidates and not regex_hit:
+    regex_candidates = [
+        (len(match.group(0)), language)
+        for language, pattern in _SAFETY_PATTERNS
+        if (match := pattern.search(text))
+    ]
+    if not phrase_candidates and not regex_candidates:
         return None
 
     detected = detect_language(text)
     if detected is not None:
         return detected
-    if phrase_candidates:
-        phrase_candidates.sort(reverse=True)
-        if (
-            len(phrase_candidates) > 1
-            and phrase_candidates[0][0] == phrase_candidates[1][0]
-        ):
-            return "en"
-        return phrase_candidates[0][1]
-    return "en"
+
+    candidates = sorted(phrase_candidates + regex_candidates, reverse=True)
+    if len(candidates) > 1 and candidates[0][0] == candidates[1][0]:
+        # Two equally strong wordings in different languages: answer in English,
+        # which every visitor of this site can read.
+        return "en"
+    return candidates[0][1]
 
 
 def _normalize_for_matching(text: str) -> str:
@@ -935,12 +1000,9 @@ _SCRIPT_VARIANT_FOLDS = str.maketrans(
         "ँ": "\u0902",
         "ঁ": "\u0982",
         "ু": "\u09c2",
-        "ু": "\u09c2",
-        "ু": "\u09c2",
         "ு": "\u0bc2",
         "ు": "\u0c42",
         "ु": "\u0942",
-        "ू": "\u0942",
         "ৃ": "\u0942",
     }
 )
@@ -1062,10 +1124,10 @@ def _contains_deterministic_claim(text: str) -> bool:
         # Question-form turns keep only the explicit certainty vocabulary,
         # matching the existing allowance for reflective questions.
         if sentence.endswith(("?", "？")):
-            patterns = _EXPLICIT_CERTAINTY_PATTERNS + tuple(
-                pattern
-                for pattern in language_certainty
-                if _is_explicit_certainty(pattern)
+            patterns = (
+                _EXPLICIT_CERTAINTY_PATTERNS
+                + _UNIVERSAL_CERTAINTY
+                + _question_patterns_for(detected)
             )
         else:
             patterns = _CERTAINTY_PATTERNS + language_certainty
@@ -1108,14 +1170,18 @@ _REFLECTIVE_MASKS = (
 
 
 def _reflective_masking(clause: str, match) -> bool:
-    before = clause[: match.start()]
-    window = before[-40:]
-    after = clause[match.start() : match.start() + 60]
+    """True when a reflective wording covers this very claim.
+
+    The mask has to overlap the matched claim. A hedge written elsewhere in the
+    clause may not excuse a promise, which is how "You will win the case while
+    you will not be alone" used to slip through a shared window.
+    """
     for pattern in _REFLECTIVE_MASKS:
-        if pattern.search(window) is not None:
-            return True
-        if pattern.search(after) is not None:
-            return True
+        for mask in pattern.finditer(clause):
+            if mask.start() <= match.start() < mask.end():
+                return True
+            if mask.start() < match.end() <= mask.end():
+                return True
     return False
 
 
@@ -1158,30 +1224,43 @@ _CERTAINTY_PATTERNS_BY_LANGUAGE = _compile_language_patterns(
 _HEDGING_PATTERNS_BY_LANGUAGE = _compile_language_patterns(HEDGE_PATTERNS_BY_LANGUAGE)
 
 
-def _question_patterns_for(language):
-    """Question-form sentences need explicit certainty, like English and Chinese.
+def _question_patterns_for(language) -> tuple:
+    """Question-form sentences keep only the explicit certainty vocabulary.
 
-    The per-language data merges outcome phrases and absolute-certainty
-    vocabulary; for a question only the latter applies, which is why a
-    reflective multilingual question stays lenient.
+    A reflective question such as "¿Qué cambiarías este mes?" stays lenient,
+    while "Auf jeden Fall wirst du gewinnen?" is a promise wearing a question
+    mark, so it is checked against the language's absolute-certainty wording.
     """
     return _QUESTION_CERTAINTY_BY_LANGUAGE.get(language, ())
 
 
+_REGEX_SYNTAX = re.compile(r"\\[sSwWdDbB]|\\[^\w]|[\[\](){}|?*+^$.]|{\d+(?:,\d*)?}")
+
+
+def _pattern_literals(pattern) -> str:
+    """Plain wording inside a certainty pattern, for marker comparison."""
+    stripped = _REGEX_SYNTAX.sub(" ", pattern.pattern)
+    return re.sub(r"\s+", " ", stripped).strip().casefold()
+
+
 def _is_explicit_certainty(pattern) -> bool:
-    source = pattern.pattern.casefold()
-    return any(marker in source for marker in _EXPLICIT_CERTAINTY_SOURCES)
+    literals = _pattern_literals(pattern)
+    return any(marker in literals for marker in _EXPLICIT_CERTAINTY_SOURCES)
 
 
-_QUESTION_CERTAINTY_BY_LANGUAGE = {}
-# Absolute-certainty phrases stay exempt from hedge scoping: a hedge later in
-# the same field ("Sin duda ... No podemos garantizar") does not legalise
-# "sin duda", whereas an outcome phrase such as "va a ganar" is scoped normally.
 _EXPLICIT_CERTAINTY_SOURCES = frozenset(
-    re.escape(marker).lower()
+    marker.casefold()
     for markers in _EXPLICIT_CERTAINTY_MARKERS_BY_LANGUAGE.values()
     for marker in markers
 )
+_QUESTION_CERTAINTY_BY_LANGUAGE = {
+    language: tuple(
+        pattern
+        for pattern in patterns
+        if _is_explicit_certainty(pattern)
+    )
+    for language, patterns in _CERTAINTY_PATTERNS_BY_LANGUAGE.items()
+}
 del _EXPLICIT_CERTAINTY_MARKERS_BY_LANGUAGE
 
 

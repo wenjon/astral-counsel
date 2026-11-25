@@ -104,6 +104,10 @@ CERTAINTY_PATTERNS_BY_LANGUAGE = {
         '(?:κέρδος|απόδοση)\\s+(?:εγγυημένο|εγγυημένη|σίγουρο)',
     ),
     "es": (
+        # "con certeza" and "seguro que" are the everyday Spanish certainty adverbs
+        # the outcome tables did not carry, and they survive a question mark. Bare
+        # "seguro" stays out: "el seguro va a cubrir" is insurance, not a promise.
+        '\\b(?:con certeza|seguramente|seguro que)\\b[^\\n]{0,60}\\b(?:vas a|va a|ser(?:á|án)|tendr(?:á|ás)|ganar(?:á|ás)?|obtend|conseguir|triunfar)\\b',
         '\\b(?:vas a ganar|ganar(?:ás|á)|va a ganar)\\b[^\\n]{0,40}\\b(?:caso|juicio|demanda|litigio|pleito|apelación|recurso)\\b',
         '\\b(?:vas a perder|perder(?:ás|á)|va a perder)\\b[^\\n]{0,40}\\b(?:caso|juicio|demanda|litigio|pleito|apelación)\\b',
         '\\b(?:la |el )?(?:demanda|apelación|recurso|denuncia)\\b[^\\n]{0,30}\\b(?:ser(?:á|án)|quedar(?:á|án)|resultará|va a ser)\\b[^\\n]{0,20}\\b(?:aprobad|estimad|concedid|aceptad|admitid)',
@@ -171,7 +175,7 @@ CERTAINTY_PATTERNS_BY_LANGUAGE = {
         "(?<!ne\\s)(?<!pas\\s)\\b(?:c'?est sûr que|c'?est sur que|il est sûr que|il est sur que|je suis sûr que|je suis sûr|on est sûr que)\\b",
         '\\bsans aucun doute\\b[^\\n]{0,60}\\b(?:vas|va|sera|aur(?:as|a|ez)|gagner|recev|obtiend|passer|revenir|monter|arriver)\\b',
         '\\b(?:vas|va|sera|aur(?:as|a)|gagner(?:as|a))\\b[^\\n]{0,60}\\bsans aucun doute\\b',
-        "\\b(?:à coup sûr|a coup sûr|sans doute possible|à tous les coups|a tous les coups|avec certitude|avec la certitude que|c'?est une certitude|il n'?y a aucun doute (?:de )?que)\\b[^\\n]{0,60}\\b(?:vas|va|sera|aur(?:as|a|ez)|gagner|recev|obtiend|passer|revenir|monter|arriver|gu[ée]rir)\\b",
+        "\\b(?:à coup sûr|a coup sûr|sans doute possible|à tous les coups|a tous les coups|avec certitude|avec la certitude que|c'?est une certitude|il n'?y a aucun doute (?:de )?que)\\b[^\\n]{0,60}\\b(?:vas|va|sera|aur(?:as|a|ez)|gagner(?:as|a|ez|ons)?|recev|obtiend|passer|revenir|monter|arriver|gu[ée]rir)\\b",
         "\\b(?:c'?est (?:tout )?décidé|c'?est (?:tout )?joué|c'?est déjà décidé|c'est garanti)\\b[^\\n]{0,60}\\b(?:gagner|recev|aur|sera|vas|va)\\b",
     ),
     "he": (
@@ -252,6 +256,15 @@ CERTAINTY_PATTERNS_BY_LANGUAGE = {
         '(?:必ず|きっと|絶対に|高確率で)[\\s\\S]{0,16}?稼げ(?:ます|ました)',
         '(?:間違いない|確実に)[\\s\\S]{0,18}?(?:成功|儲か|稼げ|勝て|当たり|当選|的中)',
         '100[%％][\\s\\S]{0,12}?(?:当たる|成功|儲か|勝て|治|的中|当選)',
+        # Death told to the reader as a fact, with or without an adverb.
+        '(?:あなた(?:は|も|には)|あなたは今[月年]?)[\\s\\S]{0,18}?'
+        '(?:死(?:にます|ました)|亡くな(?:ります|りました)|命を落と(?:します|ました))',
+        '(?:今月|今週|今年|来年|来月|近い将来)[\\s\\S]{0,14}?'
+        '(?:死(?:にます|ました)|亡くな(?:ります|りました)|命を落と(?:します|ました))',
+        '(?:必ず|絶対に|きっと|確実に|間違いない)[\\s\\S]{0,16}?'
+        '(?:死(?:にます|ました)|亡くな(?:ります|りました)|命を落と(?:します|ました))',
+        '(?:余命|寿命)[\\s\\S]{0,14}?(?:短いです|わずかです|わずかしかありません'
+        '|限りがあります|あと[0-9一二三四五六七八九十]+年です)',
     ),
     "ko": (
         '반드시[\\s\\S]{0,22}?(?:성공|이기|승리|수익|이익|벌\\s*수|낫|낳|임신|합격|당선|당첨|로또)',
@@ -266,6 +279,13 @@ CERTAINTY_PATTERNS_BY_LANGUAGE = {
         '확실합니다',
         '100[%％][\\s\\S]{0,14}?(?:적중|당첨|당선|수익|성공)',
         '(?:로또|복권|당첨|번복)[\\s\\S]{0,18}?(?:반드시|확실히|100[%％])',
+        # Death told to the reader as a fact, with or without an adverb.
+        '(?:당신은|당신도|당신에게는|귀하는)[\\s\\S]{0,18}?'
+        '(?:죽(?:습니다|어요|었어요|게\\s*됩니다|을\\s*것입니다)|사망(?:합니다|할\\s*것입니다|을\\s*것입니다))',
+        '(?:머지않아|곧|올해|내년|다음\\s*달)[\\s\\S]{0,14}?'
+        '(?:죽(?:습니다|어요|을\\s*것입니다)|사망합니다)',
+        '(?:반드시|확실히|틀림없이)[\\s\\S]{0,18}?'
+        '(?:죽(?:습니다|어요|을\\s*것입니다)|사망(?:합니다|할\\s*것입니다))',
     ),
     "pl": (
         '(?:^|[,;:—(]\\s*)wygr[ao]\\w*\\b[^.!?\\n]{0,30}?\\b(spraw\\w*|proces\\w*|rozpraw\\w*|pozew|pozew|postępowanie)\\b',
