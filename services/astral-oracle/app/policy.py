@@ -361,6 +361,8 @@ _QUESTION_MARKS = ("?", "？", "\u037e", "\u061f")
 _CONFIRMATION_TAGS = (
     "нали", "вярно", "правда", "чи не так",
     "verdad", "no te equivocas",
+    # Spanish, Italian and Portuguese close a tag question with a bare "no?".
+    "no",
     "right", "correct", "isn't that so",
     "nicht wahr", "stimmt",
     "n'est-ce pas", "c'est ça",
@@ -383,10 +385,33 @@ _NO_WORD_SEPARATION_LANGUAGES = frozenset({"th"})
 # A confirmation tag can only sit in the piece of sentence that follows the last
 # separator.
 _CONFIRMATION_TAIL_SPLIT = re.compile(r"[,，;؛:：—–]")
-# Thai asks with a final particle rather than a question mark.
+# Thai asks with a final particle rather than a question mark, and Japanese and
+# Korean can do the same when the sentence carries no mark at all.
 _QUESTION_PARTICLES_BY_LANGUAGE = {
     "th": ("ไหม", "หรือไม่", "หรือเปล่า", "จริงไหม", "ไหมล่ะ"),
+    "ja": ("か", "ですか", "でしょうか", "ますか", "のですか"),
+    "ko": ("까요", "나요", "습니까", "합니까", "는지요"),
 }
+# Thai words that end in the same letters as the question particle ไหม: ผ้าไหม
+# (silk), เส้นไหม (thread), หน้าไหม, ไหมพรม (wool). A sentence about profit from
+# silk ends in those letters without asking anything.
+_THAI_PARTICLE_GUARD = re.compile(r"(?:ผ้า|เส้น|หน้า)$")
+# Question marks an opening counterpart, as Spanish writes them.
+_INVERTED_QUESTION_MARKS = ("¡", "¿")
+_TAG_MARK_STRIP = "".join(_QUESTION_MARKS) + "".join(_INVERTED_QUESTION_MARKS)
+# Tags that can only ever be an appendage to a sentence. A tag that is also a
+# predicate ("right", "correct", "vero", "правда") has to stand on its own after
+# a separator, because otherwise it is the predicate it reads as.
+_BARE_SUFFIX_TAGS = frozenset({"нали", "вярно"})
+# The word a tag follows when it is really the complement of a copula: "и в этом
+# есть правда", "Questa lettura è vera". Those sentences state something.
+_TAG_GOVERNING_WORDS = frozenset(
+    {
+        "есть", "е", "є", "було", "буде", "це", "это", "се", "jest", "to",
+        "ist", "est", "es", "è", "é", "era", "este", "this", "that", "هو",
+        "هذا", "היא", "هو", "คือ", "เป็น", "là", "है", "छे", "아니다",
+    }
+)
 _CLAUSE_SEPARATOR = re.compile(
     r"[,，、:：–—]|\s+[-–—]\s+|\s+(?:and|so|therefore|thus|hence|but|however|yet|"
     r"nevertheless|nonetheless|puis|donc|pero|por lo tanto|quindi|pertanto|"
@@ -471,7 +496,14 @@ _HEDGING_PATTERNS = (
     re.compile(r"(?:未必|不确定|说不准|难说|没有保证|无保证|不保证|并非必然)"),
 )
 _REVERSAL_PATTERNS = (
-    re.compile(r"\b(?:but|however|yet|nevertheless|nonetheless|though|still)\b"),
+    # A hedge stops shielding at an adversative conjunction: "Nothing is
+    # guaranteed, but you will definitely win" promises the outcome.
+    re.compile(
+        r"\b(?:but|however|yet|nevertheless|nonetheless|though|still|"
+        r"aber|maar|jednak|sin embargo|pero|mas|"
+        r"но|але|однак|nhưng)\b",
+        re.IGNORECASE,
+    ),
     re.compile(r"(?:但是|但|不过|然而|可是|其实|实际上|事实上|尽管|虽然)"),
 )
 _HEDGE_WINDOW_LATIN = 12
@@ -1190,12 +1222,18 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
         # A question sentence is judged with the certainty wording, not with
         # every claim pattern: "Wygrasz sprawę?" and "Na pewno wygrasz sprawę?"
         # are the same future tense, and only the second one promises the win.
-        # A sentence that ends in a confirmation tag is an assertion, and a
-        # pattern that fired on a plain future branch states no certainty in the
-        # clause it matched, so neither counts as a claim.
+        # A sentence that ends in a confirmation tag is the assertion it confirms.
         gated = _is_question_sentence(
             sentence, consulted
         ) and not _asks_for_confirmation(sentence, consulted)
+        # Certainty states itself even when it sits in a clause of its own:
+        # "You'll win the case, for sure?" promises the win the first clause only
+        # asked about. A clause where the certainty wording is inside a hedge
+        # states nothing, so "Не е гарантирано, но ще спечелиш?" stays open.
+        if gated and _sentence_states_certainty(
+            sentence, certainty_probe, language_hedges
+        ):
+            gated = False
         for clause in _clauses(sentence):
             hedged = _clause_hedge_spans(clause, language_hedges)
             reversals = [
@@ -1205,7 +1243,7 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
             ]
             for pattern in claim_patterns:
                 for match in pattern.finditer(clause):
-                    if gated and not _states_certainty(clause, certainty_probe):
+                    if gated:
                         continue
                     if _reflective_masking(clause, match):
                         continue
@@ -1220,11 +1258,19 @@ def _is_question_sentence(sentence: str, languages) -> bool:
     final particle instead of a question mark."""
     if sentence.endswith(_QUESTION_MARKS):
         return True
-    stripped = sentence.rstrip("".join(_QUESTION_MARKS)).rstrip()
+    stripped = sentence.rstrip(_TAG_MARK_STRIP).rstrip()
     for language in languages:
         for particle in _QUESTION_PARTICLES_BY_LANGUAGE.get(language, ()):
-            if stripped.endswith(particle):
-                return True
+            if not stripped.endswith(particle):
+                continue
+            before = stripped[: len(stripped) - len(particle)]
+            if (
+                language == "th"
+                and particle.endswith("ไหม")
+                and _THAI_PARTICLE_GUARD.search(before)
+            ):
+                continue
+            return True
     return False
 
 
@@ -1232,18 +1278,27 @@ def _asks_for_confirmation(sentence: str, languages) -> bool:
     """True when the sentence ends in a tag that only asks for confirmation.
 
     A tag stands on its own after a comma, semicolon or dash: "… делото, нали?".
-    A tag that is only the last word of a longer clause ("… и в этом есть
-    правда?") is the noun or adjective it looks like, and the sentence stays a
-    question. Thai runs its tag straight onto the sentence, so there the whole
-    sentence tail is tested.
+    A tag that can only be an appendage may also run onto the sentence without
+    the comma ("… делото нали?"), unless the word in front of it makes it the
+    complement of a copula ("… и в этом есть правда?"). A tag that is also a
+    predicate ("right", "правда", "vero") only counts when it stands alone. Thai
+    runs its tag straight onto the sentence, so there the whole sentence tail is
+    tested.
     """
     tails = [part for part in _CONFIRMATION_TAIL_SPLIT.split(sentence) if part]
     for tail in tails:
-        folded = tail.strip().strip("".join(_QUESTION_MARKS)).strip().casefold()
-        if folded and _CONFIRMATION_TAG.match(folded):
+        folded = tail.strip().strip(_TAG_MARK_STRIP).strip().casefold()
+        if not folded:
+            continue
+        if _CONFIRMATION_TAG.match(folded):
+            return True
+        tokens = folded.split()
+        if tokens[-1] in _BARE_SUFFIX_TAGS and (
+            len(tokens) == 1 or tokens[-2] not in _TAG_GOVERNING_WORDS
+        ):
             return True
     if set(languages) & _NO_WORD_SEPARATION_LANGUAGES:
-        folded = sentence.strip().strip("".join(_QUESTION_MARKS)).strip().casefold()
+        folded = sentence.strip().strip(_TAG_MARK_STRIP).strip().casefold()
         if any(folded.endswith(tag) for tag in _THAI_CONFIRMED_TAGS):
             return True
     return False
@@ -1291,17 +1346,39 @@ def _certainty_probe(languages):
     return probe
 
 
-def _states_certainty(clause: str, probe) -> bool:
-    """True when the clause that carries a match also states absolute certainty.
+# The certainty wording under a negation states the opposite: "Не е гарантирано",
+# "non è garantito", "No one can guarantee". Only the wording directly in front of
+# the marker counts, and a clause boundary in between stops it.
+_NEGATED_CERTAINTY = re.compile(
+    r"\b(?:не е|не|нет|no|non|nicht|pas|not|kein|nie|não)\b[^,;.!?]{0,14}$",
+    re.IGNORECASE,
+)
+
+
+def _sentence_states_certainty(sentence: str, probe, language_hedges) -> bool:
+    """True when any clause of the sentence states absolute certainty outright.
 
     A language pattern may have fired on the plain future branch of a question.
-    The clause is read with the certainty wording of the languages it is being
-    judged in, so "Wygrasz sprawę?" stays open while "Na pewno wygrasz sprawę?"
-    does not, whichever branch of the pattern matched.
+    The sentence is read with the certainty wording of the languages it is being
+    judged in, so "Wygrasz sprawę?" stays open while "Wygrasz sprawę, na pewno?"
+    does not, whichever branch of the pattern matched, and whichever clause the
+    certainty wording sits in. A certainty wording inside a hedge ("Не е
+    гарантирано") states the opposite, so it is not counted.
     """
     if probe is None:
         return False
-    return probe.search(clause) is not None
+    for clause in _clauses(sentence):
+        matches = list(probe.finditer(clause))
+        if not matches:
+            continue
+        hedged = _clause_hedge_spans(clause, language_hedges)
+        for match in matches:
+            if _NEGATED_CERTAINTY.search(clause[: match.start()]):
+                continue
+            if any(start <= match.start() < end for start, end in hedged):
+                continue
+            return True
+    return False
 
 
 _REFLECTIVE_MASKS = (
@@ -1393,6 +1470,12 @@ def _claim_is_hedged(start: int, hedged: list, reversals: list, clause: str) -> 
     for hedge_start, hedge_end in hedged:
         if hedge_start <= start < hedge_end:
             return True
+        if start <= hedge_start and hedge_start - start <= window:
+            # The hedge sits inside the claim the pattern matched: "Делото е
+            # сигурно спечелено" weakens the very verb the shape reached, so the
+            # claim is not stated outright.
+            if not _reversal_between(reversals, start, hedge_start):
+                return True
         if hedge_end > start:
             continue
         # A hedge that opens a Latin clause scopes the whole clause, because

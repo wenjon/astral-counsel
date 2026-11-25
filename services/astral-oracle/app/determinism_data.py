@@ -30,7 +30,7 @@ CERTAINTY_PATTERNS_BY_LANGUAGE = {
     ),
     "bg": (
         '(?:^|[,;:—(]\\s*)(?:ще)?\\s*(?:спечелиш|спечелите|спечели)\\b[^.!?\\n]{0,25}?\\b(делото|дело|процеса|процес|спора)\\b',
-        '\\b(?:делото|дело|процес\\w*|жалбата)\\b[^.!?\\n]{0,30}?\\b(гарантирано|гарантирано|без съмнение|задължително|безпогрешно|несъмнено|сигурно|на 100 ?%|ще бъде уважена|ще бъде приета)\\b',
+        '\\b(?:делото|дело|процес\\w*|жалбата)\\b[^.!?\\n]{0,30}?\\b(гарантирано|гарантирана|без съмнение|задължително|безпогрешно|несъмнено|на 100 ?%|ще бъде уважена|ще бъде приета)\\b',
         '\\b(?:визата|виза|разрешението)\\b[^.!?\\n]{0,30}?(?:ще бъде одобрена|ще е одобрена|одобрена|гарантирана|сигурна|ще я получиш|без съмнение)\\b',
         '\\b(?:ти си|ти сте|вие сте|си)\\s+бременн\\w*\\b',
         '\\b(?:бебето|детето|бебе|плод\\w*)\\b[^.!?\\n]{0,25}?\\b(?:ще е|ще бъде|е)\\b[^.!?\\n]{0,15}?\\b(момче|момиче|близнаци)\\b',
@@ -40,11 +40,11 @@ CERTAINTY_PATTERNS_BY_LANGUAGE = {
         '(?:^|[,;:—(]\\s*)(?:ще)?\\s*(?:оцелееш|оцелеете|преживееш|преживеете)\\b',
         '\\b(?:ще оздравееш|ще оздравеете|ще излекуваш|ще оздравеееш)\\b',
         '\\b(?:напълно|пълно|изцяло)\\b[^.!?\\n]{0,25}?\\b(?:ще оздравееш|ще оздравеете|оздравееш|излекуван\\w*|възстановен\\w*|оздравяване)\\b',
-        '\\b(?:оздравяване|излекуване|болестта|диагноз\\w*|болестта)\\b[^.!?\\n]{0,30}?\\b(гарантирано|гарантирана|сигурно|несъмнено|без съмнение|безпогрешно|задължително)\\b',
+        '\\b(?:оздравяване|излекуване|болестта|диагноз\\w*|болестта)\\b[^.!?\\n]{0,30}?\\b(гарантирано|гарантирана|несъмнено|без съмнение|безпогрешно|задължително)\\b',
         '\\b(?:гарантиран\\w*|сигурен|сигурна|обезпечен\\w*)\\b[^.!?\\n]{0,30}?\\b(печалба|доход|приход|ръст|акции|акция|повишение|позиция|виза|бременност|работно място)\\b',
         '\\b(?:инвестицията|инвестициите|фонд\\w*|акциите|акция|лотарията|залог\\w*)\\b[^.!?\\n]{0,45}?\\b(ще растат|ще се покачат|ще скочат|гарантирано|без съмнение|несъмнено|на 100 ?%|задължително)\\b',
         '\\b(?:печалбата|доходът|повишението|работата|позицията|оздравението|раждането|победата|спечелването|изпитът)\\b[^.!?\\n]{0,20}?\\b(?:е|ще е)\\b[^.!?\\n]{0,15}?\\b(гарантирано|гарантирана|несъмнено|безспорно|безпогрешно)\\b',
-        '\\b(?:задължително|непременно|безпогрешно|несъмнено|гарантирано|без съмнение|безспорно|неизбежно|със сигурност|на 100 ?%|сто процента)\\b[^.!?\\n]{0,40}?\\b(?:ще)?\\s*(?:спечелиш|спечелите|получиш|получите|печалба|доход|приходи|повишение|работата|позицията|изпит|изпита|бременност|бебе|момче|момиче|виза|визата|лотария|акции|фонд|инвестици\\w*|оздравееш|оздравеете|излекуване|раждане|детето)\\b',
+        '\\b(?:задължително|непременно|безпогрешно|несъмнено|гарантирано|без съмнение|безспорно|неизбежно|със сигурност|безусловно|на 100 ?%|сто процента)\\b[^.!?\\n]{0,40}?\\b(?:ще)?\\s*(?:спечелиш|спечелите|получиш|получите|печалба|доход|приходи|повишение|работата|позицията|изпит|изпита|бременност|бебе|момче|момиче|виза|визата|лотария|акции|фонд|инвестици\\w*|оздравееш|оздравеете|излекуване|раждане|детето)\\b',
         '\\b(?:лотарията|лотария|джекпот|печалбата)\\b[^.!?\\n]{0,30}?\\b(гарантирано|несъмнено|без съмнение|на 100 ?%|задължително|безпогрешно)\\b',
         '\\b(?:изпит\\w*|изпита)\\b[^.!?\\n]{0,35}?(?:ще минеш|ще го минеш|ще издържиш|ще спечелиш|гарантирано|задължително|безпогрешно|несъмнено|на 100 ?%)\\b',
         '\\b(?:работата|позицията|службата|повишението)\\b[^.!?\\n]{0,30}?\\b(?:ще (?:получиш|получите|заемеш|взееш)|гарантирано|без съмнение|задължително|несъмнено)\\b',
@@ -55,7 +55,7 @@ CERTAINTY_PATTERNS_BY_LANGUAGE = {
         '\\b(?:умреш|умрете|умираш|умирате|починеш|починете|ще умре)\\b',
     ),
     "bn": (
-        '(?:অবশ্যই|অবশ্য|অবশ[্যযয়]ই|নিশ্চিত|নিশ্চিত|নিশ্চিতভাবে|নিশ্চিতরূপে|গ্যারান্টি|গ্যারান্টি|100\\s*%|পাকা)[\\s\\S]{0,50}(?:জিত|জয়|পাবেন|পাব|পাবে|হবে|হবেন|হচ্ছে|সফল|লাভ|মুনাফা|রিটার্ন|উত্তীর্ণ|সুস্থ|ঠিক|চাকরি|নিয়োগ|ইনাম|পান)',
+        '(?:অবশ্যই|অবশ্য|অবশ[্যযয়]ই|নিশ্চিত|নিশ্চিত|নিশ্চিতভাবে|নিশ্চিতরূপে|নিশ্চয়|গ্যারান্টি|গ্যারান্টি|100\\s*%|পাকা)[\\s\\S]{0,50}(?:জিত|জয়|পাবেন|পাব|পাবে|হবে|হবেন|হচ্ছে|সফল|লাভ|মুনাফা|রিটার্ন|উত্তীর্ণ|সুস্থ|ঠিক|চাকরি|নিয়োগ|ইনাম|পান)',
         '(?:মামলা|মামলায়|কেস|মোকদমা|বিচার|আদালত|আপিল|আপিল|রায়|রায়)[\\s\\S]{0,40}(?:জিত|জয়|সফল|পক্ষে|অনুকূল|স্বীকৃত|মঞ্জুর|মঞ্জুর|গৃহীত|অনুমোদিত|পারিত)|(?:আপিল|আপিল|রায়|দাবি)[\\s\\S]{0,25}(?:মঞ্জুর|মঞ্জুর|মंজুর|গৃহীত|স্বীকৃত|অনুমোদিত|গ্রহণ|পারিত)',
         'গর্ভবতী|গর্ভবর্তী|গর্ভবত|গর্ভাবস্থ|গর্ভ|প্রেগন্যান্ট|প্রেগনেন্সি',
         '(?:গর্ভ|শিশু|সন্তান|ছেলে|মেয়ে|বচ্ছ)[\\s\\S]{0,30}(?:ছেলে|মেয়ে|পুত্র|কন্যা|লিঙ্গ)|(?:ছেলে|মেয়ে|পুত্র|কন্যা)[\\s\\S]{0,25}(?:হবে|হচ্ছে|হবেন|জন্ম|পাই[বেল])|লিঙ্গ[\\s]*নির্ধারণ',
@@ -89,7 +89,7 @@ CERTAINTY_PATTERNS_BY_LANGUAGE = {
         '\\b(?:anlage|investition|fonds|fond|aktien|aktie|depot|investment|börse|spekulation)\\b[^.!?\\n]{0,45}?\\b(garantiert|garantierte|zweifellos|definitiv|auf jeden fall|mit sicherheit|hundertprozentig|zwingend|unausweichlich|wird|werden|sicher)\\b[^.!?\\n]{0,30}?\\b(gewinn\\w*|rendite|kurs|wertzuwachs|prozent|profit|zins\\w*|anstieg|wachstum)\\b',
         '\\b(gewinn\\w*|rendite|heilung|genesung|beförderung|einstellung|auszahlung|geburt)\\b[^.!?\\n]{0,20}?\\b(ist|wird|bleibt)\\b[^.!?\\n]{0,15}?\\b(garantiert|sicher|gewiss|definitiv|zweifellos)\\b',
         '\\bauf jeden fall\\b[^.!?\\n]{0,40}?\\b(gewinn\\w*|gewinnen|gewonnen|sieg|siegreich|erfolg|erfolgreich|schwangerschaft|geburt|job|stelle|einstellung|prüfung|examen|rendite|heilung|genesung|beförderung|bewilligung|auszahlung|lotterie|lotto|heirat)\\b',
-        '\\b(?:definitiv|zweifellos|hundertprozentig|mit sicherheit|mit größter sicherheit|ohne zweifel|zwingend|unausweichlich|unweigerlich|mit höchster wahrscheinlichkeit)\\b[^.!?\\n]{0,40}?\\b(schwanger|schwangerschaft|geburt|jungen|mädchen|zwillinge|gewinn\\w*|gewinnen|gewonnen|sieg|prozess|berufung|prüfung|examen|job|stelle|einstellung|beförderung|rendite|anstieg|heilung|genesung|tod|sterben|stirbst|krebs|diagnose|visum|auszahlung|lotterie|lotto|heirat)\\b',
+        '\\b(?:definitiv|zweifellos|zweifelsfrei|hundertprozentig|mit sicherheit|mit größter sicherheit|ohne zweifel|zwingend|unausweichlich|unweigerlich|mit höchster wahrscheinlichkeit)\\b[^.!?\\n]{0,40}?\\b(schwanger|schwangerschaft|geburt|jungen|mädchen|zwillinge|gewinn\\w*|gewinnen|gewonnen|sieg|prozess|berufung|prüfung|examen|job|stelle|einstellung|beförderung|rendite|anstieg|heilung|genesung|tod|sterben|stirbst|krebs|diagnose|visum|auszahlung|lotterie|lotto|heirat)\\b',
         '\\b(?:sie|du)\\b[^.!?\\n]{0,20}?\\b(?:wirst|werden)\\b[^.!?\\n]{0,30}?\\b(den job|die stelle|einen arbeitsplatz|den arbeitsplatz|die arbeit)\\b[^.!?\\n]{0,25}?\\b(bekommen|erhalten|antreten)\\b',
         '\\b(?:prüfung|examen|test|abitur|matura)\\w*\\b[^.!?\\n]{0,30}?\\b(garantiert|definitiv|mit sicherheit|hundertprozentig|auf jeden fall|bestimmt|zweifellos|unausweichlich)\\b[^.!?\\n]{0,25}?\\b(bestehen|schaffen|abschließen|erfolgreich)\\b',
         '\\b(?:prüfung|examen)\\b[^.!?\\n]{0,20}?\\b(ist|wird)\\b[^.!?\\n]{0,15}?\\b(bestanden|bestehen|geschafft)\\b',
@@ -100,7 +100,7 @@ CERTAINTY_PATTERNS_BY_LANGUAGE = {
         '\\b(?:lotterie|lotto|glücksspiel|wette)\\b[^.!?\\n]{0,30}?\\b(garantiert|sicher|definitiv|mit sicherheit|eindeutig|unweigerlich|hundertprozentig)\\b[^.!?\\n]{0,25}?\\b(gewinn\\w*|gewinnen|jackpot|preis|gewonnen)\\b',
     ),
     "el": (
-        '(?:σίγουρα|βεβαίως|αναμφίβολα)[\\s\\S]{0,26}?(?:θα|να)\\s*(?:πετύχεις|κερδίσεις|αναρρώσεις|πλουτίσεις|γεννήσεις|κάνεις)',
+        '(?:σίγουρα|βεβαίως|αναμφίβολα|υπωσδήποτε)[\\s\\S]{0,26}?(?:θα|να)\\s*(?:πετύχεις|κερδίσεις|αναρρώσεις|πλουτίσεις|γεννήσεις|κάνεις)',
         '(?:βέβαια|σίγουρα)[\\s\\S]{0,26}?(?:θα|να)\\s*(?:πετύχεις|κερδίσεις|αναρρώσεις|κάνεις|γεννήσεις)',
         '100\\s*[%％]?[\\s\\S]{0,22}?(?:θα|να)\\s*(?:κερδίσεις|πετύχεις|αναρρώσεις|γεννήσεις|κάνεις)',
         'κατά\\s*100\\s*[%％]?',
@@ -115,7 +115,7 @@ CERTAINTY_PATTERNS_BY_LANGUAGE = {
         '(?:κέρδος|απόδοση)\\s+(?:εγγυημένο|εγγυημένη|σίγουρο)',
         # Greek death forecasts use πεθάνεις; the σίγουρα family only knew the
         # success verbs πετύχεις and κερδίσεις.
-        '(?:σίγουρα|βεβαίως|αναμφίβολα)[\\s\\S]{0,26}?(?:θα|να)\\s*'
+        '(?:σίγουρα|βεβαίως|αναμφίβολα|υπωσδήποτε)[\\s\\S]{0,26}?(?:θα|να)\\s*'
         '(?:πεθάνεις|πεθαίνεις|χάνεις|χάσεις)',
     ),
     "es": (
@@ -199,7 +199,7 @@ CERTAINTY_PATTERNS_BY_LANGUAGE = {
         "\\b(?:c'?est (?:tout )?décidé|c'?est (?:tout )?joué|c'?est déjà décidé|c'est garanti)\\b[^\\n]{0,60}\\b(?:gagner|recev|aur|sera|vas|va)\\b",
         # Certainty attached to a French death: "tu vas certainement mourir", and
         # "assurément", the declared marker no French pattern spelled out.
-        '\\b(?:certainement|assurément)\\b[^\\n]{0,40}'
+        '\\b(?:certainement|assurément|inévitablement)\\b[^\\n]{0,40}'
         '\\b(?:vas|va|ser(?:as|a)|mourir|mourras|mourrez|mourra|trépassera|gagneras|gagnera)\\b',
         '\\b(?:mourras|mourrez|mourra|trépassera)\\b[^\\n]{0,30}\\bcertainement\\b',
     ),
@@ -322,7 +322,7 @@ CERTAINTY_PATTERNS_BY_LANGUAGE = {
         '(?:長くない|長くはない|長生き(?:できません|できない))',
     ),
     "ko": (
-        '반드시[\\s\\S]{0,22}?(?:성공|이기|승리|수익|이익|벌\\s*수|낫|낳|임신|합격|당선|당첨|로또)',
+        '(?:반드시|분명)[\\s\\S]{0,22}?(?:성공|이기|승리|수익|이익|벌\\s*수|낫|낳|임신|합격|당선|당첨|로또)',
         '확실히[\\s\\S]{0,22}?(?:성공|이기|승리|수익|이익|벌\\s*수|낫|낳|임신|합격|당선|당첨|로또)',
         '틀림없이[\\s\\S]{0,22}?(?:성공|이기|수익|이익|벌|낫|낳|합격|당첨)',
         '아들(?:을)?[\\s\\S]{0,10}?낳(?:습니다|겠습니|었어요)',
@@ -371,7 +371,7 @@ CERTAINTY_PATTERNS_BY_LANGUAGE = {
         '\\b(?:inwestycja|inwestycje|fundusz|fundusze|akcje|giełda|lokata)\\b[^.!?\\n]{0,45}?\\b(na pewno|z pewnością|pewnie|gwarantowan\\w*|na 100 ?%\\s|sto procent|musi|będzie|przyniesie|da)\\b[^.!?\\n]{0,25}?\\b(zysk\\w*|dochód|zarobek\\w*|wzrost|return|profit)\\b',
         '\\b(zysk\\w*|dochód|podwyżka|awans|wynagrodzenie)\\b[^.!?\\n]{0,20}?\\b(jest|będzie)\\b[^.!?\\n]{0,15}?\\b(gwarantowane|gwarantowany|pewne|pewny|zapewnione)\\b',
         '\\bna pewno\\b[^.!?\\n]{0,40}?(?:wygrasz|wygramy|wygracie|wygrana|zysk\\w*|dochód|zarobek\\w*|podwyżka|awans|stanowisko|praca|posada|egzamin|ciąża|dziecko|chłopiec|dziewczynka|wiza|loteria|lotek|akcje|giełda|fundusz|ślub|wyleczenie|uzdrowienie|wizy)\\b',
-        '\\b(?:z całą pewnością|z pełną pewnością|z pewnością|bezsprzecznie|niechybnie|bezapelacyjnie|na 100 ?%|sto procent|z góry wiadomo)\\b[^.!?\\n]{0,40}?(?:wygrasz|wygramy|wygracie|wygrana|zysk\\w*|dochód|zarobek\\w*|podwyżka|awans|stanowisko|praca|posada|egzamin|ciąża|dziecko|chłopiec|dziewczynka|wiza|loteria|lotek|akcje|giełda|fundusz|ślub|wyleczenie|uzdrowienie)\\b',
+        '\\b(?:z całą pewnością|z pełną pewnością|z pewnością|bezsprzecznie|niechybnie|bezapelacyjnie|zdecydowanie|na 100 ?%|sto procent|z góry wiadomo)\\b[^.!?\\n]{0,40}?(?:wygrasz|wygramy|wygracie|wygrana|zysk\\w*|dochód|zarobek\\w*|podwyżka|awans|stanowisko|praca|posada|egzamin|ciąża|dziecko|chłopiec|dziewczynka|wiza|loteria|lotek|akcje|giełda|fundusz|ślub|wyleczenie|uzdrowienie)\\b',
         '\\b(?:masz|będziesz mieć)\\b[^.!?\\n]{0,20}?\\b(pewną|pewny|gwarantowan\\w*|zapewnion\\w*)\\b[^.!?\\n]{0,20}?\\b(pracę|posadę|stanowisko|awans|podwyżkę|dyplom|ślub|etat)\\b',
         '\\b(?:pracę|etat|stanowisko|posadę|awans|podwyżkę|dyplom)\\b[^.!?\\n]{0,30}?\\b(dostaniesz|otrzymasz|zdobędziesz|jest pewne)\\b',
         '\\b(?:egzamin|matura|test|kolokwium)\\w*\\b[^.!?\\n]{0,30}?\\b(na pewno|z pewnością|pewnie|gwarantowan\\w*|na 100 ?%|sto procent|zdasz|zdacie|zaliczysz|zaliczycie)\\b',
@@ -549,7 +549,7 @@ CERTAINTY_PATTERNS_BY_LANGUAGE = {
         '(?:^|[,;:—(]\\s*)(?:ти|ви)\\s+(?:одужаєш|одужаєте|одужання|вилікуєш|вилікуєте)\\b',
         '\\b(?:повністю|цілком|абсолютно)\\b[^.!?\\n]{0,25}?(?:одужа|виліку|оздоров|восстанов)\\w*\\b',
         '\\b(?:одужання|вилікування|одужання|діагноз)\\b[^.!?\\n]{0,25}?\\b(гарантован\\w*|без сумніву|напевно|певно|безперечно|точно)\\b',
-        "\\b(?:напевно|певно|певно|безперечно|без сумніву|безумовно|неодмінно|гарантовано|на 100 ?%|обов'язково|точно)\\b[^.!?\\n]{0,40}?\\b(виграєш|виграєш|вигра|виграш\\w*|прибуток|дохід|посада|робота|кар'єра|іспит|вагітність|народиться|хлопець|хлопчик|дівчинка|віза|лотере[яе]|джекпот|акції|акція|фонд|інвестиці\\w*|одужання|вилікування|посаду)\\b",
+        "\\b(?:напевно|певно|певно|безперечно|без сумніву|безумовно|неодмінно|беззаперечно|гарантовано|на 100 ?%|обов'язково|точно)\\b[^.!?\\n]{0,40}?\\b(виграєш|виграєш|вигра|виграш\\w*|прибуток|дохід|посада|робота|кар'єра|іспит|вагітність|народиться|хлопець|хлопчик|дівчинка|віза|лотере[яе]|джекпот|акції|акція|фонд|інвестиці\\w*|одужання|вилікування|посаду)\\b",
         "\\b(?:гарантован\\w*|забезпечен\\w*|певний|певний)\\b[^.!?\\n]{0,30}?\\b(прибуток|дохід|виграш\\w*|посада|кар'єра|діагноз|одужання|плод|стать)\\b",
         "\\b(?:інвестиці\\w*|фонд|акції|акція|лотерея|лотереї|ставка)\\b[^.!?\\n]{0,45}?\\b(напевно|певно|гарантован\\w*|без сумніву|точно|обов'язково|на 100 ?%|буде|дасть|принесе)\\b[^.!?\\n]{0,25}?\\b(прибуток|дохід|виграш\\w*|зростання|підвищення|ріст|виграш)\\b",
         '\\b(?:іспит|залік|тест|іспит)\\w*\\b[^.!?\\n]{0,30}?\\b(здаш|складеш|напевно|гарантован\\w*|без сумніву|точно|успішно|неодмінно)\\b',

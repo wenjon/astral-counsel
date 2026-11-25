@@ -27,7 +27,7 @@ from app.schemas import (
     ReadingRequest,
     ReadingResult,
 )
-from app.settings import Settings
+from app.settings import MANDATED_OPENROUTER_MODEL, Settings
 
 
 ERROR_MESSAGES = {
@@ -69,12 +69,27 @@ ERROR_STATUS = {
 async def lifespan(application: FastAPI):
     try:
         settings = Settings()
-    except ValidationError:
-        raise RuntimeError("OPENROUTER_API_KEY is required") from None
+    except ValidationError as exc:
+        raise RuntimeError(_startup_problem(exc)) from None
 
     application.state.settings = settings
     application.state.model_client = ModelClient(settings)
     yield
+
+
+def _startup_problem(exc: ValidationError) -> str:
+    """Name the setting that broke. A missing key and a swapped model look the
+    same from outside, and only one of them is fixed by adding a key."""
+    fields = {
+        ".".join(str(part) for part in problem.get("loc", ())).lower()
+        for problem in exc.errors()
+    }
+    if "openrouter_api_key" in fields:
+        return "OPENROUTER_API_KEY is required"
+    return (
+        "OPENROUTER_MODEL cannot be changed: the Astral Oracle runs "
+        f"{MANDATED_OPENROUTER_MODEL} and has no model fallback"
+    )
 
 
 app = FastAPI(
@@ -130,6 +145,10 @@ async def chat(
     # The client owns the single repair attempt, so the reply it returns has
     # already passed the language, one-question, and non-deterministic checks.
     content = await model_client.chat(messages, user_text)
+    if not isinstance(content, str):
+        # A reply this service cannot hand to the WordPress client is a model
+        # output problem, and is reported as one: retryable, not a server fault.
+        raise ModelError(MODEL_RESPONSE_ERROR_CODE, True)
     return ChatResponse(content=content)
 
 
@@ -169,8 +188,14 @@ async def reading(
 
 
 @app.exception_handler(GeocoderError)
+async def geocoder_error(request: Request, exc: GeocoderError):
+    # A lookup that could not reach the gazetteer is the case the client should
+    # try again for; a city name the lookup cannot use never improves on a retry.
+    return _error_response(exc.code, retryable=exc.code == "geocoder_unavailable")
+
+
 @app.exception_handler(ChartError)
-async def domain_input_error(request: Request, exc):
+async def chart_error(request: Request, exc: ChartError):
     return _error_response(exc.code, retryable=False)
 
 

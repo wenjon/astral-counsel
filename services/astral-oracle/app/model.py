@@ -10,7 +10,6 @@ from app.policy import (
     normalize_reading_payload,
     validate_conversation_content,
 )
-from app.settings import MANDATED_OPENROUTER_MODEL
 
 
 REPAIR_INSTRUCTION_LEAD = (
@@ -121,7 +120,10 @@ class ModelClient:
 
     async def _request(self, messages, json_mode):
         body = {
-            "model": MANDATED_OPENROUTER_MODEL,
+            # The settings carry exactly one model, and the validator in
+            # app.settings refuses any other value, so this request can never be
+            # pointed at a different model.
+            "model": self.settings.openrouter_model,
             "messages": messages,
             "temperature": 0.65,
         }

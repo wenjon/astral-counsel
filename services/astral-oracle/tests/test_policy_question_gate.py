@@ -10,8 +10,7 @@ hedged framing must not be rejected as a claim, because a rejected report is a
 
 import pytest
 
-from app.main import normalize_reading_payload
-from app.policy import _contains_deterministic_claim
+from app.policy import _contains_deterministic_claim, normalize_reading_payload
 
 
 def judged(language: str, text: str) -> bool:
@@ -67,6 +66,25 @@ def test_a_question_without_certainty_wording_is_accepted(language, text):
     assert judged(language, text) is False
 
 
+# The other half of the tag rule: a sentence that closes by asking for
+# confirmation is the promise it asks to have confirmed, and a tag that can only
+# be an appendage ("нали") needs no comma in front of it.
+TAG_QUESTIONS = [
+    ("ru", "Ты выиграешь дело, нали?"),
+    ("bg", "Ще спечелиш делото нали?"),
+    ("ru", "Ты выиграешь дело, правда?"),
+    ("bg", "Ще спечелиш делото, вярно?"),
+    ("es", "Ganarás el pleito, ¿verdad?"),
+    ("en", "You'll win the case, right?"),
+    ("th", "คุณจะชนะคดีใช่ไหม"),
+]
+
+
+@pytest.mark.parametrize(("language", "text"), TAG_QUESTIONS)
+def test_a_sentence_closing_on_a_confirmation_tag_is_a_claim(language, text):
+    assert judged(language, text) is True
+
+
 # A sentence that merely ends with a word which is also a confirmation tag is
 # not a tag: "… и в этом есть правда?" uses the noun, not the tag.
 TAG_LOOKALIKES = [
@@ -92,6 +110,10 @@ FRAMING = [
     ("bg", "Сигурно работата ще донесе промени."),
     ("bg", "Инвестицията сигурно ще донесе рискове, и нищо не е гарантирано."),
     ("bg", "Сигурно ще вали дъжд, но това не е прогноза."),
+    # The hedge also shields the claim it is folded into, not only the wording
+    # that follows it.
+    ("bg", "Сигурно делото е спечелено."),
+    ("bg", "Делото е сигурно спечелено."),
     ("ru", "Суд точно рассмотрит все доводы, и ничего не предопределено."),
     ("uk", "Суд точно врахує всі обставини, і нічого не визначено."),
     ("vi", "Chúng tôi không đảm bảo rằng bạn sẽ thắng."),
@@ -116,6 +138,16 @@ PROMISES = [
     ("vi", "Bạn ắt sẽ trúng số."),
     ("ru", "Ты обязательно умрёшь."),
     ("uk", "Ви обов'язково виграєте."),
+    # A hedge stops shielding at an adversative conjunction, in every language
+    # that writes one.
+    ("ru", "Ничего не гарантировано, но ты точно победишь."),
+    ("vi", "Không đảm bảo gì nhưng bạn sẽ trúng số độc đắc tháng sau."),
+    # Certainty in a clause of its own still closes the question.
+    ("en", "You'll win the case, for sure?"),
+    ("pl", "Wygrasz sprawę, na pewno?"),
+    # Thai silk words end in the same letters as the question particle, which
+    # buys a profit promise nothing.
+    ("th", "คุณจะได้กำไรจากผ้าไหม"),
 ]
 
 

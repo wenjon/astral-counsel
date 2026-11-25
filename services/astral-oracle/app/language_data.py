@@ -88,35 +88,63 @@ EXPLICIT_CERTAINTY_MARKERS_BY_LANGUAGE = {
         "without a doubt", "no doubt", "certain to", "destined to",
     ),
     "zh": ("一定会", "必定", "必然", "绝对会", "保证", "肯定", "注定", "百分之百"),
-    "de": ("auf jeden fall", "definitiv", "garantiert", "zweifellos", "sicher"),
-    "es": ("sin duda", "definitivamente", "garantizado", "seguro", "con certeza"),
-    "fr": ("sans aucun doute", "assurément", "garanti", "à coup sûr"),
-    "it": ("senza dubbio", "sicuramente", "garantito", "certamente"),
-    "pl": ("na pewno", "gwarantowane", "bez wątpienia", "z pewnością"),
-    "pt": ("sem dúvida", "garantido", "certamente", "com certeza"),
+    "de": (
+        "auf jeden fall", "definitiv", "garantiert", "zweifellos", "sicher",
+        "unausweichlich", "unweigerlich", "zweifelsfrei", "bestimmt",
+    ),
+    "es": (
+        "sin duda", "definitivamente", "garantizado", "seguro", "con certeza",
+        "inevitablemente",
+    ),
+    "fr": (
+        "sans aucun doute", "assurément", "garanti", "à coup sûr",
+        "certainement", "inévitablement",
+    ),
+    "it": (
+        "senza dubbio", "sicuramente", "garantito", "certamente",
+        "inevitabilmente",
+    ),
+    "pl": (
+        "na pewno", "gwarantowane", "bez wątpienia", "z pewnością",
+        "bezsprzecznie", "zdecydowanie",
+    ),
+    "pt": (
+        "sem dúvida", "garantido", "certamente", "com certeza",
+        "inevitavelmente",
+    ),
     "bg": (
         "гарантирано", "без съмнение", "непременно", "задължително",
-        "безспорно", "несъмнено", "безпогрешно", "със сигурност",
+        "безспорно", "несъмнено", "безпогрешно", "със сигурност", "неизбежно",
+        "безусловно",
     ),
     "ru": (
         "без сомнения", "гарантированно", "неизбежно", "обязательно",
-        "наверняка", "несомненно",
+        "наверняка", "несомненно", "точно", "непременно", "безусловно",
+        "стопроцентно",
     ),
     "uk": (
         "безперечно", "гарантовано", "неминуче", "обов'язково", "напевно",
-        "безумовно", "неодмінно",
+        "безумовно", "неодмінно", "точно", "певно", "беззаперечно",
     ),
-    "ar": ("بالتأكيد", "بلا شك", "مضمون"),
-    "el": ("σίγουρα", "βέβαια", "εγγυημένο"),
-    "he": ("בהחלט", "בוודאות", "מובטח"),
-    "ja": ("必ず", "絶対", "確実"),
-    "ko": ("반드시", "확실히", "틀림없이"),
-    "th": ("แน่นอน", "รับประกัน", "แน่อน", "ชัวร์", "การันตี"),
+    "ar": ("بالتأكيد", "بلا شك", "مضمون", "حتماً", "أكيد", "لا محالة"),
+    "el": ("σίγουρα", "βέβαια", "εγγυημένο", "υπωσδήποτε", "αναμφίβολα", "βεβαίως"),
+    "he": ("בהחלט", "בוודאות", "מובטח", "בטוח", "ודאי", "בוודאי", "ברור"),
+    "ja": ("必ず", "絶対", "確実", "間違いない", "きっと", "確実に"),
+    # Korean inflects, so the stem is listed: 확실 covers 확실한, 확실하게 and
+    # 확실하다, each of which promises the outcome it attaches to.
+    "ko": ("반드시", "확실히", "틀림없이", "확실", "분명"),
+    "th": (
+        "แน่นอน", "รับประกัน", "แน่อน", "ชัวร์", "การันตี", "รับรอง", "มั่นใจ",
+    ),
     "vi": ("chắc chắn", "nhất định", "đảm bảo", "ắt"),
-    "hi": ("ज़रूर", "जरूर", "निश्चित", "पक्का", "बेशक"),
-    "bn": ("অবশ্যই", "নিশ্চিত"),
-    "ta": ("உறுதியாக", "நிச்சயமாக"),
-    "te": ("ఖచ్చితంగా", "నిశ్చయంగా", "నిశ్శ్చయంగా", "తప్పకుండా", "నమ్మకంగా"),
+    # Devanagari inflects too: पक्क covers both पक्का and पक्की.
+    "hi": ("ज़रूर", "जरूर", "निश्चित", "पक्क", "बेशक", "गारंटी"),
+    "bn": ("অবশ্যই", "নিশ্চিত", "গ্যারান্টি", "নিশ্চয়"),
+    "ta": ("உறுதியாக", "நிச்சயமாக", "கண்டிப்பாக"),
+    "te": (
+        "ఖచ్చితంగా", "నిశ్చయంగా", "నిశ్శ్చయంగా", "తప్పకుండా", "నమ్మకంగా",
+        "పక్కా", "హామీ",
+    ),
 }
 
 # Languages whose short answers are recognisable on their own: greetings and

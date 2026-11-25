@@ -140,7 +140,11 @@ class FakeModelClient:
         if self.reading_error is not None:
             raise self.reading_error
 
-        user_text = latest_user_content(messages) or ""
+        # The real ModelClient refuses a conversation with no user text rather
+        # than judging an empty string, and so does this one.
+        user_text = latest_user_content(messages)
+        if user_text is None:
+            raise ModelError(MODEL_RESPONSE_ERROR_CODE, True)
         if _report_is_acceptable(self.reading_response, user_text):
             return self.reading_response
 
@@ -217,6 +221,18 @@ def test_application_startup_requires_api_key(monkeypatch):
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
 
     with pytest.raises(RuntimeError, match="OPENROUTER_API_KEY is required"):
+        with TestClient(main_module.app):
+            pass
+
+
+def test_application_startup_names_a_model_override(monkeypatch):
+    # The service runs one fixed model. When the environment asks for another
+    # one, the startup message says which setting broke, instead of blaming a
+    # key that is present.
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    monkeypatch.setenv("OPENROUTER_MODEL", "anthropic/claude-3.5-sonnet")
+
+    with pytest.raises(RuntimeError, match="no model fallback"):
         with TestClient(main_module.app):
             pass
 
@@ -905,6 +921,67 @@ def test_reading_rejects_a_report_from_a_client_that_skipped_validation(
     assert len(skipping.reading_calls) == 1
 
 
+def test_reading_reports_a_report_missing_a_required_field_as_unusable(
+    client,
+    model_client,
+):
+    incomplete = dict(REPORT)
+    del incomplete["disclaimer"]
+    model_client.reading_response = incomplete
+    model_client.repair_reading_response = incomplete
+    response = client.post(
+        "/reading",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [{"role": "user", "content": "Please summarize this."}],
+        },
+    )
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "code": MODEL_RESPONSE_ERROR_CODE,
+        "message": "The model returned an unusable response.",
+        "retryable": True,
+    }
+    # The repair attempt happens, and a second report without its disclaimer
+    # ends the request the same way.
+    assert len(model_client.reading_calls) == 2
+
+
+def test_chat_reports_a_reply_the_service_cannot_render_as_unusable(
+    client,
+    monkeypatch,
+):
+    # /chat has the same guard /reading has: a reply that is not text is a model
+    # output problem, reported as a retryable model error rather than a 500.
+    class ProseReplyClient:
+        async def chat(self, messages, user_text=None):
+            return {"content": "What part of this feels least reversible?"}
+
+    main_module.app.dependency_overrides[
+        main_module.get_model_client
+    ] = lambda: ProseReplyClient()
+    try:
+        response = client.post(
+            "/chat",
+            json={
+                "chart": chart_payload(),
+                "history": [],
+                "messages": [{"role": "user", "content": "Please summarize this."}],
+            },
+        )
+    finally:
+        main_module.app.dependency_overrides.clear()
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "code": MODEL_RESPONSE_ERROR_CODE,
+        "message": "The model returned an unusable response.",
+        "retryable": True,
+    }
+
+
 def test_reading_reports_a_report_with_extra_fields_as_unusable(client):
     # A report carrying a field nobody asked for is an unusable model output,
     # reported as the retryable model error rather than a server error whose
@@ -1044,6 +1121,23 @@ def test_validation_and_geocoder_errors_use_stable_envelopes(
         "retryable": retryable,
     }
     assert response.json()["message"]
+
+
+def test_geocoder_unavailability_is_retryable(client, monkeypatch):
+    # "City lookup is temporarily unavailable" tells the client to try again;
+    # an unusable city name does not, and the two must not share a flag.
+    async def fake_resolve_city(query):
+        raise GeocoderError("geocoder_unavailable")
+
+    monkeypatch.setattr(main_module, "resolve_city", fake_resolve_city)
+    response = client.post("/geocode", json={"query": "Austin"})
+
+    assert response.status_code == 503
+    assert response.json() == {
+        "code": "geocoder_unavailable",
+        "message": "City lookup is temporarily unavailable.",
+        "retryable": True,
+    }
 
 
 @pytest.mark.parametrize(
