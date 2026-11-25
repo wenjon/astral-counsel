@@ -15,6 +15,7 @@ from app.policy import (
     normalize_reading_payload,
     safety_guidance_for_text,
     safety_reading_payload,
+    validate_conversation_content,
 )
 from app.prompts import build_messages
 from app.schemas import (
@@ -27,7 +28,11 @@ from app.schemas import (
     ReadingRequest,
     ReadingResult,
 )
-from app.settings import MANDATED_OPENROUTER_MODEL, Settings
+from app.settings import (
+    MANDATED_OPENROUTER_BASE_URL,
+    MANDATED_OPENROUTER_MODEL,
+    Settings,
+)
 
 
 ERROR_MESSAGES = {
@@ -64,6 +69,34 @@ ERROR_STATUS = {
     "invalid_model_response": 502,
 }
 
+# Whether the WordPress client should try again follows from the code alone, so
+# no exception carries its own opinion about it. A request the upstream refused
+# on its merits does not improve on a second attempt; a lookup or a reply that
+# never arrived might.
+RETRYABLE_ERROR_CODES = frozenset(
+    {
+        "geocoder_unavailable",
+        "geocoder_invalid_response",
+        "model_quota",
+        "model_unavailable",
+        "model_timeout",
+        "invalid_model_response",
+    }
+)
+
+_SETTING_PROBLEMS = {
+    "openrouter_api_key": "OPENROUTER_API_KEY is required",
+    "openrouter_base_url": (
+        "OPENROUTER_BASE_URL cannot be changed: the Astral Oracle sends its key "
+        f"only to {MANDATED_OPENROUTER_BASE_URL}"
+    ),
+    "openrouter_model": (
+        "OPENROUTER_MODEL cannot be changed: the Astral Oracle runs "
+        f"{MANDATED_OPENROUTER_MODEL} and has no model fallback"
+    ),
+    "request_timeout_seconds": "REQUEST_TIMEOUT_SECONDS must be a number of seconds",
+}
+
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
@@ -78,18 +111,19 @@ async def lifespan(application: FastAPI):
 
 
 def _startup_problem(exc: ValidationError) -> str:
-    """Name the setting that broke. A missing key and a swapped model look the
-    same from outside, and only one of them is fixed by adding a key."""
+    """Name the setting that broke. A missing key, a swapped model, a moved API
+    host and a bad timeout look the same from outside, and only one of them is
+    fixed by adding a key."""
     fields = {
         ".".join(str(part) for part in problem.get("loc", ())).lower()
         for problem in exc.errors()
     }
-    if "openrouter_api_key" in fields:
-        return "OPENROUTER_API_KEY is required"
-    return (
-        "OPENROUTER_MODEL cannot be changed: the Astral Oracle runs "
-        f"{MANDATED_OPENROUTER_MODEL} and has no model fallback"
-    )
+    named = sorted(field for field in fields if field in _SETTING_PROBLEMS)
+    if named:
+        return "; ".join(_SETTING_PROBLEMS[field] for field in named)
+    # A setting this module does not recognise is named by field only: the
+    # validation message can carry the value the operator typed.
+    return "Invalid service setting: " + ", ".join(sorted(fields))
 
 
 app = FastAPI(
@@ -149,6 +183,13 @@ async def chat(
         # A reply this service cannot hand to the WordPress client is a model
         # output problem, and is reported as one: retryable, not a server fault.
         raise ModelError(MODEL_RESPONSE_ERROR_CODE, True)
+    # The reply is read once more here, in the same way a reading report is:
+    # what leaves this service has to hold the framing promise on its own,
+    # whatever the client upstream did or did not check.
+    try:
+        validate_conversation_content(content, user_text)
+    except ValueError:
+        raise ModelError(MODEL_RESPONSE_ERROR_CODE, True) from None
     return ChatResponse(content=content)
 
 
@@ -189,9 +230,10 @@ async def reading(
 
 @app.exception_handler(GeocoderError)
 async def geocoder_error(request: Request, exc: GeocoderError):
-    # A lookup that could not reach the gazetteer is the case the client should
-    # try again for; a city name the lookup cannot use never improves on a retry.
-    return _error_response(exc.code, retryable=exc.code == "geocoder_unavailable")
+    # A lookup that could not reach the gazetteer, or answered with something
+    # unusable, is the case the client should try again for; a city name the
+    # lookup cannot use never improves on a retry.
+    return _error_response(exc.code, retryable=_is_retryable(exc.code))
 
 
 @app.exception_handler(ChartError)
@@ -201,7 +243,7 @@ async def chart_error(request: Request, exc: ChartError):
 
 @app.exception_handler(ModelError)
 async def model_error(request: Request, exc: ModelError):
-    return _error_response(exc.code, retryable=exc.retryable)
+    return _error_response(exc.code, retryable=_is_retryable(exc.code))
 
 
 @app.exception_handler(RequestValidationError)
@@ -249,6 +291,11 @@ def _place_candidate(place: Place) -> PlaceCandidate:
         longitude=place.longitude,
         timezone=place.timezone,
     )
+
+
+def _is_retryable(code: str) -> bool:
+    """Whether this failure is worth another attempt, decided by its code."""
+    return code in RETRYABLE_ERROR_CODES
 
 
 def _error_response(

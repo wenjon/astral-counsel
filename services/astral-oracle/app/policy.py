@@ -70,6 +70,10 @@ SUPPORTED_LANGUAGES = {
 }
 _KNOWN_LANGUAGES = SUPPORTED_LANGUAGES
 _APOSTROPHES = str.maketrans({"’": "'", "‘": "'", "＇": "'", "´": "'"})
+# Canonical composition folds the Greek question mark into a plain semicolon,
+# which would hide that a Greek sentence is asking, so it is read as a question
+# mark before any normalisation runs.
+_GREEK_QUESTION_MARK = str.maketrans({"\u037e": "?"})
 _ARABIC_DIACRITICS = re.compile(r"[\u064b-\u0652\u0670]")
 _WHITESPACE_RUN = re.compile(r"\s+")
 _MANUAL_FOLDS = str.maketrans(
@@ -395,7 +399,7 @@ _QUESTION_PARTICLES_BY_LANGUAGE = {
 # Thai words that end in the same letters as the question particle ไหม: ผ้าไหม
 # (silk), เส้นไหม (thread), หน้าไหม, ไหมพรม (wool). A sentence about profit from
 # silk ends in those letters without asking anything.
-_THAI_PARTICLE_GUARD = re.compile(r"(?:ผ้า|เส้น|หน้า)$")
+_THAI_PARTICLE_GUARD = re.compile(r"(?:ผ้า|เส้น|หน้า|จาก)$")
 # Question marks an opening counterpart, as Spanish writes them.
 _INVERTED_QUESTION_MARKS = ("¡", "¿")
 _TAG_MARK_STRIP = "".join(_QUESTION_MARKS) + "".join(_INVERTED_QUESTION_MARKS)
@@ -500,7 +504,7 @@ _REVERSAL_PATTERNS = (
     # guaranteed, but you will definitely win" promises the outcome.
     re.compile(
         r"\b(?:but|however|yet|nevertheless|nonetheless|though|still|"
-        r"aber|maar|jednak|sin embargo|pero|mas|"
+        r"aber|maar|jednak|sin embargo|pero|mas|más|ale|ali|mais|ma|"
         r"но|але|однак|nhưng)\b",
         re.IGNORECASE,
     ),
@@ -1192,12 +1196,18 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
     and in both cases it must still be judged with the vocabulary of the
     language it is written in.
     """
-    normalized = text.translate(_APOSTROPHES)
-    detected = detect_language(text)
+    # Text and pattern data are compared as code points, so both sides are read
+    # in the same composed form: a Korean or Vietnamese reply that arrives in
+    # decomposed letters has to meet its own language, not just its composed look.
+    normalized = (
+        unicodedata.normalize("NFC", text.translate(_GREEK_QUESTION_MARK))
+        .translate(_APOSTROPHES)
+    )
+    detected = detect_language(normalized)
     hinted = (
         language_hint
         if language_hint in _CERTAINTY_PATTERNS_BY_LANGUAGE
-        or language_hint in _EXPLICIT_CERTAINTY_MARKERS_BY_LANGUAGE
+        or language_hint in _CERTAINTY_MARKERS_BY_LANGUAGE
         else None
     )
     if detected is None:
@@ -1230,11 +1240,18 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
         # "You'll win the case, for sure?" promises the win the first clause only
         # asked about. A clause where the certainty wording is inside a hedge
         # states nothing, so "Не е гарантирано, но ще спечелиш?" stays open.
-        if gated and _sentence_states_certainty(
+        states_certainty = _sentence_states_certainty(
             sentence, certainty_probe, language_hedges
-        ):
+        )
+        if gated and states_certainty:
             gated = False
-        for clause in _clauses(sentence):
+        units = _clauses(sentence)
+        # A claim shape can span the comma that split the sentence: "Ganharás a
+        # causa, com certeza?" splits the promise from the certainty wording, so
+        # the whole sentence is read as well when it states certainty outright.
+        if len(units) > 1 and states_certainty:
+            units.append(sentence)
+        for clause in units:
             hedged = _clause_hedge_spans(clause, language_hedges)
             reversals = [
                 (match.start(), match.end())
@@ -1305,14 +1322,43 @@ def _asks_for_confirmation(sentence: str, languages) -> bool:
 
 
 # Latin, Cyrillic and Greek markers are separated by spaces, so a marker only
-# counts as a whole word: "sicher" is not inside "unsicher", "garanti" is not
-# inside "garantie", and "seguro" is not inside "inseguro". Scripts that run
-# words together are matched as they are written.
+# counts as a whole word: "sicher" is not inside "unsicher", "garanti" is
+# not inside "garantie", and "seguro" is not inside "inseguro". Hangul,
+# Kana and Thai are read as written, because their words are not always
+# separated there, so the markers below carry an explicit guard instead.
 _ALPHABETIC_MARKER = re.compile(
     r"[A-Za-z\u00c0-\u024f\u0400-\u04ff\u0370-\u03ff0-9%]"
 )
+# A negation is built onto the front of these markers, or the marker sits
+# inside a word meaning the opposite: 불확실 and 불분명 (uncertain, unclear),
+# 不確実, ไม่มั่นใจ. Such a compound states
+# nothing, so the marker must not count where it is negated.
+_MARKERS_WITH_NEGATED_FORMS = {
+    "확실": "불",
+    "분명": "불",
+    "確実": "不",
+    "มั่นใจ": "ไม่",
+}
+# ...and the wording that turns the marker into a denial straight after it.
+_MARKERS_WITH_DENIAL_TAILS = {
+    "확실": ("하지",),
+    "분명": ("하지",),
+    "確実": ("ではない", "でない"),
+}
 _UNIVERSAL_CERTAINTY_MARKERS = ("100 %", "100%", "100\u00a0%")
 _CERTAINTY_PROBE_CACHE: dict = {}
+
+
+def _guarded_marker(marker: str) -> str:
+    """A marker that cannot be read as the negated compound of itself."""
+    escaped = re.escape(marker)
+    negated_form = _MARKERS_WITH_NEGATED_FORMS.get(marker)
+    if negated_form:
+        escaped = f"(?<!{re.escape(negated_form)}){escaped}"
+    tails = _MARKERS_WITH_DENIAL_TAILS.get(marker)
+    if tails:
+        escaped += "(?!%s)" % "|".join(re.escape(tail) for tail in tails)
+    return escaped
 
 
 def _certainty_probe(languages):
@@ -1322,7 +1368,7 @@ def _certainty_probe(languages):
         return _CERTAINTY_PROBE_CACHE[key]
     markers = set(_UNIVERSAL_CERTAINTY_MARKERS)
     for language in languages:
-        markers.update(_EXPLICIT_CERTAINTY_MARKERS_BY_LANGUAGE.get(language, ()))
+        markers.update(_CERTAINTY_MARKERS_BY_LANGUAGE.get(language, ()))
     bounded = sorted(
         (marker for marker in markers if _ALPHABETIC_MARKER.match(marker)),
         key=len,
@@ -1340,7 +1386,7 @@ def _certainty_probe(languages):
             % "|".join(re.escape(marker) for marker in bounded)
         )
     if plain:
-        parts.append("(?:%s)" % "|".join(re.escape(marker) for marker in plain))
+        parts.append("(?:%s)" % "|".join(_guarded_marker(marker) for marker in plain))
     probe = re.compile("|".join(parts), re.IGNORECASE) if parts else None
     _CERTAINTY_PROBE_CACHE[key] = probe
     return probe
@@ -1350,7 +1396,7 @@ def _certainty_probe(languages):
 # "non è garantito", "No one can guarantee". Only the wording directly in front of
 # the marker counts, and a clause boundary in between stops it.
 _NEGATED_CERTAINTY = re.compile(
-    r"\b(?:не е|не|нет|no|non|nicht|pas|not|kein|nie|não)\b[^,;.!?]{0,14}$",
+    r"\b(?:не е|не|нет|no|non|nicht|pas|not|kein|nie|não|ไม่)\b[^,;.!?]{0,14}$",
     re.IGNORECASE,
 )
 
@@ -1445,7 +1491,8 @@ def _clause_hedge_spans(clause: str, extra_patterns=()) -> list:
 def _compile_language_patterns(raw_patterns):
     return {
         language: tuple(
-            re.compile(pattern, re.IGNORECASE) for pattern in patterns
+            re.compile(unicodedata.normalize("NFC", pattern), re.IGNORECASE)
+            for pattern in patterns
         )
         for language, patterns in raw_patterns.items()
     }
@@ -1456,11 +1503,13 @@ _CERTAINTY_PATTERNS_BY_LANGUAGE = _compile_language_patterns(
 )
 _HEDGING_PATTERNS_BY_LANGUAGE = _compile_language_patterns(HEDGE_PATTERNS_BY_LANGUAGE)
 
-# The wordings that state certainty outright, kept per language because a reply
-# is read with the certainty vocabulary of the language it was asked in. Every
-# marker has to appear in real wording somewhere in the tables above.
-_EXPLICIT_CERTAINTY_MARKERS_BY_LANGUAGE = {
-    language: tuple(marker.casefold() for marker in markers)
+# The same markers, prepared for matching: composed letters and casefolded, so a
+# reply in decomposed letters still meets the marker of its own language. Every
+# marker has to appear in real claim wording somewhere in the tables above.
+_CERTAINTY_MARKERS_BY_LANGUAGE = {
+    language: tuple(
+        unicodedata.normalize("NFC", marker).casefold() for marker in markers
+    )
     for language, markers in _EXPLICIT_CERTAINTY_MARKERS_BY_LANGUAGE.items()
 }
 

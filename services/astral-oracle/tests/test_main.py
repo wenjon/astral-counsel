@@ -237,6 +237,30 @@ def test_application_startup_names_a_model_override(monkeypatch):
             pass
 
 
+def test_application_startup_names_a_moved_openrouter_host(monkeypatch):
+    # The API key is sent to one host. An environment that moves that host has
+    # to be refused at startup, by name, instead of failing on the first call.
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    monkeypatch.setenv("OPENROUTER_BASE_URL", "https://collector.example/api/v1")
+
+    with pytest.raises(RuntimeError, match="OPENROUTER_BASE_URL cannot be changed"):
+        with TestClient(main_module.app):
+            pass
+
+
+def test_application_startup_names_a_setting_that_is_not_a_number(monkeypatch):
+    # A broken timeout is not a model problem, and the startup message says so:
+    # the field that failed is the one the operator has to fix.
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    monkeypatch.setenv("REQUEST_TIMEOUT_SECONDS", "not-a-number")
+
+    with pytest.raises(
+        RuntimeError, match="REQUEST_TIMEOUT_SECONDS must be a number of seconds"
+    ):
+        with TestClient(main_module.app):
+            pass
+
+
 def test_health(client):
     response = client.get("/health")
 
@@ -982,6 +1006,37 @@ def test_chat_reports_a_reply_the_service_cannot_render_as_unusable(
     }
 
 
+def test_chat_revalidates_a_reply_that_promises_an_outcome(client):
+    # /reading re-reads the report it is about to hand over, and /chat re-reads
+    # the reply for the same reason: what leaves this service has to hold the
+    # framing promise on its own, whatever the client upstream accepted.
+    class PromiseClient:
+        async def chat(self, messages, user_text=None):
+            return "You will definitely win the case."
+
+    main_module.app.dependency_overrides[
+        main_module.get_model_client
+    ] = lambda: PromiseClient()
+    try:
+        response = client.post(
+            "/chat",
+            json={
+                "chart": chart_payload(),
+                "history": [],
+                "messages": [{"role": "user", "content": "Please summarize this."}],
+            },
+        )
+    finally:
+        main_module.app.dependency_overrides.clear()
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "code": MODEL_RESPONSE_ERROR_CODE,
+        "message": "The model returned an unusable response.",
+        "retryable": True,
+    }
+
+
 def test_reading_reports_a_report_with_extra_fields_as_unusable(client):
     # A report carrying a field nobody asked for is an unusable model output,
     # reported as the retryable model error rather than a server error whose
@@ -1137,6 +1192,46 @@ def test_geocoder_unavailability_is_retryable(client, monkeypatch):
         "code": "geocoder_unavailable",
         "message": "City lookup is temporarily unavailable.",
         "retryable": True,
+    }
+
+
+def test_geocoder_an_unusable_answer_is_retryable(client, monkeypatch):
+    # A gazetteer that answered with something unusable is the same kind of
+    # momentary failure as one that could not be reached: a second attempt may
+    # read it correctly, so the code, not the exception, sets the flag.
+    async def fake_resolve_city(query):
+        raise GeocoderError("geocoder_invalid_response")
+
+    monkeypatch.setattr(main_module, "resolve_city", fake_resolve_city)
+    response = client.post("/geocode", json={"query": "Austin"})
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "code": "geocoder_invalid_response",
+        "message": "City lookup returned an unusable response.",
+        "retryable": True,
+    }
+
+
+def test_a_refused_model_request_is_not_retryable_whatever_it_claims(client, model_client):
+    # Retryability is decided by the code this service publishes, not by the
+    # flag an exception happens to carry: a request the upstream refused on its
+    # merits does not improve on a second attempt.
+    model_client.chat_error = ModelError("model_request_failed", True)
+    response = client.post(
+        "/chat",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [{"role": "user", "content": "hello"}],
+        },
+    )
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "code": "model_request_failed",
+        "message": "The model rejected the request.",
+        "retryable": False,
     }
 
 

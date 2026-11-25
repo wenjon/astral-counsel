@@ -3,11 +3,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 MANDATED_OPENROUTER_MODEL = "dots-studio/dots-3-note-preview:free"
+MANDATED_OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 
 
 class Settings(BaseSettings):
     openrouter_api_key: str
-    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    openrouter_base_url: str = MANDATED_OPENROUTER_BASE_URL
     openrouter_model: str = MANDATED_OPENROUTER_MODEL
     request_timeout_seconds: float = 45.0
 
@@ -23,6 +24,18 @@ class Settings(BaseSettings):
         if not value.strip():
             raise ValueError("openrouter_api_key must not be blank")
         return value.strip()
+
+    @field_validator("openrouter_base_url")
+    @classmethod
+    def base_url_must_be_openrouter(cls, value: str) -> str:
+        # The key is sent to this host on every request, so the host is not a
+        # free-setting: the service only ever talks to the OpenRouter API.
+        cleaned = value.strip().rstrip("/")
+        if cleaned != MANDATED_OPENROUTER_BASE_URL:
+            raise ValueError(
+                f"openrouter_base_url must be {MANDATED_OPENROUTER_BASE_URL}"
+            )
+        return cleaned
 
     @field_validator("openrouter_model")
     @classmethod

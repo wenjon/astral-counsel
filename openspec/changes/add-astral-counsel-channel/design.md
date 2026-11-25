@@ -60,7 +60,9 @@ OPENROUTER_MODEL=dots-studio/dots-3-note-preview:free
 OPENROUTER_API_KEY=<protected>
 ```
 
-不自动回退其他模型。若免费模型下线，更新受保护配置中的模型名并重新部署。
+不自动回退其他模型。`OPENROUTER_BASE_URL` 和 `OPENROUTER_MODEL` 只接受上面这两个
+固定值：任何覆盖都会在启动校验中被拒绝，并点名是哪一项设置出了问题。若免费模型
+下线，先更新服务代码里的指定模型常量，再重新部署。
 Google OAuth、管理员入口标识和本机服务 URL 使用独立的
 `/etc/luckplusone/wordpress.php` 受保护配置，不放入 FastAPI 环境文件。
 
@@ -215,7 +217,8 @@ PHP 或 Nginx 无法保持流，前端使用完整响应并逐字显示，不改
 
 ## Risks / Trade-offs
 
-- 免费模型可能下线或限流 → 模型名配置化，显示可重试错误，不在请求中静默切换。
+- 免费模型可能下线或限流 → 模型名固定为指定模型（环境变量覆盖在启动时被拒绝），
+  显示可重试错误，不在请求中静默切换。
 - Google-only 登录可能导致用户失去账户访问 → 管理员人工恢复，后台保留私密
   密码入口和 WP-CLI。
 - Nominatim 可能限流或不可用 → 强制缓存、User-Agent、低并发和明确重试提示。

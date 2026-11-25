@@ -162,7 +162,11 @@ class FakeModelClient:
     async def reading(self, messages):
         self.reading_calls.append(messages)
 
-        user_text = latest_user_content(messages) or ""
+        user_text = latest_user_content(messages)
+        if user_text is None:
+            # The real client stops here: a report has to be judged against the
+            # language of the user's own message, and there is none.
+            raise ModelError(MODEL_RESPONSE_ERROR_CODE, True)
         if _report_is_acceptable(self.reading_response, user_text):
             return self.reading_response
 

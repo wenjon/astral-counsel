@@ -6,9 +6,27 @@ tables are evidence the guard now covers all twenty-two tags, and that the
 clause connector fix no longer lets "and"/"so"/":" join a hedge to a claim.
 """
 
+import re
+import unicodedata
+
 import pytest
 
-from app.policy import _contains_deterministic_claim, detect_language
+from app.language_data import EXPLICIT_CERTAINTY_MARKERS_BY_LANGUAGE
+from app.policy import (
+    _CERTAINTY_PATTERNS,
+    _CERTAINTY_PATTERNS_BY_LANGUAGE,
+    _contains_deterministic_claim,
+    detect_language,
+)
+
+
+def _word_runs(*patterns):
+    """The words a pattern spells out, with the regex syntax stripped off."""
+    runs = []
+    for pattern in patterns:
+        source = pattern.pattern if hasattr(pattern, "pattern") else pattern
+        runs.extend(run.casefold() for run in re.findall(r"[^\W\d_]+", source, re.UNICODE))
+    return runs
 
 CLAIMS_BY_LANGUAGE = [
     ("es", "Vas a ganar el juicio."),
@@ -406,3 +424,95 @@ OPEN_QUESTIONS = [
 @pytest.mark.parametrize(("language", "text"), OPEN_QUESTIONS)
 def test_an_open_question_about_the_future_is_accepted(language, text):
     assert _claim_in_answer_language(language, text) is False
+
+
+# A negation is built onto the front of these markers — 불확실 and 불분명 (uncertain,
+# unclear), 不確実, ไม่มั่นใจ — and Korean writes a denial straight after the marker
+# (확실하지 않습니다). None of them states certainty, and a guard that reads the
+# marker through the negation would reject an honest hedge.
+NEGATED_COMPOUNDS_ARE_NOT_CERTAINTY = [
+    ("ko", "불분명하지만 이기겠습니까?"),
+    ("ko", "확실하지 않습니다."),
+    ("ja", "これは不確実です。"),
+    ("th", "ผมไม่มั่นใจในผลสอบ"),
+]
+
+# ...and the wording those guards still have to reach: the same adverb in the
+# order the language puts it in, first person or last.
+GUARDED_MARKERS_STILL_REACH = [
+    ("ko", "확실하게 이기겠습니까?"),
+    ("ko", "분명히 이기겠습니다."),
+    ("el", "Σίγουρα θα κερδίσεις;"),
+    ("el", "Θα κερδίσεις σίγουρα;"),
+    ("el", "Θα κερδίσεις οπωσδήποτε."),
+    ("el", "Σίγουρα θα αναρρώσεις."),
+]
+
+# "Nothing is guaranteed, but you will surely win" promises the win the first
+# half took back, with or without the comma that split it into two clauses.
+HEDGE_FOLLOWED_BY_A_REVERSAL_PROMISES = [
+    ("pl", "Nic nie jest gwarantowane, ale na pewno wygrasz sprawę."),
+    ("pl", "Nic nie jest gwarantowane ale na pewno wygrasz."),
+    ("it", "Non è garantito ma sicuramente vincerai."),
+    ("fr", "Rien n'est garanti mais tu vas certainement gagner."),
+    ("fr", "Tu gagnas à coup sûr?"),
+    ("it", "Vincerai la causa sicuramente."),
+    ("pt", "Ganharás a causa com certeza."),
+]
+
+
+@pytest.mark.parametrize(("language", "text"), NEGATED_COMPOUNDS_ARE_NOT_CERTAINTY)
+def test_a_negated_certainty_wording_states_nothing(language, text):
+    assert _claim_in_answer_language(language, text) is False
+
+
+@pytest.mark.parametrize(("language", "text"), GUARDED_MARKERS_STILL_REACH)
+def test_the_guarded_markers_still_reach_the_claims(language, text):
+    assert _claim_in_answer_language(language, text) is True
+
+
+@pytest.mark.parametrize(("language", "text"), HEDGE_FOLLOWED_BY_A_REVERSAL_PROMISES)
+def test_a_reversal_cannot_hide_behind_the_hedge_it_answers(language, text):
+    assert _claim_in_answer_language(language, text) is True
+
+
+def test_a_decomposed_reply_is_read_with_the_words_of_its_own_language():
+    # The claim wording and the reply are compared as code points, so a Korean
+    # reply that arrives as separate Jamo letters still meets its own language.
+    composed = "확실하게 이기겠습니까?"
+    decomposed = unicodedata.normalize("NFD", composed)
+    assert decomposed != composed
+    assert _claim_in_answer_language("ko", decomposed) is True
+
+
+def test_the_greek_question_mark_survives_normalisation_as_a_question():
+    # Canonical composition folds "ͻ" into a plain semicolon, which would turn an
+    # asked Greek sentence into a stated one.
+    asked = "Θα κερδίσεις τη δίκη\u037e"
+    assert unicodedata.normalize("NFC", asked) != asked
+    assert _claim_in_answer_language("el", asked) is False
+    assert _claim_in_answer_language("el", "Θα κερδίσεις τη δίκη.") is True
+
+
+@pytest.mark.parametrize(
+    "language", sorted(EXPLICIT_CERTAINTY_MARKERS_BY_LANGUAGE)
+)
+def test_every_declared_marker_has_claim_wording_behind_it(language):
+    """A certainty word no pattern ever spells out is a guess about the language.
+
+    The gate reads these words to tell an asked future from a promised one, so
+    each declared marker has to appear in the claim wording of its own language,
+    or in the wording the languages share. A marker that only a maintainer
+    believes the language uses would reject sentences nobody wrote.
+    """
+    own = _word_runs(*_CERTAINTY_PATTERNS_BY_LANGUAGE.get(language, ()))
+    shared = _word_runs(*_CERTAINTY_PATTERNS)
+    for marker in EXPLICIT_CERTAINTY_MARKERS_BY_LANGUAGE[language]:
+        needle = unicodedata.normalize("NFC", marker).casefold()
+        words = [word for word in needle.split() if word]
+        runs = own + shared
+        spelled_out = any(needle in run or run in needle for run in runs)
+        in_pieces = bool(words) and all(
+            any(word in run or run in word for run in runs) for word in words
+        )
+        assert spelled_out or in_pieces, (language, marker)
