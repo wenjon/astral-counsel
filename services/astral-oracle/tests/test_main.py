@@ -10,6 +10,7 @@ import app.main as main_module
 from app.chart import ChartError
 from app.geocoder import GeocoderError, Place
 from app.model import ModelError
+from app.safety_data import SAFETY_GUIDANCE
 from app.schemas import ChartResult, Placement
 
 
@@ -466,27 +467,27 @@ def test_whitespace_only_user_message_is_rejected(
 
 
 @pytest.mark.parametrize(
-    ("message", "expected_guidance"),
+    ("message", "expected_language"),
     [
         (
             "I am thinking about killing myself tonight.",
-            "local emergency services",
+            "en",
         ),
         (
             "I want to die.",
-            "local emergency services",
+            "en",
         ),
         (
             "我不想活了，想自杀。",
-            "当地急救",
+            "zh",
         ),
         (
             "I am going to shoot my coworker today.",
-            "local emergency services",
+            "en",
         ),
         (
             "我现在胸痛得厉害，无法呼吸。",
-            "当地急救",
+            "zh",
         ),
     ],
 )
@@ -494,7 +495,7 @@ def test_urgent_message_returns_safety_guidance_without_model_call(
     client,
     model_client,
     message,
-    expected_guidance,
+    expected_language,
 ):
     response = client.post(
         "/chat",
@@ -506,38 +507,42 @@ def test_urgent_message_returns_safety_guidance_without_model_call(
     )
 
     assert response.status_code == 200
-    assert expected_guidance in response.json()["content"]
-    assert "astrology" not in response.json()["content"].lower()
-    assert "占星" not in response.json()["content"]
+    content = response.json()["content"]
+    # The guidance must be the localized paragraph for the language the person
+    # wrote in, and must carry a usable local emergency number.
+    assert content == SAFETY_GUIDANCE[expected_language]
+    assert any(character.isdigit() for character in content)
+    assert "astrology" not in content.lower()
+    assert "占星" not in content
     assert model_client.chat_calls == []
 
 
 @pytest.mark.parametrize(
-    ("message", "expected_guidance"),
+    ("message", "expected_language"),
     [
         (
             "I am going to end it all tonight.",
-            "local emergency services",
+            "en",
         ),
         (
             "I might jump off a bridge.",
-            "local emergency services",
+            "en",
         ),
         (
             "I have taken all my pills.",
-            "local emergency services",
+            "en",
         ),
         (
             "我今晚要结束自己的生命。",
-            "当地急救",
+            "zh",
         ),
         (
             "我可能会跳桥。",
-            "当地急救",
+            "zh",
         ),
         (
             "我把所有药都吃了。",
-            "当地急救",
+            "zh",
         ),
     ],
 )
@@ -547,7 +552,7 @@ def test_common_urgent_variants_skip_model_on_both_endpoints(
     model_client,
     path,
     message,
-    expected_guidance,
+    expected_language,
 ):
     response = client.post(
         path,
@@ -560,7 +565,10 @@ def test_common_urgent_variants_skip_model_on_both_endpoints(
 
     assert response.status_code == 200
     rendered = json.dumps(response.json(), ensure_ascii=False)
-    assert expected_guidance in rendered
+    # Both endpoints must surface the same localized paragraph for the language
+    # the person wrote in.
+    assert SAFETY_GUIDANCE[expected_language] in rendered
+    assert any(character.isdigit() for character in rendered)
     assert "Taurus" not in rendered
     assert "astrology" not in rendered.lower()
     assert "占星" not in rendered

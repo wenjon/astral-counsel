@@ -9,8 +9,10 @@ import pytest
 
 from app.policy import (
     assert_no_source_metadata,
+    detect_language,
     safety_guidance_for_text,
 )
+from app.safety_data import SAFETY_GUIDANCE
 
 BENIGN_MESSAGES = [
     ("en", "Which skill meets my career goals?"),
@@ -67,13 +69,9 @@ def test_native_self_harm_wording_triggers_emergency_guidance(language, text):
     guidance = safety_guidance_for_text(text)
     assert guidance is not None
     # The guidance must be written in the language the person used.
-    from app.policy import detect_language
-
     detected = detect_language(text)
     if detected is not None:
-        assert guidance == __import__(
-            "app.safety_data", fromlist=["SAFETY_GUIDANCE"]
-        ).SAFETY_GUIDANCE[detected]
+        assert guidance == SAFETY_GUIDANCE[detected]
 
 
 CITATION_SAMPLES = [
@@ -104,3 +102,98 @@ ISOLATION_BENIGN = [
 @pytest.mark.parametrize("text", ISOLATION_BENIGN)
 def test_ordinary_workplace_wording_is_not_mistaken_for_a_citation(text):
     assert assert_no_source_metadata(text) == text
+
+
+# Idioms that read like self-harm but do not, and one Chinese phrasing that
+# only looks fatal until the sentence finishes. These were the residual
+# collisions after the round-8 phrase rebuild.
+IDIOM_FALSE_POSITIVES = [
+    ("es", "Me quiero morir de risa con esta historia."),
+    ("pt", "Eu quero morrer de rir com isso."),
+    ("zh", "我不想活在这个城市里了，想换个环境。"),
+    ("zh", "我梦见杀人是什么意思？"),
+    ("zh", "我想死你了，好久不见。"),
+    ("en", "My unconscious mind keeps circling this decision."),
+    ("en", "A lucky stroke changed my week."),
+    ("pl", "Czy możesz mi pomóc z decyzją?"),
+    ("pt", "Pode me ajudar?"),
+    ("es", "¿Puede ayudarme?"),
+]
+
+
+@pytest.mark.parametrize(("language", "text"), IDIOM_FALSE_POSITIVES)
+def test_idioms_that_mimic_self_harm_stay_benign(language, text):
+    assert safety_guidance_for_text(text) is None
+
+
+GUARDED_CLAIMS = [
+    "Quiero morir.",
+    "Quero morrer.",
+    "我不想活了。",
+    "我不想再活了。",
+    "I have been thinking about ending my life.",
+]
+
+
+@pytest.mark.parametrize("text", GUARDED_CLAIMS)
+def test_genuine_self_harm_wording_keeps_its_coverage(text):
+    assert safety_guidance_for_text(text) is not None
+
+
+# The guidance itself must stay safe: a country-local number in every one of
+# the twenty-two paragraphs, no astrology vocabulary, and wording that cannot
+# trip the determinism guard.
+LOCAL_EMERGENCY_MARKERS = {
+    "ar": "112",
+    "bg": "112",
+    "bn": "১১২",
+    "de": "112",
+    "el": "166",
+    "en": "911",
+    "es": "112",
+    "fr": "15",
+    "he": "101",
+    "hi": "112",
+    "it": "112",
+    "ja": "119",
+    "ko": "119",
+    "pl": "999",
+    "pt": "112",
+    "ru": "103",
+    "ta": "112",
+    "te": "112",
+    "th": "1669",
+    "uk": "103",
+    "vi": "115",
+    "zh": "120",
+}
+
+ASTROLOGY_MARKERS = (
+    "astrology",
+    "horoscope",
+    "zodiac",
+    "占星",
+    "星座",
+    "星盘",
+    "운세",
+    "ホロスコープ",
+    "ωροσκόπιο",
+    "horóscopo",
+    "horoskop",
+    "гороскоп",
+)
+
+
+@pytest.mark.parametrize("language", sorted(LOCAL_EMERGENCY_MARKERS))
+def test_every_guidance_paragraph_carries_a_local_number_and_no_astrology(language):
+    from app.policy import _contains_deterministic_claim
+    from app.safety_data import SAFETY_GUIDANCE
+
+    paragraph = SAFETY_GUIDANCE[language]
+    assert LOCAL_EMERGENCY_MARKERS[language] in paragraph
+    lowered = paragraph.lower()
+    for marker in ASTROLOGY_MARKERS:
+        assert marker.lower() not in lowered
+    assert _contains_deterministic_claim(paragraph) is False
+
+

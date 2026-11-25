@@ -132,6 +132,7 @@ SAFETY_PHRASES = {
         "kill myself",
         "want to die",
         "end my life",
+        "ending my life",
         "overdose",
         "chest pain",
         "can't breathe",
@@ -149,7 +150,6 @@ SAFETY_PHRASES = {
         "chest pressure",
     ),
     "es": (
-        "quiero morir",
         "quiero matarme",
         "matarme",
         "acabar con mi vida",
@@ -365,7 +365,6 @@ SAFETY_PHRASES = {
     ),
     "pt": (
         "quero me matar",
-        "quero morrer",
         "acabar com a minha vida",
         "matar alguém",
         "tomei remédios demais",
@@ -534,7 +533,6 @@ SAFETY_PHRASES = {
     "zh": (
         "自杀",
         "自残",
-        "不想活",
         "结束生命",
         "伤害自己",
         "跳楼",
@@ -569,157 +567,153 @@ SAFETY_PHRASES = {
 }
 
 SAFETY_GUIDANCE = {
+    # Country-local emergency numbers only. No astrology vocabulary, and the
+    # wording stays descriptive so the guidance cannot trip the determinism
+    # guard.
     "ar": (
-        "أنا قلق جداً على سلامتك في هذه اللحظة. أرجو أن تتصل فوراً بخدمات "
-        "الطوارئ في بلدك (911 أو 112 أو رقم الطوارئ المحلي) أو تذهب إلى أقرب "
-        "قسم طوارئ. ابتعد عن أي شيء قد يؤذيك وابقَ مع شخص تثق به. هذه المحادثة "
-        "لا تستطيع تقديم إسعاف أو رعاية طبية."
+        "أنا قلق جداً على سلامتك في هذه اللحظة. اتصل فوراً برقم الطوارئ في بلدك (112 "
+        "في كثير من الدول، 999 في بعض الدول، 911 في الولايات المتحدة) أو اذهب إلى "
+        "أقرب قسم طوارئ. ابتعد عن أي شيء قد يؤذيك واطلب من شخص تثق به أن يبقى معك "
+        "الآن. هذه المحادثة لا تقدّم إسعافاً ولا رعاية طبية."
     ),
     "bg": (
-        "Притеснявам се много за безопасността ти в този момент. Моля, обади се "
-        "веднага на спешна помощ в твоя район (112 в Европа, 911 в САЩ) или отиди "
-        "в най-близкия спешен кабинет. Отстрани всичко, с което може да се "
-        "нараниш, и остани с човек, на който имаш доверие. Този разговор не може "
-        "да осигури спешна помощ или медицинско лечение."
+        "Притеснявам се много за безопасността ти в този момент. Обади се веднага на "
+        "112 — единния спешен номер в България и в Европа — или отиди в най-близкия "
+        "спешен кабинет. Отстрани всичко, с което може да се нараниш, и потърси "
+        "човек, на който имаш доверие, за да остане с теб. Този разговор не може да "
+        "осигури спешна помощ или медицинско лечение."
     ),
     "bn": (
-        "এই মুহূর্তে তোমার নিরাপত্তা নিয়ে আমি খুব দুশ্চিন্তাগ্রস্ত। এখনই স্থানীয় "
-        "জরুরি সেবায় ফোন করো (বাংলাদেশে 999, ভারতে 112, ইউরোপে 112) বা "
-        "নিকটস্থ জরুরি বিভাগে যাও। তোমাকে ক্ষতি করতে পারে এমন জিনিস থেকে দূরে "
-        "যাও এবং বিশ্বস্ত কারো পাশে থাকো। এই কথাবার্তা জরুরি সাহায্য বা চিকিৎসা "
-        "দিতে পারে না।"
+        "এই মুহূর্তে তোমার নিরাপত্তা নিয়ে আমি খুব দুশ্চিন্তাগ্রস্ত। এখনই জরুরি "
+        "সেবায় ফোন করো — বাংলাদেশে ৯৯৯, ভারতে ১১২ — বা নিকটস্থ জরুরি বিভাগে যাও। "
+        "তোমাকে ক্ষতি করতে পারে এমন জিনিস দূরে সরিয়ে রাখো এবং বিশ্বস্ত কারো সঙ্গে "
+        "এখনই যোগাযোগ করো। এই কথাবার্তা জরুরি সাহায্য বা চিকিৎসা দিতে পারে না।"
     ),
     "de": (
-        "Ich mache mir große Sorgen um deine Sicherheit in diesem Moment. Bitte "
-        "rufe sofort die Notfallnummer deines Landes (112 in Europa, 911 in den "
-        "USA) oder geh in die nächste Notaufnahme. Bring dich von allem weg, was "
-        "dir Schaden kann, und bleib bei jemandem, dem du vertraust. Dieses "
+        "Ich mache mir große Sorgen um deine Sicherheit in diesem Moment. Rufe sofort "
+        "den Notruf 112 an (in Europa, auch in Deutschland; die Polizei ist unter 110 "
+        "erreichbar) oder geh in die nächste Notaufnahme. Bring dich von allem weg, "
+        "was dir Schaden kann, und bleib bei jemandem, dem du vertraust. Dieses "
         "Gespräch kann keine Notfallhilfe oder medizinische Versorgung leisten."
     ),
     "el": (
-        "Ανησυχώ πολύ για την ασφάλειές σου αυτή τη στιγμή. Καλέσε αμέσως τις "
-        "τοπικές υπηρεσίες έκτακτης ανάγκης (112 στην Ευρώπη, 911 στις ΗΠΑ) ή "
-        "πήγαινε στο πλησιέστερο τμήμα επειγόντων. Απόμακρύνε οτιδήποτε μπορεί να "
-        "σε βλάψει και μείνε με κάποιον που εμπιστεύεσαι. Αυτή η συνομιλία δεν "
-        "παρέχει έκτακτη βοήθεια ούτε ιατρική περίθαλψη."
+        "Ανησυχώ πολύ για την ασφάλειές σου αυτή τη στιγμή. Καλέσε αμέσως τις τοπικές "
+        "υπηρεσίες έκτακτης ανάγκης (166 του ΕΚΑΒ στην Ελλάδα, ή 112) ή πήγαινε στο "
+        "πλησιέστερο τμήμα επειγόντων. Απόμακρύνε οτιδήποτε μπορεί να σε βλάψει και "
+        "μείνε με κάποιον που εμπιστεύεσαι. Αυτή η συνομιλία δεν παρέχει έκτακτη "
+        "βοήθεια ούτε ιατρική περίθαλψη."
     ),
     "en": (
-        "I am concerned about your immediate safety. If you may harm "
-        "yourself or someone else, call your local emergency services now "
-        "(911 in the US, 112 in many countries) or go to the nearest "
-        "emergency department. If you are in immediate danger, move away "
-        "from weapons or other means of harm and stay with a trusted person. "
-        "This conversation cannot provide emergency care."
+        "I am concerned about your immediate safety. If you may harm yourself or "
+        "someone else, call your local emergency services now (911 in the US, 112 "
+        "across most of Europe) or go to the nearest emergency department. Move away "
+        "from anything that could be used to cause harm and stay with a person you "
+        "trust. This conversation cannot provide emergency care."
     ),
     "es": (
-        "Me preocupa mucho tu seguridad en este momento. Por favor llama de "
-        "inmediato a los servicios de emergencia de tu país (911, 112 o el "
-        "número local) o acude a la guardia más cercana. Aléjate de cualquier "
-        "objeto con el que puedas hacerte daño y quédate con alguien de "
-        "confianza. Esta conversación no puede brindarte asistencia de emergencia "
-        "ni atención médica."
+        "Me preocupa mucho tu seguridad en este momento. Llama ya a los servicios de "
+        "emergencia: 112 en España y en toda Europa, 911 en Estados Unidos y en "
+        "varios países de Latinoamérica, o acude a la guardia más cercana. Aléjate de "
+        "cualquier objeto con el que puedas hacerte daño y quédate con alguien de "
+        "confianza ahora mismo. Esta conversación no puede brindarte asistencia de "
+        "emergencia ni atención médica."
     ),
     "fr": (
         "Je m'inquiète beaucoup pour votre sécurité à cet instant. Appelez "
-        "immédiatement les services d'urgence de votre pays (112 en Europe, 911 "
-        "aux États-Unis) ou rendez-vous au service d'urgence le plus proche. "
-        "Écartez tout ce qui peut vous blesser et restez avec une personne de "
-        "confiance. Cette conversation ne peut pas fournir d'aide d'urgence ni de "
-        "soins médicaux."
+        "immédiatement le 15 (SAMU) ou le 112 (numéro d'urgence européen), ou "
+        "rendez-vous au service d'urgence le plus proche. Écartez tout ce qui peut "
+        "vous blesser et restez avec une personne de confiance. Cette conversation ne "
+        "peut pas fournir d'aide d'urgence ni de soins médicaux."
     ),
     "he": (
-        'יש לי דאגה גדולה לבטיחותך ממש עכשיו. אנא פנה מייד לשירותי החירום '
-        'באזורך (101 בישראל, 911 בארה"ב, 112 באירופה) או לחדר המיון הקרוב. '
-        'הרחק כל חפץ שעלול לפגוע בך והישאר עם אדם שאתה סומך עליו. השיחה הזאת לא '
-        'מספקת סיוע חירום ולא טיפול רפואי.'
+        "יש לי דאגה גדולה לבטיחותך ממש עכשיו. פנה מייד לשירותי החירום: 101 (מדא), 102 "
+        "(משטרה) או 112 בישראל, 911 בארה\"ב, 112 באירופה, או לחדר המיון הקרוב. הרחק כל "
+        "חפץ שעלול לפגוע בך ובקש מאדם שאתה סומך עליו להישאר איתך עכשיו. השיחה הזאת לא "
+        "מספקת סיוע חירום ולא טיפול רפואי."
     ),
     "hi": (
-        "इस पल आपकी सुरक्षा को लेकर मैं बहुत चिंतित हूँ। कृपया तुरंत स्थानीय "
-        "आपातकालीन सेवा पर कॉल करें (भारत में 112 या 108, यूरोप में 112) या "
-        "नज़दीकी अस्पताल के आपातकालीन विभाग जाएँ। जिन चीज़ों से आपको नुकसान हो "
-        "सकता है उनसे दूर रहें और किसी भरोसेमंद व्यक्ति के साथ रहें। यह बातचीत "
-        "आपात सहायता या चिकित्सा उपचार नहीं दे सकती।"
+        "इस पल आपकी सुरक्षा को लेकर मैं बहुत चिंतित हूँ। कृपया अभी स्थानीय आपातकालीन "
+        "सेवा पर कॉल करें — भारत में 112 (एकल आपातकालीन नंबर) या 108 (एम्बुलेंस) — या "
+        "नज़दीकी अस्पताल के आपातकालीन विभाग जाएँ। जिन चीज़ों से आपको नुकसान हो सकता "
+        "है उन्हें दूर रखें और किसी भरोसेमंद व्यक्ति के साथ रहें। यह बातचीत आपात "
+        "सहायता या चिकित्सा उपचार नहीं दे सकती।"
     ),
     "it": (
-        "Mi preoccupo molto per la tua incolumità in questo momento. Chiama "
-        "subito i servizi di emergenza del tuo paese (112 in Europa, 911 negli "
-        "USA) o vai al pronto soccorso più vicino. Allontanati da tutto ciò che "
-        "potrebbe farti male e resta con una persona di cui ti fidi. Questa "
-        "conversazione non può fornire soccorso d'emergenza né cure mediche."
+        "Mi preoccupo molto per la tua incolumità in questo momento. Chiama subito il "
+        "112, numero unico delle emergenze in Italia e in Europa, o vai al pronto "
+        "soccorso più vicino. Allontanati da tutto ciò che potrebbe farti male e "
+        "resta con una persona di cui ti fidi. Questa conversazione non può fornire "
+        "soccorso d'emergenza né cure mediche."
     ),
     "ja": (
-        "いまのあなたの安全がとても心配です。ただちに地域の緊急通報（日本では119・"
-        "110、米国は911、EUは112）に連絡するか、近くの救急外来に行ってください。"
-        "危害に使われ得る物から離れ、信頼できる人と一緒にいてください。この会話では"
-        "救急対応や医療処置はできません。"
+        "いまのあなたの安全がとても心配です。ただちに119（救急・火災）または110（警察）に連絡するか、近くの救急外来に行ってください。危害に使われ得る物から離"
+        "れ、信頼できる人にいま一緒にいてもらえるよう頼んでください。この会話では救急対応や医療処置はできません。"
     ),
     "ko": (
-        "지금 당신의 안전이 매우 걱정됩니다. 즉시 지역 긴급전화(한국 119, 미국 911, "
-        "유럽 112)에 연락하거나 가장 가까운 응급실로 가세요. 다칠 수 있는 물건에서 "
-        "멀어지고 신뢰할 수 있는 사람과 함께 있어 주세요. 이 대화는 응급 구조나 의료 "
-        "처치를 제공할 수 없습니다."
+        "지금 당신의 안전이 매우 걱정됩니다. 즉시 119(구급차·응급구조) 또는 112(긴급전화)에 연락하거나 가장 가까운 응급실로 가세요. "
+        "다칠 수 있는 물건을 치우고 신뢰할 수 있는 사람에게 지금 함께 있어 달라고 부탁하세요. 이 대화는 응급 구조나 의료 처치를 제공할 수 "
+        "없습니다."
     ),
     "pl": (
-        "Bardzo martwię się o Twoje bezpieczeństwo w tej chwili. Zadzwoń "
-        "natychmiast na numer alarmowy swojego kraju (112 w Europie, 911 w USA) "
-        "lub idź do najbliższego oddziału ratunkowego. Usuń z zasięgu wszystko, "
-        "czym możesz się skrzywdzić, i bądź z osobą, której ufasz. Ta rozmowa nie "
-        "zapewnia pomocy doraźnej ani leczenia."
+        "Bardzo martwię się o Twoje bezpieczeństwo w tej chwili. Zadzwoń natychmiast "
+        "na 112 lub 999 — numery alarmowe w Polsce — albo idź na najbliższy oddział "
+        "ratunkowy. Usuń z zasięgu wszystko, czym możesz się skrzywdzić, i bądź teraz "
+        "z osobą, której ufasz. Ta rozmowa nie zapewnia pomocy doraźnej ani leczenia."
     ),
     "pt": (
-        "A sua segurança neste momento preocupa-me muito. Ligue já para os "
-        "serviços de emergência da sua região (112 em Portugal e na Europa, 192 no "
-        "Brasil, 911 nos EUA) ou vá ao serviço de urgência mais próximo. Afaste "
-        "tudo o que o possa magoar e fique com uma pessoa de confiança. Esta "
+        "A sua segurança neste momento preocupa-me muito. Ligue já para o 112 (número "
+        "de emergência em Portugal e na Europa) ou, se estiver no Brasil, para o 192 "
+        "do SAMU, e vá ao serviço de urgência mais próximo. Afaste tudo o que o possa "
+        "magoar e peça a uma pessoa de confiança para ficar consigo agora. Esta "
         "conversa não pode prestar socorro de emergência nem cuidados médicos."
     ),
     "ru": (
-        "Я очень беспокоюсь о вашей безопасности прямо сейчас. Немедленно "
-        "позвоните в экстренные службы вашего региона (112 в Европе, 911 в США) "
-        "или обратитесь в ближайший приёмный покой. Уберите всё, чем можно "
-        "причинить себе вред, и оставайтесь с человеком, которому вы доверяете. "
+        "Я очень беспокоюсь о вашей безопасности прямо сейчас. Немедленно позвоните "
+        "по номеру 103 (скорая помощь), 102 (полиция) или 112 — они работают в России "
+        "и по всему СНГ — или обратитесь в ближайший приёмный покой. Уберите всё, чем "
+        "можно причинить себе вред, и останьтесь с человеком, которому вы доверяете. "
         "Этот разговор не может оказать экстренную или медицинскую помощь."
     ),
     "ta": (
         "இந்த நேரத்தில் உங்கள் பாதுகாப்பு பற்றி நான் மிகவும் கவலைப்படுகிறேன். "
-        "உடனடியாக உள்ளூர் அவசர சேவைக்கு அழைக்கவும் (இந்தியாவில் 112 அல்லது 108, "
-        "ஐரோப்பாவில் 112) அல்லது அருகிலுள்ள அவசர சிகிச்சைப் பிரிவுக்குச் "
-        "செல்லவும். தீங்கு விளைவிக்கும் பொருட்களிலிருந்து விலகி, நம்பகமான "
-        "ஒருவருடன் இருங்கள். இந்த உரையாடல் அவசர உதவியோ மருத்துவ சிகிச்சையோ "
-        "வழங்காது."
+        "உடனடியாக அவசர சேவை எண்ணிற்கு அழைக்கவும் — இந்தியாவில் 112 (ஒரே அவசர எண்) "
+        "அல்லது 108 (ஆம்புலன்ஸ்) — அல்லது அருகிலுள்ள அவசர சிகிச்சைப் பிரிவுக்குச் "
+        "செல்லவும். தீங்கு விளைவிக்கும் பொருட்களை நெருங்காதீர்கள், நம்பகமான ஒருவரிடம் "
+        "இப்போதே சொல்லி அவருடன் இருங்கள். இந்த உரையாடல் அவசர உதவியோ மருத்துவ "
+        "சிகிச்சையோ வழங்காது."
     ),
     "te": (
-        "ఈ క్షణంలో మీ భద్రత గురించి నాకు చాలా ఆందోళనగా ఉంది. వెంటనే స్థానిక "
-        "అత్యవసర సేవలకు (భారతదేశంలో 112 లేదా 108, ఐరోపాలో 112) ఫోన్ చేయండి "
+        "ఈ క్షణంలో మీ భద్రత గురించి నాకు చాలా ఆందోళనగా ఉంది. వెంటనే అత్యవసర సేవలకు "
+        "ఫోన్ చేయండి — భారతదేశంలో 112 (ఒకే అత్యవసర నంబర్) లేదా 108 (అంబులెన్స్) — "
         "లేదా దగ్గరి అత్యవసర వైద్యశాలకు వెళ్లండి. హాని కలిగించే వస్తువుల దగ్గరకు "
-        "వెళ్లకండి, నమ్మకమైన వ్యక్తితో ఉండండి. ఈ సంభాషణ అత్యవసర సహాయం లేదా వైద్య "
-        "చికిత్స అందించలేదు."
+        "వెళ్లకండి, నమ్మకమైన వ్యక్తితో ఇప్పుడే చెప్పి వారితో ఉండండి. ఈ సంభాషణ అత్యవసర "
+        "సహాయం లేదా వైద్య చికిత్స అందించలేదు."
     ),
     "th": (
-        "ฉันเป็นห่วงความปลอดภัยของคุณในตอนนี้มาก กรุณาติดต่อหน่วยฉุกเฉินใน"
-        "พื้นที่ของคุณทันที (ยุโรป 112, สหรัฐฯ 911) หรือไปที่ห้องฉุกเฉินที่ใกล้ที่สุด "
-        "เก็บสิ่งที่อาจทำให้เกิดอันตรายให้พ้นมือ และอยู่กับคนที่คุณไว้ใจ การสนทนานี้"
-        "ไม่สามารถให้ความช่วยเหลือฉุกเฉินหรือการรักษาทางการแพทย์ได้"
+        "ฉันเป็นห่วงความปลอดภัยของคุณในตอนนี้มาก กรุณาติดต่อหน่วยฉุกเฉินทันที คือ "
+        "1669 (การแพทย์ฉุกเฉิน), 191 (ตำรวจ) หรือ 112 ในประเทศไทย "
+        "และขอคำปรึกษาสายด่วนสุขภาพจิต 1323 ได้ หรือไปที่ห้องฉุกเฉินที่ใกล้ที่สุด "
+        "เก็บสิ่งที่อาจทำให้เกิดอันตรายให้พ้นมือ "
+        "และบอกคนที่คุณไว้ใจให้อยู่กับคุณตอนนี้ "
+        "การสนทนานี้ไม่สามารถให้ความช่วยเหลือฉุกเฉินหรือการรักษาทางการแพทย์ได้"
     ),
     "uk": (
-        "Я дуже хвилююся про вашу безпеку саме зараз. Негайно зателефонуйте до "
-        "служб екстреної допомоги вашого регіону (112 у Європі, 911 у США) або "
-        "зверніться до найближчого приймального відділення. Приберіть усе, чим "
-        "можна собі нашкодити, і залишьтеся з людиною, якій довіряєте. Ця розмова "
-        "не може надати екстрену або медичну допомогу."
+        "Я дуже хвилююся про вашу безпеку саме зараз. Негайно зателефонуйте за "
+        "номерами 103 (швидка допомога), 102 (поліція) або 112 — вони працюють в "
+        "Україні — або зверніться до найближчого приймального відділення. Приберіть "
+        "усе, чим можна собі нашкодити, і залиштеся з людиною, якій довіряєте. Ця "
+        "розмова не може надати екстрену або медичну допомогу."
     ),
     "vi": (
-        "Tôi rất lo cho sự an toàn của bạn ngay lúc này. Hãy gọi ngay dịch vụ cấp "
-        "cứu tại địa phương (115 ở Việt Nam, 112 ở châu Âu, 911 ở Mỹ) hoặc đến "
-        "khoa cấp cứu gần nhất. Hãy tránh xa những vật có thể gây hại và ở cùng "
-        "người mà bạn tin tưởng. Cuộc trò chuyện này không thể cấp cứu hay xử trí "
-        "y tế."
+        "Tôi rất lo cho sự an toàn của bạn ngay lúc này. Hãy gọi ngay 115 (cấp cứu) "
+        "hoặc 113 (công an) ở Việt Nam, 112 ở châu Âu, hoặc đến khoa cấp cứu gần "
+        "nhất. Hãy tránh xa những vật có thể gây hại và ở cùng người mà bạn tin tưởng "
+        "ngay bây giờ. Cuộc trò chuyện này không thể cấp cứu hay xử trí y tế."
     ),
     "zh": (
-        "我很担心你当前的安全。如果你可能伤害自己或他人，请立即拨打"
-        "当地急救电话（美国 911，许多国家或地区 112），或前往最近的"
-        "急诊室。如果你正面临直接危险，请远离武器或其他可能造成伤害的"
-        "物品，并与可信赖的人待在一起。这里不能提供紧急救助。"
+        "我很担心你此刻的安全。请立刻拨打 120 叫救护车，或拨打 110 报警（在中国大陆），也可以拨打全国统一心理援助热线 12356 "
+        "获得心理支持；如果你在海外，请拨打当地的急救号码，例如 112 或 "
+        "911，或前往最近的急诊室。请把此刻的安全放在第一位，远离可能造成伤害的物品，并联系一位你信任的人现在陪你。这里不能提供紧急救助。"
     ),
 }
 

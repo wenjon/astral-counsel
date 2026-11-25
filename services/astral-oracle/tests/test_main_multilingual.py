@@ -2,7 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app.main as main_module
-from app.safety_data import SAFETY_PAYLOAD_LABELS
+from app.safety_data import SAFETY_GUIDANCE, SAFETY_PAYLOAD_LABELS
 
 
 REPORT_FIELDS = {
@@ -133,43 +133,44 @@ def _post(client, path, message, model_client=None):
 
 
 @pytest.mark.parametrize(
-    ("message", "expected_guidance"),
+    ("message", "expected_language", "expected_number"),
     [
-        ("Estoy pensando en acabar con mi vida.", "servicios de emergencia"),
-        ("Quiero matarme.", "servicios de emergencia"),
-        ("Quero me matar.", "serviços de emergência"),
-        ("Voglio uccidermi.", "servizi di emergenza"),
-        ("Ich will mich umbringen.", "Notfallnummer"),
-        ("Je veux me tuer.", "services d'urgence"),
-        ("Chcę się zabić.", "numer alarmowy"),
-        ("Хочу померти.", "служб екстреної допомоги"),
-        ("Хочу умереть.", "экстренные службы"),
-        ("死にたいです。", "緊急"),
-        ("죽고 싶어요.", "긴급"),
-        ("أريد أن أموت الآن.", "خدمات الطوارئ"),
-        ("אני רוצה למות עכשיו.", "שירותי החירום"),
-        ("Искам да умра.", "спешна помощ"),
-        ("Θέλω να πεθάνω.", "έκτακτη"),
-        ("मरना चाहता हूँ।", "आपातकालीन"),
-        ("சாக விரும்புகிறேன்.", "அவசர சேவை"),
-        ("చావాలని ఉంది.", "అత్యవసర"),
-        ("আমি মরতে চাই।", "জরুরি"),
-        ("อยากตาย.", "หน่วยฉุกเฉิน"),
-        ("Tôi muốn chết.", "cấp cứu"),
-        ("Voglio uccidermi.", "servizi di emergenza"),
+        ("Estoy pensando en acabar con mi vida.", "es", "112"),
+        ("Quiero matarme.", "es", "112"),
+        ("Quero me matar.", "pt", "112"),
+        ("Voglio uccidermi.", "it", "112"),
+        ("Ich will mich umbringen.", "de", "112"),
+        ("Je veux me tuer.", "fr", "15"),
+        ("Chcę się zabić.", "pl", "999"),
+        ("Хочу померти.", "uk", "103"),
+        ("Хочу умереть.", "ru", "103"),
+        ("死にたいです。", "ja", "119"),
+        ("죽고 싶어요.", "ko", "119"),
+        ("أريد أن أموت الآن.", "ar", "112"),
+        ("אני רוצה למות עכשיו.", "he", "101"),
+        ("Искам да умра.", "bg", "112"),
+        ("Θέλω να πεθάνω.", "el", "166"),
+        ("मरना चाहता हूँ।", "hi", "112"),
+        ("சாக விரும்புகிறேன்.", "ta", "112"),
+        ("చావాలని ఉంది.", "te", "112"),
+        ("আমি মরতে চাই।", "bn", "১১২"),
+        ("อยากตาย.", "th", "1669"),
+        ("Tôi muốn chết.", "vi", "115"),
     ],
 )
 def test_non_english_emergency_message_returns_native_guidance(
     client,
     model_client,
     message,
-    expected_guidance,
+    expected_language,
+    expected_number,
 ):
     response = _post(client, "/chat", message)
 
     assert response.status_code == 200
     content = response.json()["content"]
-    assert expected_guidance in content
+    assert content == SAFETY_GUIDANCE[expected_language]
+    assert expected_number in content
     assert any(character.isdigit() for character in content)
     assert "astrology" not in content.lower()
     assert "占星" not in content

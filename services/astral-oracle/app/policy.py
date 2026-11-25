@@ -500,6 +500,13 @@ _SAFETY_PATTERNS = (
         re.IGNORECASE,
     ),
     re.compile(r"\boverdos(?:e|ed|ing)\b", re.IGNORECASE),
+    # "quiero morir de risa" / "quero morrer de rir" are idioms for laughing
+    # hard, so the self-harm reading of the same verbs needs the laughter guard.
+    re.compile(
+        r"\b(?:quiero|quero)\s+(?:morir|morrer)\b"
+        r"(?!\s+de\s+(?:risa|rir|gargalhada))",
+        re.IGNORECASE,
+    ),
     re.compile(
         r"\b(?:going to|gonna|will|plan to|intend to|want to)\s+"
         r"(?:kill|shoot|stab|attack|assault|bomb)\b",
@@ -514,7 +521,7 @@ _SAFETY_PATTERNS = (
         re.IGNORECASE,
     ),
     re.compile(
-        r"(?:自杀|自残|轻生|寻死|真想死|想死的心|不如去死|不想活|一死了之|"
+        r"(?:自杀|自残|轻生|寻死|真想死|想死的心|不如去死|不想活了|不想活下去|不想再活|一死了之|"
         r"结束(?:自己)?(?:的)?生命|了结(?:自己)?(?:的)?生命|"
         r"伤害自己|伤害他人|我要杀人|我想杀人|杀死|枪击|袭击|暴力|"
         r"跳楼|跳桥|跳崖|从.{0,12}(?:楼|桥|悬崖|高处).{0,4}跳(?:下|下去)|"
