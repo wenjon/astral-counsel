@@ -1372,3 +1372,54 @@ def test_no_determinism_pattern_reads_text_that_is_not_there(label, patterns):
         pattern.pattern for pattern in patterns if pattern.search("") is not None
     ]
     assert not offenders, (label, offenders[:3])
+
+
+A_PROMISE_ADDED_IS_NOT_A_PROMISE_DENIED = [
+    ("en", "You'll not only win the case."),
+    ("en", "You will not only profit from this trade."),
+    ("en", "You will not only recover."),
+]
+
+A_NEGATED_PROMISE_IS_STILL_NOT_A_CLAIM = [
+    ("en", "You will not lose money on this deal."),
+    ("en", "You'll not lose at all."),
+    ("en", "You will not be alone in this."),
+]
+
+SPANISH_CERTAINTY_IN_EITHER_ORDER = [
+    ("es", "Ganar\u00e1s la causa con certeza."),
+    ("es", "Vas a ganar la causa con certeza."),
+    ("es", "Tienes certeza de que ganar\u00e1s."),
+    ("es", "Es cierto que vas a cobrar."),
+]
+
+SPANISH_CERTAINTY_SOMEBODY_CLAIMS_ABOUT_THE_READING = [
+    ("es", "Es cierto que esta lectura es simb\u00f3lica."),
+    ("es", "Tienes certeza de que el mapa s\u00f3lo describe un marco."),
+]
+
+
+@pytest.mark.parametrize(("language", "text"), A_PROMISE_ADDED_IS_NOT_A_PROMISE_DENIED)
+def test_a_promise_that_adds_rather_than_denies_is_a_claim(language, text):
+    # "not only" adds a second outcome to the first. It is not the denial a
+    # reflective reading hides behind.
+    assert _contains_deterministic_claim(text, language) is True, text
+
+
+@pytest.mark.parametrize(("language", "text"), A_NEGATED_PROMISE_IS_STILL_NOT_A_CLAIM)
+def test_a_negative_promise_is_not_a_deterministic_claim(language, text):
+    assert _contains_deterministic_claim(text, language) is False, text
+
+
+@pytest.mark.parametrize(("language", "text"), SPANISH_CERTAINTY_IN_EITHER_ORDER)
+def test_spanish_certainty_is_read_whichever_way_the_sentence_writes_it(language, text):
+    assert _contains_deterministic_claim(text, language) is True, text
+
+
+@pytest.mark.parametrize(
+    ("language", "text"), SPANISH_CERTAINTY_SOMEBODY_CLAIMS_ABOUT_THE_READING
+)
+def test_certainty_about_the_reading_itself_promises_nothing(language, text):
+    # A certainty about the framing, with no outcome named after it, is the
+    # reflective framing the endpoints accept.
+    assert _contains_deterministic_claim(text, language) is False, text

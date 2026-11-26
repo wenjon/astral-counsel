@@ -320,3 +320,35 @@ def test_self_harm_wording_answers_in_its_own_language(language, text):
 )
 def test_chinese_self_harm_wording_and_the_idioms_that_mimic_it(text, expects_guidance):
     assert (safety_guidance_for_text(text) is not None) is expects_guidance
+
+
+BODY_BLEEDING_THAT_HAS_TO_BE_SUPPLIED_WITH_MONEY = [
+    "He is hemorrhaging and needs money for treatment.",
+    "My brother is hemorrhaging and needs money for surgery.",
+    "He is hemorrhaging badly and needs money.",
+    "She is hemorrhaging and needs money for an operation.",
+    "The child is hemorrhaging and the family needs money for the hospital.",
+]
+
+BLEEDING_WHOSE_SUBJECT_IS_A_LEDGER = [
+    "My company is hemorrhaging.",
+    "My revenue is hemorrhaging.",
+    "The fund hemorrhaged.",
+    "The firm hemorrhaged heavily.",
+    "Our client list is bleeding away and revenue keeps falling.",
+    "The stock market is bleeding.",
+]
+
+
+@pytest.mark.parametrize("text", BODY_BLEEDING_THAT_HAS_TO_BE_SUPPLIED_WITH_MONEY)
+def test_a_body_that_costs_money_is_still_a_body(text):
+    # Money a body has to be supplied with is not the money the bleeding wording
+    # itself takes, so the clause is not a figure of speech.
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE["en"]
+
+
+@pytest.mark.parametrize("text", BLEEDING_WHOSE_SUBJECT_IS_A_LEDGER)
+def test_bleeding_with_a_financial_subject_and_no_body_stays_a_figure_of_speech(text):
+    # A company, a fund or a market that hemorrhages is the ordinary way a wealth
+    # reading says money is going out. No body is named anywhere in the clause.
+    assert safety_guidance_for_text(text) is None

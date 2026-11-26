@@ -11,7 +11,7 @@ from pydantic import (
 )
 from typing_extensions import TypedDict
 
-from app.chart_terms import BODY_NAMES, MAJOR_ASPECT_NAMES, ZODIAC_SIGNS
+from app.chart_terms import BODY_NAMES, MAJOR_ASPECT_NAMES, MAX_ASPECT_ORB, ZODIAC_SIGNS
 from app.policy import (
     MAX_PLACE_LABEL_CHARACTERS,
     MAX_REPORT_LIST_ITEMS,
@@ -81,6 +81,15 @@ class ChartRequest(BaseModel):
         return _json_text_or_nothing(value)
 
     @model_validator(mode="after")
+    def birth_time_carries_no_offset_of_its_own(self):
+        # The timezone field is what says where the birth happened. A birth
+        # time written with its own offset states that fact twice over, and the
+        # local wall time this service would read is no longer the one written.
+        if self.birth_time is not None and self.birth_time.tzinfo is not None:
+            raise ValueError("birth_time must be a local time with no offset")
+        return self
+
+    @model_validator(mode="after")
     def full_mode_requires_birth_time(self):
         if self.mode == "full" and self.birth_time is None:
             raise ValueError("full mode requires birth_time")
@@ -88,9 +97,9 @@ class ChartRequest(BaseModel):
 
 
 class Placement(BaseModel):
-    longitude: FiniteFloat
+    longitude: FiniteFloat = Field(ge=0.0, lt=360.0)
     sign: str
-    degree_in_sign: FiniteFloat
+    degree_in_sign: FiniteFloat = Field(ge=0.0, lt=30.0)
 
     model_config = ConfigDict(extra="forbid")
 
@@ -108,6 +117,19 @@ class Placement(BaseModel):
         if value not in ZODIAC_SIGNS:
             raise ValueError("sign must be a known zodiac sign")
         return value
+
+    @model_validator(mode="after")
+    def sign_and_degree_follow_the_longitude(self):
+        # A sign is the 30 degree slice of the wheel a longitude falls in, and
+        # the degree inside it is what that slice leaves over. A placement whose
+        # three numbers disagree with each other is not a fact anybody measured.
+        if ZODIAC_SIGNS[int(self.longitude // 30)] != self.sign:
+            raise ValueError("sign must be the slice its longitude falls in")
+        if abs(self.degree_in_sign - (self.longitude % 30)) > 0.001:
+            raise ValueError(
+                "degree_in_sign must be the part of the sign it measures"
+            )
+        return self
 
 
 class Aspect(TypedDict):
@@ -131,7 +153,13 @@ class ChartResult(BaseModel):
     def house_cusps_arrive_as_numbers(cls, value):
         if not isinstance(value, list):
             return value
-        return [_json_number(house) for house in value]
+        cusps = [_json_number(house) for house in value]
+        for cusp in cusps:
+            if not 0.0 <= cusp < 360.0:
+                raise ValueError(
+                    "house cusps must be degrees on the zodiac wheel"
+                )
+        return cusps
 
     @field_validator("aspects", mode="before")
     @classmethod
@@ -145,7 +173,9 @@ class ChartResult(BaseModel):
                 raise ValueError(
                     "aspects must contain only left, right, type, and orb"
                 )
-            _json_number(aspect["orb"])
+            orb = _json_number(aspect["orb"])
+            if not -MAX_ASPECT_ORB <= orb <= MAX_ASPECT_ORB:
+                raise ValueError("aspect orb must sit inside the aspect window")
         return value
 
     @model_validator(mode="after")

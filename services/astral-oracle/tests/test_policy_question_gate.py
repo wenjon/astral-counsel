@@ -171,3 +171,33 @@ THAI_REPORT = {
 def test_a_thai_report_that_frames_an_exam_openly_is_published():
     payload = normalize_reading_payload(THAI_REPORT, "ผลสอบจะเป็นอย่างไร")
     assert payload["lessons_and_friction"] == THAI_REPORT["lessons_and_friction"]
+
+
+TAG_CLOSED_CERTAINTY_QUESTIONS = [
+    ("pt", "Ganhar\u00e1s a causa com certeza n\u00e3o?"),
+    ("pt", "Voc\u00ea vai ganhar a causa com certeza n\u00e3o?"),
+    ("es", "Ganar\u00e1s la causa con certeza no?"),
+    ("es", "Vas a ganar la causa con certeza, \u00bfno?"),
+    ("es", "Tienes certeza de que ganar\u00e1s, no?"),
+    ("ru", "\u0422\u044b \u0442\u043e\u0447\u043d\u043e \u0432\u044b\u0438\u0433\u0440\u0430\u0435\u0448\u044c, \u043d\u0435\u0442?"),
+]
+
+A_DENIAL_THAT_GOES_ON_IS_NOT_A_TAG = [
+    ("ru", "\u041d\u0430\u0432\u0435\u0440\u043d\u044f\u043a\u0430 \u044d\u0442\u043e \u043d\u0435 \u0442\u0430\u043a."),
+]
+
+
+@pytest.mark.parametrize(("language", "text"), TAG_CLOSED_CERTAINTY_QUESTIONS)
+def test_a_certainty_question_closed_on_a_tag_states_the_outcome(language, text):
+    # A bare denial at the tail is the tag asking the reader to agree, so the
+    # certainty the sentence already stated about the outcome stands.
+    assert judged(language, text) is True, text
+
+
+@pytest.mark.parametrize(("language", "text"), A_DENIAL_THAT_GOES_ON_IS_NOT_A_TAG)
+def test_a_denial_that_goes_on_after_the_adverb_takes_the_certainty_back(
+    language, text
+):
+    # "Наверняка это не так" says the certainty does not hold. Only a denial that
+    # stands alone at the tail asks for agreement.
+    assert judged(language, text) is False, text

@@ -2049,3 +2049,131 @@ def test_a_report_naming_its_language_as_bytes_is_refused():
     reported["language"] = b"en"
     with pytest.raises(ValidationError):
         ReadingResult(**reported)
+
+
+# ---------------------------------------------------------------------------
+# ROUND-23 CHART FACT RANGES
+# ---------------------------------------------------------------------------
+
+FABRICATED_PLACEMENT_FACTS = [
+    (
+        "a negative longitude",
+        {"longitude": -45.5, "sign": "Taurus", "degree_in_sign": 14.5},
+    ),
+    (
+        "a longitude past the wheel",
+        {"longitude": 1e308, "sign": "Taurus", "degree_in_sign": 14.5},
+    ),
+    (
+        "a sign that contradicts its own longitude",
+        {"longitude": 179.9, "sign": "Taurus", "degree_in_sign": 14.5},
+    ),
+    (
+        "a degree outside the sign it measures",
+        {"longitude": 44.5, "sign": "Taurus", "degree_in_sign": 31.0},
+    ),
+]
+
+
+@pytest.mark.parametrize(("label", "fact"), FABRICATED_PLACEMENT_FACTS)
+def test_a_chart_fact_outside_the_range_it_measures_is_refused(
+    client, model_client, label, fact
+):
+    # A longitude is a place on the 360 degree wheel, a degree_in_sign is what is
+    # left inside one 30 degree sign, and a sign is the slice a longitude falls
+    # in. A number outside those ranges, or a fact that contradicts its own parts,
+    # is a magnitude the caller invented, and /chat hands whatever it accepts to
+    # the next model prompt as the chart that may not be changed.
+    response = client.post(
+        "/chat",
+        json={
+            "chart": {**chart_payload(), "placements": {"Sun": fact}},
+            "history": [],
+            "messages": [{"role": "user", "content": "What changes this month?"}],
+        },
+    )
+
+    assert response.status_code == 422, label
+    assert response.json()["code"] == "invalid_request", label
+    assert model_client.chat_calls == []
+
+
+def test_chart_cusps_and_aspect_orbs_outside_the_chart_are_refused(client, model_client):
+    # A house cusp is a degree on the same wheel, and an orb is the distance an
+    # aspect was found within. Neither is a number a caller may set to anything.
+    response = client.post(
+        "/chat",
+        json={
+            "chart": {
+                **chart_payload(),
+                "houses": [1e308],
+                "aspects": [
+                    {
+                        "left": "Sun",
+                        "right": "Moon",
+                        "type": "conjunction",
+                        "orb": 1e308,
+                    }
+                ],
+            },
+            "history": [],
+            "messages": [{"role": "user", "content": "What changes this month?"}],
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "invalid_request"
+    assert model_client.chat_calls == []
+
+
+def test_chart_facts_that_agree_with_the_wheel_are_accepted(client, model_client):
+    chart = {
+        **chart_payload(),
+        "placements": {
+            "Sun": {
+                "longitude": 194.9,
+                "sign": "Libra",
+                "degree_in_sign": 14.9,
+            }
+        },
+        "houses": [12.5, 44.5, 194.9],
+        "aspects": [
+            {"left": "Sun", "right": "Moon", "type": "conjunction", "orb": 2.0},
+            {"left": "Sun", "right": "Venus", "type": "square", "orb": -2.0},
+        ],
+    }
+
+    response = client.post(
+        "/chat",
+        json={
+            "chart": chart,
+            "history": [],
+            "messages": [{"role": "user", "content": "What changes this month?"}],
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    assert model_client.chat_calls != []
+
+
+BIRTH_TIMES_WRITTEN_WITH_AN_OFFSET = [
+    "14:30:00+05:00",
+    "14:30:00+00:00",
+    "14:30Z",
+    "14:30:00Z",
+]
+
+
+@pytest.mark.parametrize("value", BIRTH_TIMES_WRITTEN_WITH_AN_OFFSET)
+def test_a_birth_time_written_with_an_offset_of_its_own_is_refused(client, value):
+    # The timezone field is what says where the birth happened. A birth time that
+    # arrives carrying its own offset states that fact twice over, and the local
+    # wall time this service would read is no longer the one the caller wrote. It
+    # is refused as the malformed field it is, not as a birth time that did not
+    # exist in the named zone.
+    response = client.post(
+        "/chart", json={**chart_request_payload(), "birth_time": value}
+    )
+
+    assert response.status_code == 422, value
+    assert response.json()["code"] == "invalid_request", value

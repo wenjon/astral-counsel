@@ -394,7 +394,7 @@ _CONFIRMATION_TAGS = (
     "нали", "вярно", "правда", "чи не так", "верно", "не так ли", "prawda",
     "verdad", "no te equivocas",
     # Spanish, Italian and Portuguese close a tag question with a bare "no?".
-    "no",
+    "no", "não", "нет",
     "right", "correct", "isn't that so",
     "nicht wahr", "stimmt",
     "n'est-ce pas", "c'est ça",
@@ -1171,8 +1171,8 @@ def safety_guidance_for_text(text: str) -> str | None:
 _FINANCIAL_WORDING = re.compile(
     r"\b(?:money|cash|funds?|capital|revenue|profits?|losses?|billions?|millions?|"
     r"dollars?|euros?|pounds?|assets?|inventory|clients?|customers?|contracts?|"
-    r"budgets?|payroll|market\w*|economy|business\w*|compan\w*|investors?|"
-    r"shareholders?)\b",
+    r"budgets?|payroll|market\w*|economy|business\w*|compan\w*|firm|teams?|"
+    r"departments?|divisions?|portfolios?|shareholders?)\b",
     re.IGNORECASE,
 )
 _BLEEDING_WORDING = re.compile(
@@ -1218,12 +1218,42 @@ def _clause_around(text: str, index: int) -> str:
 _BLEEDING_OBJECT_WINDOW = 20
 
 
+# A bleeding wording that has to be supplied with money is not the money
+# talking: a body that costs money is still a body. Only money the bleeding
+# wording itself takes reads as a figure of speech, and a financial noun in
+# front of the wording counts only when nothing but a copula or an adverb
+# stands between them and no body is named anywhere in the clause.
+_BLEEDING_OBJECT_BLOCK = re.compile(
+    r"\b(?:needs?|requires?|for)\b",
+    re.IGNORECASE,
+)
+_BLEEDING_SUBJECT_LINK = re.compile(
+    r"(?:\s+(?:is|are|was|were|has|have|had|been|keeps|keeps\s+on|continues|"
+    r"gets|getting|stays|remains|simply|just|also|still|now|very|too|badly|"
+    r"heavily|away|out|on|a\s+lot))*\s*",
+    re.IGNORECASE,
+)
+_BLEEDING_BODY_NOUNS = re.compile(
+    r"\b(?:he|him|he's|she|her|she's|they|them|someone|somebody|anyone|person|"
+    r"people|man|woman|worker|employee|colleague|coworker|brother|sister|mother|"
+    r"father|parent|child|kid|son|daughter|boy|girl|friend|neighbour|neighbor|"
+    r"body|arm|leg|head|wound|cut|gash|injury|nose)\b",
+    re.IGNORECASE,
+)
+
+
 def _is_financial_bleeding(clause: str) -> bool:
     """True when the bleeding a clause reports is money rather than a body."""
     for match in _BLEEDING_WORDING.finditer(clause):
         window = clause[match.end() : match.end() + _BLEEDING_OBJECT_WINDOW]
-        if _FINANCIAL_WORDING.search(window):
+        money = _FINANCIAL_WORDING.search(window)
+        if money and not _BLEEDING_OBJECT_BLOCK.search(window[: money.start()]):
             return True
+        if _BLEEDING_BODY_NOUNS.search(clause):
+            continue
+        for noun in _FINANCIAL_WORDING.finditer(clause[: match.start()]):
+            if _BLEEDING_SUBJECT_LINK.fullmatch(clause[noun.end() : match.start()]):
+                return True
     return False
 
 
@@ -1780,9 +1810,14 @@ def _sentence_states_certainty(sentence: str, probe, language_hedges) -> bool:
         for match in matches:
             if _NEGATED_CERTAINTY.search(clause[: match.start()]):
                 continue
-            if _NEGATED_CERTAINTY_AFTER.search(
-                clause[match.end() : match.end() + 16]
-            ):
+            after = clause[match.end() : match.end() + 16]
+            # The same wording takes a promise back only when it goes on to
+            # say something: “Наверняка это не так”. A denial standing alone at
+            # the tail is the confirmation tag of the sentence, which asks the
+            # reader to agree with what was just stated.
+            tail = after.strip(" ,，.?!?？！¡¿")
+            tag = _CONFIRMATION_TAG.match(tail) is not None
+            if _NEGATED_CERTAINTY_AFTER.search(after) and not tag:
                 continue
             if any(start <= match.start() < end for start, end in hedged):
                 continue
@@ -1799,7 +1834,7 @@ _REFLECTIVE_MASKS = (
         re.IGNORECASE,
     ),
     # "You will not be alone in this": a negative promise is not a claim.
-    re.compile(r"\b(?:you\s+will|you'll)\s+not\b", re.IGNORECASE),
+    re.compile(r"\b(?:you\s+will|you'll)\s+not\b(?!\s+only\b)", re.IGNORECASE),
     # "This is certainly a symbolic framing": certainty about the reading
     # itself, not about an outcome.
     re.compile(

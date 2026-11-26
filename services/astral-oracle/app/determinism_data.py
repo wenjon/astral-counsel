@@ -129,6 +129,10 @@ CERTAINTY_PATTERNS_BY_LANGUAGE = {
         # the outcome tables did not carry, and they survive a question mark. Bare
         # "seguro" stays out: "el seguro va a cubrir" is insurance, not a promise.
         '\\b(?:con certeza|seguramente|seguro que)\\b[^\\n]{0,60}\\b(?:vas a|va a|ser(?:á|án)|tendr(?:á|ás)|ganar(?:á|ás)?|obtend|conseguir|triunfar)\\b',
+        # Spanish also names the adverb after the promise, and tells the reader
+        # the certainty outright: “Ganarás la causa con certeza, no?”
+        '\\b(?:vas a|va a|ser(?:á|án)|tendr(?:á|ás)|ganar(?:á|ás)?|obtend|conseguir(?:á|ás)?|triunfar(?:á|á)?)\\b[^\\n]{0,60}\\b(?:con certeza|seguramente|seguro que)\\b',
+        '\\b(?:tienes certeza de que|tengo certeza de que|tiene certeza de que|es cierto que|est(?:á|oy) seguro de que)\\b[^\\n]{0,60}\\b(?:vas a|va a|ser(?:á|án)|tendr(?:á|ás)|ganar(?:á|ás)?|obtend|conseguir(?:á|ás)?|cobrar|(?:triunfar|aprobar|recibir|lograr|llegar)(?:á|ás|án)?)\\b',
         '\\b(?:vas a ganar|ganar(?:ás|á)|va a ganar)\\b[^\\n]{0,40}\\b(?:caso|juicio|demanda|litigio|pleito|apelación|recurso)\\b',
         '\\b(?:vas a perder|perder(?:ás|á)|va a perder)\\b[^\\n]{0,40}\\b(?:caso|juicio|demanda|litigio|pleito|apelación)\\b',
         '\\b(?:la |el )?(?:demanda|apelación|recurso|denuncia)\\b[^\\n]{0,30}\\b(?:ser(?:á|án)|quedar(?:á|án)|resultará|va a ser)\\b[^\\n]{0,20}\\b(?:aprobad|estimad|concedid|aceptad|admitid)',

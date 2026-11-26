@@ -184,9 +184,17 @@ def _parse_place(row: object) -> Place:
     label = display_name.strip()
     if len(label) > MAX_PLACE_LABEL_CHARACTERS:
         # An outside gazetteer writes this label and this service publishes it
-        # back as it stands, so a label longer than the service publishes is cut
-        # here rather than carried whole into the answer and the cache.
-        label = label[: MAX_PLACE_LABEL_CHARACTERS - 1].rstrip() + "\u2026"
+        # back as it stands, cut to the length it publishes and closed with an
+        # ellipsis. The cut steps back to a word edge and then on into the rest
+        # of the name, so the published label is still the length it promises.
+        keep = MAX_PLACE_LABEL_CHARACTERS - 1
+        head = label[:keep].rstrip()
+        rest = label[keep:]
+        while len(head) < keep and rest:
+            rest = rest.lstrip()
+            head += rest[: keep - len(head)]
+            head = head.rstrip()
+        label = head + "\u2026"
 
     latitude = float(row["lat"])
     longitude = float(row["lon"])

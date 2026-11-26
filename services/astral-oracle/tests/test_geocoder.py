@@ -410,3 +410,18 @@ def test_a_time_zone_name_that_holds_only_a_name_is_accepted(monkeypatch):
     places = asyncio.run(resolve_city("Austin", client=client))
 
     assert places[0].timezone == "America/Chicago"
+
+
+@pytest.mark.asyncio
+async def test_a_label_cut_on_a_space_is_still_the_published_length():
+    # The published form of a truncated label is MAX_PLACE_LABEL_CHARACTERS long
+    # and closed with an ellipsis. Stepping back to a word edge may not shorten it
+    # below that length, so the cut goes on into the rest of the name.
+    from app.geocoder import _parse_place
+
+    for name in ["b" * 198 + " " + "c" * 60, "b" * 197 + "  " + "c" * 60]:
+        place = _parse_place(a_gazetteer_row(name))
+
+        assert len(place.display_name) == MAX_PLACE_LABEL_CHARACTERS, repr(name)
+        assert place.display_name.endswith("\u2026"), repr(name[-6:])
+        assert place.display_name.startswith("b" * 197), repr(name[:6])

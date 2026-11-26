@@ -3,6 +3,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import swisseph as swe
 
+from app.chart_terms import MAX_ASPECT_ORB
 from app.policy import is_valid_timezone_name
 from app.schemas import ChartRequest, ChartResult, Placement
 
@@ -143,7 +144,7 @@ def _major_aspects(
             angle = min(raw_delta % 360, 360 - raw_delta % 360)
 
             for target, aspect_name in MAJOR_ASPECTS:
-                if abs(angle - target) <= 3:
+                if abs(angle - target) <= MAX_ASPECT_ORB:
                     aspects.append(
                         {
                             "left": left_name,
