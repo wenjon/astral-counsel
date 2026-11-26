@@ -33,6 +33,10 @@ CHART_FACT_FIELDS = (
 PLACEMENT_FIELDS = ("longitude", "sign", "degree_in_sign")
 ASPECT_FIELDS = ("left", "right", "type", "orb")
 ALLOWED_HISTORY_ROLES = {"user", "assistant"}
+# A session is capped at twelve exchanges, and the request schemas accept at most
+# twelve history entries plus twelve new ones, so this window carries a whole legal
+# session to the model: nothing the client was allowed to send is dropped on the way.
+PROMPT_CONVERSATION_WINDOW = 24
 READING_FIELDS = (
     "sky_signature",
     "current_pattern",
@@ -194,4 +198,4 @@ def _clean_history(history) -> list[dict[str, str]]:
         if not isinstance(content, str) or not content.strip():
             continue
         cleaned.append({"role": role, "content": content})
-    return cleaned[-12:]
+    return cleaned[-PROMPT_CONVERSATION_WINDOW:]

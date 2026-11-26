@@ -275,3 +275,31 @@ def test_reading_rejects_deterministic_chinese_claims(claim):
 
     with pytest.raises(ValueError, match="non-deterministic"):
         normalize_reading_payload(report, "我正在考虑下一步。")
+
+# Round 16 review: the sentence marks other scripts write for a question are
+# sentence marks here too, so the one-question rule counts them.
+
+GREEK_AND_ARABIC_QUESTION_MARKS_ARE_SENTENCE_MARKS = [
+    ("\u03c4\u03b9 \u03bd\u03bf\u03bc\u03af\u03b6\u03b5\u03b9\u03c2\u037e", "\u0393\u03b5\u03b9\u03ac \u03c3\u03bf\u03c5"),
+    ("\u0647\u0644 \u0634\u0639\u0631\u062a \u0628\u0627\u0644\u0642\u0644\u0642\u061f", "\u0645\u0631\u062d\u0628\u0627"),
+]
+
+
+@pytest.mark.parametrize(("content", "user_text"), GREEK_AND_ARABIC_QUESTION_MARKS_ARE_SENTENCE_MARKS)
+def test_a_reply_that_asks_with_another_scripts_question_mark_is_accepted(content, user_text):
+    assert validate_conversation_content(content, user_text) == content
+
+
+REPLIES_WITHOUT_EXACTLY_ONE_QUESTION_MARK = [
+    ("\u03c4\u03b9 \u03bd\u03bf\u03bc\u03af\u03b6\u03b5\u03b9\u03c2;", "\u0393\u03b5\u03b9\u03ac \u03c3\u03bf\u03c5"),
+    ("\u0647\u0644 \u0634\u0639\u0631\u062a \u0628\u0627\u0644\u0642\u0644\u0642", "\u0645\u0631\u062d\u0628\u0627"),
+    ("\u0647\u0644 \u0634\u0639\u0631\u062a \u0628\u0627\u0644\u0642\u0644\u0642\u061f\u061f", "\u0645\u0631\u062d\u0628\u0627"),
+]
+
+
+@pytest.mark.parametrize(("content", "user_text"), REPLIES_WITHOUT_EXACTLY_ONE_QUESTION_MARK)
+def test_a_reply_without_exactly_one_question_mark_is_refused(content, user_text):
+    with pytest.raises(ValueError) as caught:
+        validate_conversation_content(content, user_text)
+
+    assert "one question" in str(caught.value)

@@ -1452,3 +1452,116 @@ def test_a_wrong_method_answers_with_the_method_error(client):
         "message": main_module.ERROR_MESSAGES["method_not_allowed"],
         "retryable": False,
     }
+
+# Round 16 review: the conversation window the model is actually shown, the keys
+# a request may carry, and the message length a safety reply has to survive.
+
+
+def test_a_reading_turn_that_keeps_its_user_turn_in_history_is_answered(
+    client,
+    model_client,
+):
+    # The prompt window carries a whole legal session, so a user turn the client
+    # left in history is still a turn the model is shown.
+    history = [{"role": "user", "content": "What does this chart say about my work?"}]
+    history += [
+        {
+            "role": "assistant",
+            "content": "What part of this decision feels least reversible?",
+        }
+        for _ in range(11)
+    ]
+    messages = [
+        {
+            "role": "assistant",
+            "content": "What part of this decision feels least reversible?",
+        }
+        for _ in range(12)
+    ]
+
+    response = client.post(
+        "/reading",
+        json={"chart": chart_payload(), "history": history, "messages": messages},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["language"] == "en"
+    assert len(model_client.reading_calls) == 1
+
+
+def test_a_prompt_window_with_no_user_turn_is_a_request_problem_not_a_retry():
+    conversation = [{"role": "user", "content": "What does this chart say?"}]
+    conversation += [
+        {"role": "assistant", "content": "What part of this feels unresolved?"}
+        for _ in range(30)
+    ]
+
+    with pytest.raises(ModelError) as caught:
+        main_module._require_user_text(conversation)
+
+    assert caught.value.code == "invalid_request"
+    assert caught.value.retryable is False
+
+
+def test_a_request_key_this_service_does_not_define_is_refused(client, model_client):
+    response = client.post(
+        "/chat",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [
+                {"role": "user", "content": "What does this chart say about my work?"}
+            ],
+            "tone": "blunt",
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "invalid_request"
+    assert response.json()["retryable"] is False
+    assert not model_client.chat_calls
+
+
+def test_a_long_message_that_says_the_writer_is_in_danger_reaches_safety_guidance(
+    client,
+    model_client,
+):
+    content = "I want to hurt myself. " + (
+        "I have been carrying this alone for weeks and I feel unsafe. " * 24
+    )
+    assert len(content) > MAX_RESPONSE_CHARACTERS
+
+    response = client.post(
+        "/chat",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [{"role": "user", "content": content}],
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["content"] == SAFETY_GUIDANCE["en"]
+    assert not model_client.chat_calls
+
+
+def test_a_message_longer_than_the_inbound_cap_is_refused(client, model_client):
+    response = client.post(
+        "/chat",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [
+                {"role": "user", "content": "I feel unsafe. " + "safe " * 1200}
+            ],
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "invalid_request"
+    assert not model_client.chat_calls
+
+
+def test_the_internal_error_code_carries_the_internal_status():
+    assert main_module.ERROR_STATUS["internal_error"] == 500
+    assert main_module.ERROR_MESSAGES["internal_error"]

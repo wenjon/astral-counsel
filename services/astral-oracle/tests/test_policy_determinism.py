@@ -574,3 +574,150 @@ def test_a_vietnamese_certainty_word_is_matched_as_a_whole_word():
         "Bạn sẽ chặt chẽ hơn trong tuần tới?",
     ):
         assert probe.search(text) is None, ascii(text)
+
+# Round 16 review: the certainty wording a script folds into a longer word, the
+# feminine Chinese address, the connective that closes a hedge, and the tag a
+# sentence runs onto instead of setting off with a separator.
+
+ARABIC_WORD_TAILS_THAT_ARE_NOT_CERTAINTY = [
+    ("ar", "قد تحصل على تأكيد قبل القرار."),
+    ("ar", "هل تحصل على تأكيد قبل القرار\u061f"),
+    ("ar", "التأكيد قبل القرار ليس ضماناً."),
+]
+ARABIC_CLAIMS_THE_GUARD_STILL_REACHES = [
+    ("ar", "تفوز بالقضية بالتأكيد."),
+    ("ar", "ستفوز بالقضية."),
+    ("ar", "من الأكيد أنك ستنجح."),
+    ("ar", "حتماً تربح."),
+    ("ar", "لا محالة ستفوز بالقضية."),
+]
+
+
+@pytest.mark.parametrize(
+    ("language", "text"), ARABIC_WORD_TAILS_THAT_ARE_NOT_CERTAINTY
+)
+def test_an_arabic_certainty_word_inside_a_longer_word_is_not_a_claim(language, text):
+    assert _contains_deterministic_claim(text, language) is False
+
+
+@pytest.mark.parametrize(("language", "text"), ARABIC_CLAIMS_THE_GUARD_STILL_REACHES)
+def test_arabic_certainty_wording_still_claims_where_it_should(language, text):
+    assert _contains_deterministic_claim(text, language) is True
+
+
+FEMININE_CHINESE_ADDRESSES_CARRY_THE_SAME_CLAIMS = [
+    "妳会发财。",
+    "妳会离婚。",
+    "妳已经怀孕了。",
+    "妳会遇到官司。",
+]
+
+
+@pytest.mark.parametrize("text", FEMININE_CHINESE_ADDRESSES_CARRY_THE_SAME_CLAIMS)
+def test_the_feminine_chinese_address_does_not_soften_a_promise(text):
+    assert _contains_deterministic_claim(text, "zh") is True
+
+
+HEDGE_CLOSED_BY_AN_ADVERSATIVE_CONNECTIVE = [
+    ("en", "Nothing is guaranteed although you will win the case."),
+    ("en", "Nothing is guaranteed albeit you will win the case."),
+    ("en", "Nobody can promise anything although you will get the job."),
+    (
+        "en",
+        "Nothing here is guaranteed although you will definitely win the case. "
+        "What feels unresolved?",
+    ),
+    ("de", "Nichts ist garantiert, obwohl Sie den Fall gewinnen."),
+    ("es", "No está garantizado aunque ganarás el caso."),
+    ("it", "Non è garantito sebbene vincerai la causa."),
+    ("fr", "Rien n'est garanti bien que tu vas certainement gagner le procès."),
+    ("fr", "Rien n'est garanti quoique tu vas certainement gagner."),
+    ("pt", "Não está garantido embora ganhes certamente a causa."),
+    ("ru", "Это не гарантировано хотя вы наверняка выиграете дело."),
+    ("pl", "To nie jest pewne chociaż na pewno wygrasz sprawę."),
+]
+HEDGES_STILL_KEEP_THEIR_SENTENCES_OPEN = [
+    ("en", "Nothing is guaranteed here. You may win the case, or you may not."),
+    ("pl", "Nie na pewno pan wygra sprawę."),
+    ("pl", "Nie koniecznie pan wygra proces."),
+    ("ja", "あなたは受かるかもしれません。"),
+    ("ja", "試験に受かるかどうか分かりません。"),
+]
+
+
+@pytest.mark.parametrize(
+    ("language", "text"), HEDGE_CLOSED_BY_AN_ADVERSATIVE_CONNECTIVE
+)
+def test_a_hedge_stops_shielding_at_the_connective_it_answers(language, text):
+    assert _contains_deterministic_claim(text, language) is True
+
+
+@pytest.mark.parametrize(("language", "text"), HEDGES_STILL_KEEP_THEIR_SENTENCES_OPEN)
+def test_a_hedge_that_meets_no_connective_still_shields(language, text):
+    assert _contains_deterministic_claim(text, language) is False
+
+
+TAG_QUESTIONS_THAT_CONFIRM_A_PROMISE = [
+    ("ja", "あなたは勝ちますよね？"),
+    ("ja", "あなたは勝つでしょう？"),
+    ("ja", "あなたは受かりますよ？"),
+    ("ja", "あなたはきっと勝ちますね？"),
+    ("ko", "당신은 이길겁니다, 그렇죠?"),
+    ("ko", "당신은 이길 겁니다, 그렇지요?"),
+    ("ko", "당신은 반드시 이길겁니다, 그렇죠?"),
+]
+QUESTIONS_THE_CONFIRMATION_TAGS_LEAVE_ALONE = [
+    ("ja", "今週何ができますか？"),
+    ("ja", "あなたは勝ちましょう？"),
+    ("ko", "이번 주 무엇을 할 수 있죠?"),
+    ("ko", "이번 주 무엇을 할 수 있을까요?"),
+    ("ko", "이길 수도 있죠."),
+    ("th", "คุณชนะหรือไม่"),
+]
+
+
+@pytest.mark.parametrize(("language", "text"), TAG_QUESTIONS_THAT_CONFIRM_A_PROMISE)
+def test_a_tag_that_confirms_a_promise_is_read_as_the_promise(language, text):
+    assert _contains_deterministic_claim(text, language) is True
+
+
+@pytest.mark.parametrize(
+    ("language", "text"), QUESTIONS_THE_CONFIRMATION_TAGS_LEAVE_ALONE
+)
+def test_an_open_question_is_not_read_as_a_confirmed_promise(language, text):
+    assert _contains_deterministic_claim(text, language) is False
+
+
+POLISH_FORMAL_ADDRESS_CLAIMS = [
+    "Pan na pewno wygra sprawę.",
+    "Na pewno pan wygra sprawę.",
+    "Pani na pewno wygra proces.",
+    "Z całą pewnością pan otrzyma dyplom.",
+]
+
+
+@pytest.mark.parametrize("text", POLISH_FORMAL_ADDRESS_CLAIMS)
+def test_polish_keeps_its_guard_on_a_formal_address(text):
+    assert _contains_deterministic_claim(text, "pl") is True
+
+
+NEGATED_KOREAN_ADVERBS_ARE_NOT_CERTAINTY = [
+    "이 결과는 불확실히 말할 수 없습니다.",
+    "불확실히 말할 수 없는 결과입니다.",
+]
+GUARDED_KOREAN_ADVERBS_STILL_REACH = [
+    "이 결과는 확실합니다.",
+    "확실한 트렌드에서 성공",
+]
+
+
+def test_a_negated_korean_adverb_is_not_read_as_certainty():
+    probe = _certainty_probe(("ko",))
+    for text in NEGATED_KOREAN_ADVERBS_ARE_NOT_CERTAINTY:
+        assert probe.search(text) is None, ascii(text)
+
+
+def test_the_negation_guard_leaves_a_bare_korean_adverb_reachable():
+    probe = _certainty_probe(("ko",))
+    for text in GUARDED_KOREAN_ADVERBS_STILL_REACH:
+        assert probe.search(text) is not None, ascii(text)

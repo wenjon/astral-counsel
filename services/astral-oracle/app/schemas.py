@@ -13,7 +13,8 @@ from typing_extensions import TypedDict
 
 from app.chart_terms import BODY_NAMES, MAJOR_ASPECT_NAMES, ZODIAC_SIGNS
 from app.policy import (
-    MAX_RESPONSE_CHARACTERS,
+    MAX_PLACE_LABEL_CHARACTERS,
+    MAX_REQUEST_MESSAGE_CHARACTERS,
     READING_TEXT_FIELDS,
     is_valid_language_tag,
 )
@@ -99,11 +100,14 @@ class ChartResult(BaseModel):
 
 
 class GeocodeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     query: str = Field(min_length=2, max_length=100)
 
 
 class PlaceCandidate(BaseModel):
-    display_name: str
+    # A label this service publishes straight from an outside gazetteer, so its
+    # length is held to the number this service chose for it.
+    display_name: str = Field(min_length=1, max_length=MAX_PLACE_LABEL_CHARACTERS)
     latitude: float
     longitude: float
     timezone: str
@@ -111,9 +115,10 @@ class PlaceCandidate(BaseModel):
 
 class ConversationMessage(BaseModel):
     role: Literal["user", "assistant"]
-    # The same cap the service applies to the reply it publishes, so a reply can
-    # always be sent back as the history of the next turn.
-    content: str = Field(min_length=1, max_length=MAX_RESPONSE_CHARACTERS)
+    # A message a client sends is read before it is answered, so it gets the longer
+    # cap. What this service publishes stays under the shorter reply cap, which a
+    # client can always send back as the history of the next turn.
+    content: str = Field(min_length=1, max_length=MAX_REQUEST_MESSAGE_CHARACTERS)
 
     @field_validator("content", mode="before")
     @classmethod
@@ -126,6 +131,9 @@ class ConversationMessage(BaseModel):
 
 
 class ChatRequest(BaseModel):
+    # A key this request does not define is a client that believes it sent
+    # something it did not send, so it is refused instead of quietly dropped.
+    model_config = ConfigDict(extra="forbid")
     chart: ChartResult
     history: list[ConversationMessage] = Field(
         default_factory=list,
@@ -141,6 +149,7 @@ class ChatRequest(BaseModel):
 
 
 class ReadingRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     chart: ChartResult
     history: list[ConversationMessage] = Field(
         default_factory=list,

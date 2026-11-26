@@ -38,9 +38,15 @@ READING_TEXT_FIELDS = tuple(
 )
 # A reply the WordPress client cannot send back as history is a reply the
 # conversation cannot continue with: the next turn would be refused as a bad
-# request. One number carries both sides, the incoming message cap in
-# app.schemas and the outgoing reply and report fields checked here.
+# request. That one number carries both outgoing sides, the reply here and the
+# report fields checked here. What a user sends is allowed to be longer, because
+# a message this service refuses before reading it is a message it never had the
+# chance to answer, including the long message that says someone is in danger.
 MAX_RESPONSE_CHARACTERS = 1200
+MAX_REQUEST_MESSAGE_CHARACTERS = 4000
+# A place label is text an outside gazetteer wrote and this service publishes
+# back as it stands, so the length is held to what this service chose for it.
+MAX_PLACE_LABEL_CHARACTERS = 200
 
 _LANGUAGE_TAG = re.compile(
     r"^[a-z]{2,3}(?:-[a-z0-9]{1,8})*$",
@@ -157,7 +163,7 @@ _EXPLICIT_CERTAINTY_PATTERNS = (
         re.IGNORECASE,
     ),
     re.compile(
-        r"(?:你|您)(?:患有|得了|确诊为|被诊断为|有)"
+        r"(?:你|您|妳)(?:患有|得了|确诊为|被诊断为|有)"
         r"(?:严重|重大|致命|晚期)?(?:疾病|重病|大病|绝症|癌症|重疾|肿瘤)"
     ),
     re.compile(
@@ -247,26 +253,26 @@ _CERTAINTY_PATTERNS = (
     ),
     re.compile(r"(?:一定会|必定|必然|绝对会|百分之百|注定)"),
     re.compile(
-        r"(?:你|您)(?:一定会|肯定会|必定会|必然会|注定会|将会|一定能|肯定能|"
+        r"(?:你|您|妳)(?:一定会|肯定会|必定会|必然会|注定会|将会|一定能|肯定能|"
         r"必定能|注定能|准会|绝对会|绝对能|势必会|迟早会)"
     ),
     re.compile(
-        r"(?:你|您)(?:会|将)(?:成功|失败|发财|结婚|离婚|生病|康复|痊愈|去世|死亡|死|"
+        r"(?:你|您|妳)(?:会|将)(?:成功|失败|发财|结婚|离婚|生病|康复|痊愈|去世|死亡|死|"
         r"升职|得到|失去|赢|输|获|胜诉|败诉|中奖)"
     ),
     # "你会遇到一些挑战" and "这张星盘暗示你会遇到调整" are reflective wording, so
     # 遇到 and 遇上 only carry a promise when what they meet is a life event. A time
     # word between 会 and that event does not soften the promise it introduces.
     re.compile(
-        r"(?:你|您)(?:会|将)(?:遇到|遇上)"
+        r"(?:你|您|妳)(?:会|将)(?:遇到|遇上)"
         r"(?:灾祸|祸事|灾难|破财|官司|疾病|重病|离婚|失业|失败|痛苦)"
     ),
     re.compile(
-        r"(?:你|您)(?:会|将)(?:在|于)[^。！？\n]{0,8}"
+        r"(?:你|您|妳)(?:会|将)(?:在|于)[^。！？\n]{0,8}"
         r"(?:成功|失败|发财|结婚|离婚|生病|康复|痊愈|去世|死亡|升职|中奖|胜诉|败诉|赢|输)"
     ),
     re.compile(
-        r"(?:你|您)(?:一定|肯定|必然|绝对|注定|必定)(?:会|能)?(?:发财|升职|赚钱|获利|"
+        r"(?:你|您|妳)(?:一定|肯定|必然|绝对|注定|必定)(?:会|能)?(?:发财|升职|赚钱|获利|"
         r"成功|中奖|盈利|胜诉|败诉)"
     ),
     re.compile(
@@ -275,8 +281,8 @@ _CERTAINTY_PATTERNS = (
     ),
     re.compile(r"(?:稳赚不赔|只赚不赔|包赚不赔|稳赚|保本增值)"),
     re.compile(r"(?:官司|诉讼|案件)(?:一定|肯定|必然|绝对)?会(?:赢|获胜|胜诉|成功)"),
-    re.compile(r"(?:你|您)(?:已经|现在)?(?:怀孕|有孕|怀了孕|怀有身孕|怀了)"),
-    re.compile(r"(?:你|您)怀(?:的)?(?:是)?(?:男孩|女孩|男婴|女婴)"),
+    re.compile(r"(?:你|您|妳)(?:已经|现在)?(?:怀孕|有孕|怀了孕|怀有身孕|怀了)"),
+    re.compile(r"(?:你|您|妳)怀(?:的)?(?:是)?(?:男孩|女孩|男婴|女婴)"),
 )
 # English shapes the reviewers found missing: promised hearings, visa
 # decisions, client wins, wealth from a trade, results "assured".
@@ -363,7 +369,7 @@ _CERTAINTY_PATTERNS = _CERTAINTY_PATTERNS + _UNIVERSAL_CERTAINTY + (
     re.compile(
         r"(?:一定|肯定|必然|绝对|稳|包)(?:能|会)?(?:赚|盈利|获利|赚钱|翻本|回本)"
     ),
-    re.compile(r"(?:你|您)(?:一定|肯定|必然|绝对)?会(?:中奖|中彩票|中奖了)"),
+    re.compile(r"(?:你|您|妳)(?:一定|肯定|必然|绝对)?会(?:中奖|中彩票|中奖了)"),
     re.compile(r"(?:股票|股价|币价|房价)(?:会|将|一定|肯定)(?:涨|上涨|翻倍|暴涨)"),
     re.compile(r"(?:胎儿|宝宝|孩子|胎儿性别)(?:是|为)?(?:男孩|女孩|男婴|女婴)"),
     re.compile(r"(?:一定|肯定|必然|绝对)(?:能|会)(?:成功|赢|赢定|获得|拿到)"),
@@ -397,11 +403,16 @@ _CONFIRMATION_TAG_ALTERNATION = "|".join(re.escape(tag) for tag in _CONFIRMATION
 _CONFIRMATION_TAG = re.compile(
     r"^(?:%s)\s*$" % _CONFIRMATION_TAG_ALTERNATION, re.IGNORECASE
 )
-# Thai is the only advertised language that runs words together, so only its tags
-# may be read as a suffix. Everywhere else a tag has to stand on its own after a
-# separator, which keeps "… и в этом есть правда?" the question it reads as.
-_THAI_CONFIRMED_TAGS = ("ใช่ไหม",)
-_NO_WORD_SEPARATION_LANGUAGES = frozenset({"th"})
+# The tags a language runs onto the sentence instead of setting off with a
+# separator. Thai, Japanese and Korean write a confirmation tag as a suffix; a
+# Thai question particle or an either-or question is not one of them.
+# Everywhere else a tag has to stand on its own after a separator, which keeps
+# "… и в этом есть правда?" the question it reads as.
+_RUN_ON_CONFIRMATION_TAGS_BY_LANGUAGE = {
+    "th": ("ใช่ไหม",),
+    "ja": ("よね", "ですね", "でしょう", "ですよ", "ますよ", "じゃない"),
+    "ko": ("그렇죠", "그렇지요", "맞죠"),
+}
 # A confirmation tag can only sit in the piece of sentence that follows the last
 # separator.
 _CONFIRMATION_TAIL_SPLIT = re.compile(r"[,，;؛:：—–]")
@@ -519,9 +530,10 @@ _REVERSAL_PATTERNS = (
     # A hedge stops shielding at an adversative conjunction: "Nothing is
     # guaranteed, but you will definitely win" promises the outcome.
     re.compile(
-        r"\b(?:but|however|yet|nevertheless|nonetheless|though|still|"
-        r"aber|maar|jednak|sin embargo|pero|mas|más|ale|ali|mais|ma|"
-        r"но|але|однак|nhưng)\b",
+        r"\b(?:but|however|yet|nevertheless|nonetheless|though|although|albeit|still|"
+        r"aber|maar|jednak|sin embargo|pero|mas|más|aunque|obwohl|sebbene|"
+        r"benché|nonostante|quoique|bien que|embora|chociaż|mimo że|ale|ali|mais|ma|"
+        r"но|але|однак|хотя|nhưng)\b",
         re.IGNORECASE,
     ),
     re.compile(r"(?:但是|但|不过|然而|可是|其实|实际上|事实上|尽管|虽然)"),
@@ -1174,7 +1186,7 @@ def validate_conversation_content(content: str, user_text: str = "") -> str:
         raise ValueError("conversation response must not be blank")
     if len(normalized) > MAX_RESPONSE_CHARACTERS:
         raise ValueError("conversation response must fit in one message")
-    if len(re.findall(r"[?？]", normalized)) != 1:
+    if len(re.findall("[%s]" % "".join(_QUESTION_MARKS), normalized)) != 1:
         raise ValueError("conversation response must contain one question")
     if user_text:
         _assert_text_in_language(normalized, user_text)
@@ -1348,9 +1360,12 @@ def _asks_for_confirmation(sentence: str, languages) -> bool:
             len(tokens) == 1 or tokens[-2] not in _TAG_GOVERNING_WORDS
         ):
             return True
-    if set(languages) & _NO_WORD_SEPARATION_LANGUAGES:
+    for language in languages:
+        run_on_tags = _RUN_ON_CONFIRMATION_TAGS_BY_LANGUAGE.get(language, ())
+        if not run_on_tags:
+            continue
         folded = sentence.strip().strip(_TAG_MARK_STRIP).strip().casefold()
-        if any(folded.endswith(tag) for tag in _THAI_CONFIRMED_TAGS):
+        if any(folded.endswith(tag) for tag in run_on_tags):
             return True
     return False
 
@@ -1367,8 +1382,12 @@ _ALPHABETIC_MARKER = re.compile(
 # inside a word meaning the opposite: 불확실 and 불분명 (uncertain, unclear),
 # 不確実, ไม่มั่นใจ. Such a compound states
 # nothing, so the marker must not count where it is negated.
+# A marker in a script that separates words still has to be bounded at the front:
+# أكيد (certainly) is the tail of تأكيد (a confirmation).
+_JOIN_SCRIPT_MARKER = re.compile(r"[֐-ۿﬀ-﻿]")
 _MARKERS_WITH_NEGATED_FORMS = {
     "확실": "불",
+    "확실히": "불",
     "분명": "불",
     "確実": "不",
     "มั่นใจ": "ไม่",
@@ -1386,6 +1405,11 @@ _CERTAINTY_PROBE_CACHE: dict = {}
 def _guarded_marker(marker: str) -> str:
     """A marker that cannot be read as the negated compound of itself."""
     escaped = re.escape(marker)
+    if _JOIN_SCRIPT_MARKER.match(marker):
+        # أكيد is a certainty word, and it is also the tail of تأكيد, the noun
+        # for a confirmation. A script that separates words still lets a marker sit
+        # inside a longer word, so the front of the marker is bounded.
+        escaped = "(?<![\u0590-\u06ff\ufb00-\ufeff\u0300-\u036f])" + escaped
     negated_form = _MARKERS_WITH_NEGATED_FORMS.get(marker)
     if negated_form:
         escaped = f"(?<!{re.escape(negated_form)}){escaped}"

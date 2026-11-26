@@ -17,7 +17,7 @@ from app.policy import (
     safety_reading_payload,
     validate_conversation_content,
 )
-from app.prompts import build_messages
+from app.prompts import PROMPT_CONVERSATION_WINDOW, build_messages
 from app.schemas import (
     ChartRequest,
     ChartResult,
@@ -68,6 +68,7 @@ ERROR_STATUS = {
     "model_timeout": 504,
     "model_request_failed": 502,
     "invalid_model_response": 502,
+    "internal_error": 500,
     "not_found": 404,
     "method_not_allowed": 405,
 }
@@ -284,15 +285,19 @@ def _message_dict(message) -> dict[str, str]:
 
 
 def _require_user_text(conversation: list[dict[str, str]]) -> str:
-    """Return the latest user message that the request schemas guarantee.
+    """Return the latest user message this service will actually send to the model.
 
     `ChatRequest` requires a nonblank user message and `ReadingRequest`
     requires user language context, so reaching `None` here would be a defect
-    in this module, not a bad client request. It is reported as an
-    invalid_request (422), never as a retryable model failure.
+    in this module, not a bad client request. The prompt window is checked with
+    the same rule: a conversation whose windowed part carries no user turn is a
+    request the client can rewrite, so it is reported as an invalid_request
+    (422) and never as a retryable model failure that would only be asked again.
     """
     user_text = latest_user_content(conversation)
     if user_text is None:
+        raise ModelError("invalid_request", False)
+    if latest_user_content(conversation[-PROMPT_CONVERSATION_WINDOW:]) is None:
         raise ModelError("invalid_request", False)
     return user_text
 

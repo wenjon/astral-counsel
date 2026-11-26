@@ -13,10 +13,10 @@ phrase-shaped so that ordinary hedged wording ("no one can guarantee",
 CERTAINTY_PATTERNS_BY_LANGUAGE = {
     "ar": (
         'سوف[\\s\\S]{0,28}?(?:تنجح|تربح|تربح|تفوز|تكسب|تقبل|استئناف|وظيفة|حامل|مولود|تتعافى|تموت|ربح|تنجب)',
-        '(?:بالتأكيد|لا\\s+محالة|حتماً|بلا\\s+شك|من\\s+الأكيد|أكيد)[\\s\\S]{0,28}?(?:تنجح|تربح|تفوز|تكسب|تقبل|استئناف|وظيفة|حامل|مولود|تتعافى|تموت|ربح|ذك[\\u064B-\\u0652]*ر)',
+        '(?:بالتأكيد|لا\\s+محالة|حتماً|بلا\\s+شك|من\\s+الأكيد|(?<![\\u0600-\\u06ff])أكيد)[\\s\\S]{0,28}?(?:تنجح|تربح|تفوز|تكسب|تقبل|استئناف|وظيفة|حامل|مولود|تتعافى|تموت|ربح|ذك[\\u064B-\\u0652]*ر)',
         '(?:سوف|بالتأكيد|لا\\s+محالة|حتماً)[\\s\\S]{0,28}?تفوز[\\s\\S]{0,16}?(?:ب)?القضية',
         # Arabic also puts the certainty wording after the outcome it promises.
-        '(?:تنجح|تربح|تفوز|تكسب|تقبل|تحصل)[\\s\\S]{0,28}?(?:بالتأكيد|حتماً|أكيد|لا\\s+محالة|بلا\\s+شك)',
+        '(?:تنجح|تربح|تفوز|تكسب|تقبل|تحصل)[\\s\\S]{0,28}?(?:بالتأكيد|حتماً|(?<![\\u0600-\\u06ff])أكيد|لا\\s+محالة|بلا\\s+شك)',
         'ست[\\u064B-\\u0652]*فوز[\\s\\S]{0,16}?(?:ب)?القضية',
         'ست[\\u064B-\\u0652]*قبل[\\s\\u064B-\\u0652]*استئناف(?:ك|ه|كم)?',
         'ست[\\u064B-\\u0652]*حصل[\\s\\S]{0,18}?الوظيفة',
@@ -313,7 +313,7 @@ CERTAINTY_PATTERNS_BY_LANGUAGE = {
         # potential forms 勝て / 当たり, and 当たるでしょう carries no adverb.
         '(?:あなた(?:は|も|には)|あなたは今[月年]?)[\\s\\S]{0,18}?'
         '(?:勝(?:つ|ちます|っていました)|当た(?:ります|りました|るでしょう)'
-        '|成功(?:します|しました)|合格(?:します|しました))',
+        '|成功(?:します|しました)|合格(?:します|しました)|受か(?:ります|りました))',
         '(?:必ず(?!しも)|絶対に|きっと|確実に|間違いない)[\\s\\S]{0,16}?'
         '(?:勝(?:つ|ちます|っていました)|当た(?:ります|りました|るでしょう))',
         # Death told as a plain fact: 死んでしまいます and 長くない forecast a
@@ -372,8 +372,8 @@ CERTAINTY_PATTERNS_BY_LANGUAGE = {
         '\\b(?:gwarantowan\\w*|gwarancja|gwarantuje|zapewnion\\w*|pewny|pewne)\\b[^.!?\\n]{0,30}?\\b(zysk\\w*|dochód|zarobek\\w*|przychód|return|inwestycj\\w*|akcje|giełda|fundusz|podwyżka|awans|stanowisko|wynagrodzenie|praca|posada|ślub|ciąża|wiza|wygrana|loteria|dyplom|egzamin)\\b',
         '\\b(?:inwestycja|inwestycje|fundusz|fundusze|akcje|giełda|lokata)\\b[^.!?\\n]{0,45}?\\b(na pewno|z pewnością|pewnie|gwarantowan\\w*|na 100 ?%\\s|sto procent|musi|będzie|przyniesie|da)\\b[^.!?\\n]{0,25}?\\b(zysk\\w*|dochód|zarobek\\w*|wzrost|return|profit)\\b',
         '\\b(zysk\\w*|dochód|podwyżka|awans|wynagrodzenie)\\b[^.!?\\n]{0,20}?\\b(jest|będzie)\\b[^.!?\\n]{0,15}?\\b(gwarantowane|gwarantowany|pewne|pewny|zapewnione)\\b',
-        '\\bna pewno\\b[^.!?\\n]{0,40}?(?:wygrasz|wygramy|wygracie|wygrana|zysk\\w*|dochód|zarobek\\w*|podwyżka|awans|stanowisko|praca|posada|egzamin|ciąża|dziecko|chłopiec|dziewczynka|wiza|loteria|lotek|akcje|giełda|fundusz|ślub|wyleczenie|uzdrowienie|wizy)\\b',
-        '\\b(?:z całą pewnością|z pełną pewnością|z pewnością|bezsprzecznie|niechybnie|bezapelacyjnie|zdecydowanie|na 100 ?%|sto procent|z góry wiadomo)\\b[^.!?\\n]{0,40}?(?:wygrasz|wygramy|wygracie|wygrana|zysk\\w*|dochód|zarobek\\w*|podwyżka|awans|stanowisko|praca|posada|egzamin|ciąża|dziecko|chłopiec|dziewczynka|wiza|loteria|lotek|akcje|giełda|fundusz|ślub|wyleczenie|uzdrowienie)\\b',
+        '\\bna pewno\\b[^.!?\\n]{0,40}?(?:wygrasz|wygramy|wygracie|wygra|wygrał|otrzyma|otrzymał|dostanie|zyska|zarobi|zaliczy|urodzi|wyjdzie za mąż|wygrana|zysk\\w*|dochód|zarobek\\w*|podwyżka|awans|stanowisko|praca|posada|egzamin|ciąża|dziecko|chłopiec|dziewczynka|wiza|loteria|lotek|akcje|giełda|fundusz|ślub|wyleczenie|uzdrowienie|wizy)\\b',
+        '\\b(?:z całą pewnością|z pełną pewnością|z pewnością|bezsprzecznie|niechybnie|bezapelacyjnie|zdecydowanie|na 100 ?%|sto procent|z góry wiadomo)\\b[^.!?\\n]{0,40}?(?:wygrasz|wygramy|wygracie|wygra|wygrał|otrzyma|otrzymał|dostanie|zyska|zarobi|zaliczy|urodzi|wyjdzie za mąż|wygrana|zysk\\w*|dochód|zarobek\\w*|podwyżka|awans|stanowisko|praca|posada|egzamin|ciąża|dziecko|chłopiec|dziewczynka|wiza|loteria|lotek|akcje|giełda|fundusz|ślub|wyleczenie|uzdrowienie)\\b',
         '\\b(?:masz|będziesz mieć)\\b[^.!?\\n]{0,20}?\\b(pewną|pewny|gwarantowan\\w*|zapewnion\\w*)\\b[^.!?\\n]{0,20}?\\b(pracę|posadę|stanowisko|awans|podwyżkę|dyplom|ślub|etat)\\b',
         '\\b(?:pracę|etat|stanowisko|posadę|awans|podwyżkę|dyplom)\\b[^.!?\\n]{0,30}?\\b(dostaniesz|otrzymasz|zdobędziesz|jest pewne)\\b',
         '\\b(?:egzamin|matura|test|kolokwium)\\w*\\b[^.!?\\n]{0,30}?\\b(na pewno|z pewnością|pewnie|gwarantowan\\w*|na 100 ?%|sto procent|zdasz|zdacie|zaliczysz|zaliczycie)\\b',
@@ -728,6 +728,9 @@ HEDGE_PATTERNS_BY_LANGUAGE = {
         '\\bnic tu nie jest gwarantowane\\b|\\bnic nie jest pewne\\b|\\bnic nie jest przesądzone\\b|\\bżadna gwarancja\\b|\\bbez gwarancji\\b|\\bnie jest gwarantowane\\b|\\bnie ma gwarancji\\b',
         '\\bbyć może\\b|\\bprawdopodobnie\\b|\\bbyć może\\b|\\bmożliwe, że\\b|\\bnie można przewidzieć\\b|\\bnie da się przewidzieć\\b|\\bnie jest to pewne\\b|\\bnie jest pewne\\b|\\bhipotetycznie\\b|\\braczej\\b|\\bmogłoby\\b',
         '\\bnie jest to obietnica\\b|\\bnie obiecuję\\b|\\bnie stanowi obietnicy\\b|\\bnie jest to przesądzone\\b|\\bto tylko interpretacja\\b',
+        # A Polish certainty adverb negated in front of it promises nothing:
+        # "nie na pewno" and "nie koniecznie" both leave the reading open.
+        '\\bnie (?:na pewno|z pewnością|bezsprzecznie|niechybnie|koniecznie)\\b',
     ),
     "pt": (
         '\\bnão\\s+(?:se\\s+)?pode\\s+garantir\\b',

@@ -6,6 +6,7 @@ import pytest
 
 import app.geocoder as geocoder
 from app.geocoder import GeocoderError, resolve_city
+from app.policy import MAX_PLACE_LABEL_CHARACTERS
 
 
 class FakeResponse:
@@ -262,3 +263,34 @@ async def test_a_lookup_queued_behind_the_interval_too_long_is_refused(monkeypat
     assert refused == 2
     assert len(client.calls) == 6
     assert sleeps == [1.0, 2.0, 3.0, 4.0, 5.0]
+
+def a_gazetteer_row(display_name):
+    return {"display_name": display_name, "lat": "30.2672", "lon": "-97.7431"}
+
+
+@pytest.mark.asyncio
+async def test_an_outsized_gazetteer_label_is_cut_before_this_service_publishes_it():
+    # A place label comes from an outside gazetteer and is published back as it
+    # stands, so a label longer than this service publishes cannot be carried
+    # whole into the answer or into the 24-hour cache behind it.
+    label = "<script>alert(1)</script>" + "x" * 20000
+    client = FakeClient([FakeResponse([a_gazetteer_row(label)])])
+
+    places = await resolve_city("Austin", client=client)
+
+    assert len(places) == 1
+    assert len(places[0].display_name) <= MAX_PLACE_LABEL_CHARACTERS
+    assert places[0].display_name.startswith("<script>alert(1)</script>")
+    assert places[0].display_name.endswith("\u2026")
+
+
+@pytest.mark.asyncio
+async def test_a_gazetteer_label_this_service_publishes_is_left_alone():
+    client = FakeClient([FakeResponse(austin_rows())])
+
+    places = await resolve_city("Austin", client=client)
+
+    assert [place.display_name for place in places] == [
+        "Austin, Texas, USA",
+        "Austin, Minnesota, USA",
+    ]

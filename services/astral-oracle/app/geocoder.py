@@ -8,6 +8,8 @@ from datetime import timedelta
 import httpx
 from timezonefinder import TimezoneFinder
 
+from app.policy import MAX_PLACE_LABEL_CHARACTERS
+
 
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 NOMINATIM_HEADERS = {
@@ -174,6 +176,13 @@ def _parse_place(row: object) -> Place:
     if not isinstance(display_name, str) or not display_name.strip():
         raise ValueError("invalid display_name")
 
+    label = display_name.strip()
+    if len(label) > MAX_PLACE_LABEL_CHARACTERS:
+        # An outside gazetteer writes this label and this service publishes it
+        # back as it stands, so a label longer than the service publishes is cut
+        # here rather than carried whole into the answer and the cache.
+        label = label[: MAX_PLACE_LABEL_CHARACTERS - 1].rstrip() + "\u2026"
+
     latitude = float(row["lat"])
     longitude = float(row["lon"])
     if (
@@ -189,7 +198,7 @@ def _parse_place(row: object) -> Place:
         raise ValueError("timezone not found")
 
     return Place(
-        display_name=display_name.strip(),
+        display_name=label,
         latitude=latitude,
         longitude=longitude,
         timezone=timezone_name,
