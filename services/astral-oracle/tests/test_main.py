@@ -11,6 +11,7 @@ from app.chart import ChartError
 from app.geocoder import GeocoderError, Place
 from app.model import ModelClient, ModelError
 from app.policy import (
+    MAX_RESPONSE_CHARACTERS,
     MODEL_RESPONSE_ERROR_CODE,
     READING_FIELDS,
     latest_user_content,
@@ -1172,7 +1173,7 @@ def test_validation_and_geocoder_errors_use_stable_envelopes(
     assert response.status_code == status
     assert response.json() == {
         "code": code,
-        "message": response.json()["message"],
+        "message": main_module.ERROR_MESSAGES[code],
         "retryable": retryable,
     }
     assert response.json()["message"]
@@ -1287,7 +1288,7 @@ def test_chart_and_model_errors_use_stable_envelopes(
     assert response.status_code == status
     assert response.json() == {
         "code": code,
-        "message": response.json()["message"],
+        "message": main_module.ERROR_MESSAGES[code],
         "retryable": retryable,
     }
     assert response.json()["message"]
@@ -1335,3 +1336,119 @@ def test_unexpected_exception_publishes_the_internal_envelope(client, model_clie
         "retryable": False,
     }
     assert "internal detail" not in response.text
+
+
+def test_a_reply_too_long_to_be_sent_back_is_refused(client, model_client):
+    # The client posts each reply back as the history of the next turn, and an
+    # incoming message is capped. A reply longer than that cap is a conversation
+    # that ends on the next request, so the reply is refused where it arrives.
+    model_client.chat_response = "A reflective sentence about the week. " * 60
+    response = client.post(
+        "/chat",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [{"role": "user", "content": "hello"}],
+        },
+    )
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "code": "invalid_model_response",
+        "message": main_module.ERROR_MESSAGES["invalid_model_response"],
+        "retryable": True,
+    }
+    assert len(model_client.chat_calls) == 2
+
+
+def test_a_repaired_reply_must_still_fit_one_message(client, model_client):
+    # The repair attempt is a real second chance: a shorter reply is accepted,
+    # and the turn carries on instead of dead-ending.
+    model_client.chat_response = "A reflective sentence about the week. " * 60
+    model_client.repair_response = "What part of this week feels steadier?"
+    response = client.post(
+        "/chat",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [{"role": "user", "content": "hello"}],
+        },
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()["content"]) <= MAX_RESPONSE_CHARACTERS
+    assert len(model_client.chat_calls) == 2
+
+
+def test_a_report_field_too_long_for_one_message_is_refused(client, model_client):
+    # The report is published field by field. A field that overflows the cap a
+    # message carries is unusable output, not a long answer to keep.
+    model_client.reading_response = {
+        **REPORT,
+        "sky_signature": "A slow shift in pace. " * 90,
+    }
+    response = client.post(
+        "/reading",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [{"role": "user", "content": "hello"}],
+        },
+    )
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "code": "invalid_model_response",
+        "message": main_module.ERROR_MESSAGES["invalid_model_response"],
+        "retryable": True,
+    }
+    assert len(model_client.reading_calls) == 2
+
+
+def test_a_reply_that_names_an_encyclopedia_is_refused(client, model_client):
+    # "Per Wikipedia:" is the leak "according to this article" is meant to catch.
+    # A source can be named without being called a source, so the brands a model
+    # leans on are named here too.
+    model_client.chat_response = (
+        "Per Wikipedia: this transit is exact. What feels steadier to you?"
+    )
+    response = client.post(
+        "/chat",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [{"role": "user", "content": "hello"}],
+        },
+    )
+
+    assert response.status_code == 502
+    assert response.json()["code"] == "invalid_model_response"
+
+
+def test_a_source_label_is_refused_even_without_a_source_name(client, model_client):
+    model_client.chat_response = "Source: a chart reading from last week."
+    response = client.post(
+        "/chat",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [{"role": "user", "content": "hello"}],
+        },
+    )
+
+    assert response.status_code == 502
+    assert response.json()["code"] == "invalid_model_response"
+
+
+def test_a_wrong_method_answers_with_the_method_error(client):
+    # Every published code carries one status. A route the client reached but
+    # cannot serve names the rejection it got rather than reusing the generic
+    # request code at a status the request code never appears with.
+    response = client.get("/chat")
+
+    assert response.status_code == 405
+    assert response.json() == {
+        "code": "method_not_allowed",
+        "message": main_module.ERROR_MESSAGES["method_not_allowed"],
+        "retryable": False,
+    }

@@ -51,6 +51,7 @@ ERROR_MESSAGES = {
     "invalid_model_response": "The model returned an unusable response.",
     "internal_error": "The service could not complete the request.",
     "not_found": "The requested endpoint was not found.",
+    "method_not_allowed": "This endpoint does not accept that method.",
 }
 
 ERROR_STATUS = {
@@ -67,6 +68,15 @@ ERROR_STATUS = {
     "model_timeout": 504,
     "model_request_failed": 502,
     "invalid_model_response": 502,
+    "not_found": 404,
+    "method_not_allowed": 405,
+}
+
+# A route the client reached but cannot serve answers with the status FastAPI
+# chose for it. Those two statuses are the only ones the app raises itself.
+_HTTP_ERROR_CODES = {
+    404: "not_found",
+    405: "method_not_allowed",
 }
 
 # Whether the WordPress client should try again follows from the code alone, so
@@ -253,7 +263,10 @@ async def validation_error(request: Request, exc: RequestValidationError):
 
 @app.exception_handler(StarletteHTTPException)
 async def http_error(request: Request, exc: StarletteHTTPException):
-    code = "not_found" if exc.status_code == 404 else "invalid_request"
+    # A code names one status in ERROR_STATUS, so a route-level rejection carries
+    # the code that belongs to the status it answers with. A status the service
+    # does not publish keeps its own status and the generic request code.
+    code = _HTTP_ERROR_CODES.get(exc.status_code, "invalid_request")
     return _error_response(
         code,
         retryable=False,

@@ -12,7 +12,11 @@ from pydantic import (
 from typing_extensions import TypedDict
 
 from app.chart_terms import BODY_NAMES, MAJOR_ASPECT_NAMES, ZODIAC_SIGNS
-from app.policy import READING_TEXT_FIELDS, is_valid_language_tag
+from app.policy import (
+    MAX_RESPONSE_CHARACTERS,
+    READING_TEXT_FIELDS,
+    is_valid_language_tag,
+)
 
 
 ASPECT_FIELDS = {"left", "right", "type", "orb"}
@@ -107,7 +111,9 @@ class PlaceCandidate(BaseModel):
 
 class ConversationMessage(BaseModel):
     role: Literal["user", "assistant"]
-    content: str = Field(min_length=1, max_length=1200)
+    # The same cap the service applies to the reply it publishes, so a reply can
+    # always be sent back as the history of the next turn.
+    content: str = Field(min_length=1, max_length=MAX_RESPONSE_CHARACTERS)
 
     @field_validator("content", mode="before")
     @classmethod

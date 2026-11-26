@@ -231,3 +231,34 @@ def _assert_sanitized_error(caught, private_detail):
         )
     )
     assert private_detail not in rendered
+
+
+@pytest.mark.asyncio
+async def test_a_lookup_queued_behind_the_interval_too_long_is_refused(monkeypatch):
+    # One interval is shared by every lookup, so a line of requests each waits a
+    # full step behind the last. A lookup that would sit there for minutes is
+    # refused as an unavailable one instead of holding a client open, and the
+    # refused request does not push the schedule further out for the others.
+    client = FakeClient([FakeResponse(austin_rows()) for _ in range(12)])
+    sleeps = []
+
+    async def fake_sleep(seconds):
+        sleeps.append(seconds)
+
+    monkeypatch.setattr(geocoder, "_clock", lambda: 100.0)
+    monkeypatch.setattr(geocoder, "_sleep", fake_sleep)
+
+    served = 0
+    refused = 0
+    for index in range(8):
+        try:
+            await resolve_city(f"City {index}", client=client)
+            served += 1
+        except GeocoderError as error:
+            assert error.code == "geocoder_unavailable"
+            refused += 1
+
+    assert served == 6
+    assert refused == 2
+    assert len(client.calls) == 6
+    assert sleeps == [1.0, 2.0, 3.0, 4.0, 5.0]

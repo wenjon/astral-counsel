@@ -17,6 +17,9 @@ NOMINATIM_HEADERS = {
 CACHE_TTL = timedelta(hours=24)
 MAX_CACHE_ENTRIES = 128
 MIN_REQUEST_INTERVAL = 1.0
+# The longest a caller may sit behind the shared interval before its lookup is
+# refused as unavailable instead of queued without limit.
+MAX_QUEUE_WAIT_SECONDS = 5.0
 
 _clock = time_module.monotonic
 _sleep = asyncio.sleep
@@ -143,6 +146,10 @@ def _store_cached(cache_key: str, places: tuple[Place, ...]) -> None:
 
 
 async def _reserve_request_slot() -> None:
+    # One interval is shared by every lookup, so a queue of requests each waits
+    # a full step behind the last. A short wait is worth holding a client for; a
+    # long one is refused as an unavailable lookup, and a refused request does
+    # not push the schedule further out for everyone behind it.
     async with _rate_state.lock:
         now = _clock()
         if _rate_state.last_request_at is None:
@@ -151,6 +158,8 @@ async def _reserve_request_slot() -> None:
         else:
             request_at = max(now, _rate_state.last_request_at + MIN_REQUEST_INTERVAL)
             wait_seconds = request_at - now
+        if wait_seconds > MAX_QUEUE_WAIT_SECONDS:
+            raise GeocoderError("geocoder_unavailable")
         _rate_state.last_request_at = request_at
 
     if wait_seconds > 0:

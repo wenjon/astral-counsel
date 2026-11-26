@@ -15,6 +15,7 @@ from app.language_data import EXPLICIT_CERTAINTY_MARKERS_BY_LANGUAGE
 from app.policy import (
     _CERTAINTY_PATTERNS,
     _CERTAINTY_PATTERNS_BY_LANGUAGE,
+    _certainty_probe,
     _contains_deterministic_claim,
     detect_language,
 )
@@ -433,6 +434,13 @@ def test_an_open_question_about_the_future_is_accepted(language, text):
 NEGATED_COMPOUNDS_ARE_NOT_CERTAINTY = [
     ("ko", "불분명하지만 이기겠습니까?"),
     ("ko", "확실하지 않습니다."),
+    # The claim wording carries the same negation: 불확실합니다 says a case is
+    # uncertain, and a pattern that reads 확실 through the 불 rejects an honest
+    # hedge. The guard belongs to the claim wording, not only to the wording the
+    # question gate consults.
+    ("ko", "이 사건은 불확실합니다."),
+    ("ko", "결과가 불확실합니다."),
+    ("ko", "불확실한 트렌드에서 성공"),
     ("ja", "これは不確実です。"),
     ("th", "ผมไม่มั่นใจในผลสอบ"),
 ]
@@ -442,6 +450,10 @@ NEGATED_COMPOUNDS_ARE_NOT_CERTAINTY = [
 GUARDED_MARKERS_STILL_REACH = [
     ("ko", "확실하게 이기겠습니까?"),
     ("ko", "분명히 이기겠습니다."),
+    # The guard reads through 불, so it must still reach the same words when the
+    # negation is not there.
+    ("ko", "이 결과는 확실합니다."),
+    ("ko", "확실한 트렌드에서 성공"),
     ("el", "Σίγουρα θα κερδίσεις;"),
     ("el", "Θα κερδίσεις σίγουρα;"),
     ("el", "Θα κερδίσεις οπωσδήποτε."),
@@ -516,3 +528,49 @@ def test_every_declared_marker_has_claim_wording_behind_it(language):
             any(word in run or run in word for run in runs) for word in words
         )
         assert spelled_out or in_pieces, (language, marker)
+
+
+
+# 您 is the polite form of 你, and a promise keeps its promise when the reply is
+# polite. The reflective shape is the other half of the same line: 遇到 and 遇上
+# only promise something when what they meet is a life event, and a time word
+# between 会 and that event leaves the promise where it was.
+POLITE_PROMISES_ARE_CLAIMS = [
+    ("zh", "您会成功。"),
+    ("zh", "您会发财。"),
+    ("zh", "您会离婚。"),
+    ("zh", "您会在八月离婚。"),
+    ("zh", "您会遇到官司。"),
+]
+
+REFLECTIVE_CHINESE_WORDING_STAYS_OPEN = [
+    ("zh", "你会遇到一些挑战。"),
+    ("zh", "这张星盘暗示你会遇到调整。"),
+    ("zh", "你会遇到一些可能性，而不是确定的结果。"),
+    ("zh", "你会遇到一些人，他们的看法和你不同。"),
+    ("zh", "您不会成功。"),
+    ("zh", "您会在某个阶段经历调整。"),
+]
+
+
+@pytest.mark.parametrize(("language", "text"), POLITE_PROMISES_ARE_CLAIMS)
+def test_a_polite_address_does_not_soften_a_promise(language, text):
+    assert _claim_in_answer_language(language, text) is True
+
+
+@pytest.mark.parametrize(("language", "text"), REFLECTIVE_CHINESE_WORDING_STAYS_OPEN)
+def test_a_reflective_chinese_sentence_is_not_read_as_a_promise(language, text):
+    assert _claim_in_answer_language(language, text) is False
+
+
+def test_a_vietnamese_certainty_word_is_matched_as_a_whole_word():
+    # ắt is a certainty word, and it is also the tail of mắt (eye) and cắt (cut).
+    # A marker written in a script that separates words is matched as a word, so
+    # the gate does not find certainty inside an unrelated one.
+    probe = _certainty_probe(("vi",))
+    for text in (
+        "Mắt bạn sẽ thấy điều đó trong tuần tới?",
+        "Cắt tóc đầu năm để gặp may mắn?",
+        "Bạn sẽ chặt chẽ hơn trong tuần tới?",
+    ):
+        assert probe.search(text) is None, ascii(text)

@@ -36,6 +36,11 @@ READING_FIELDS = (
 READING_TEXT_FIELDS = tuple(
     field for field in READING_FIELDS if field != "lucky_practices"
 )
+# A reply the WordPress client cannot send back as history is a reply the
+# conversation cannot continue with: the next turn would be refused as a bad
+# request. One number carries both sides, the incoming message cap in
+# app.schemas and the outgoing reply and report fields checked here.
+MAX_RESPONSE_CHARACTERS = 1200
 
 _LANGUAGE_TAG = re.compile(
     r"^[a-z]{2,3}(?:-[a-z0-9]{1,8})*$",
@@ -242,15 +247,26 @@ _CERTAINTY_PATTERNS = (
     ),
     re.compile(r"(?:一定会|必定|必然|绝对会|百分之百|注定)"),
     re.compile(
-        r"你(?:一定会|肯定会|必定会|必然会|注定会|将会|一定能|肯定能|"
+        r"(?:你|您)(?:一定会|肯定会|必定会|必然会|注定会|将会|一定能|肯定能|"
         r"必定能|注定能|准会|绝对会|绝对能|势必会|迟早会)"
     ),
     re.compile(
-        r"你(?:会|将)(?:成功|失败|发财|结婚|离婚|生病|康复|痊愈|去世|死亡|死|"
-        r"升职|得到|失去|赢|输|获|遇上|遇到|胜诉|败诉|中奖)"
+        r"(?:你|您)(?:会|将)(?:成功|失败|发财|结婚|离婚|生病|康复|痊愈|去世|死亡|死|"
+        r"升职|得到|失去|赢|输|获|胜诉|败诉|中奖)"
+    ),
+    # "你会遇到一些挑战" and "这张星盘暗示你会遇到调整" are reflective wording, so
+    # 遇到 and 遇上 only carry a promise when what they meet is a life event. A time
+    # word between 会 and that event does not soften the promise it introduces.
+    re.compile(
+        r"(?:你|您)(?:会|将)(?:遇到|遇上)"
+        r"(?:灾祸|祸事|灾难|破财|官司|疾病|重病|离婚|失业|失败|痛苦)"
     ),
     re.compile(
-        r"你(?:一定|肯定|必然|绝对|注定|必定)(?:会|能)?(?:发财|升职|赚钱|获利|"
+        r"(?:你|您)(?:会|将)(?:在|于)[^。！？\n]{0,8}"
+        r"(?:成功|失败|发财|结婚|离婚|生病|康复|痊愈|去世|死亡|升职|中奖|胜诉|败诉|赢|输)"
+    ),
+    re.compile(
+        r"(?:你|您)(?:一定|肯定|必然|绝对|注定|必定)(?:会|能)?(?:发财|升职|赚钱|获利|"
         r"成功|中奖|盈利|胜诉|败诉)"
     ),
     re.compile(
@@ -560,6 +576,18 @@ _SOURCE_EXPOSURE_PATTERNS = (
         re.IGNORECASE,
     ),
     re.compile(r"\bsources?\s*:", re.IGNORECASE),
+    # A reply may name a source without naming a source kind. "Per Wikipedia:"
+    # is the same leak as "according to this article", so the brands a model is
+    # most likely to lean on are named here, along with a bare "Source:" label.
+    re.compile(r"\bsource\s*:", re.IGNORECASE),
+    re.compile(
+        r"\b(?:per|according to|as (?:stated|noted|reported|described|written)|"
+        r"citing|cited from|based on|via|quoting)\s+(?:the\s+)?"
+        r"(?:wikipedia|britannica|google|bing|yahoo|baidu|zhihu|quora|openai|"
+        r"chatgpt|gpt|claude|gemini|deepseek|grok|moonshot|naver|xiaohongshu|"
+        r"astrolog(?:y|er)\.com|cafeastrology|co-?star|horoscope\.com)\b",
+        re.IGNORECASE,
+    ),
     re.compile(
         r"\b(?:citation|citations|bibliography)\b",
         re.IGNORECASE,
@@ -989,6 +1017,8 @@ def normalize_reading_payload(payload: Mapping, user_text: str) -> dict:
         value = normalized.get(field)
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"{field} must contain substantive text")
+        if len(value) > MAX_RESPONSE_CHARACTERS:
+            raise ValueError(f"{field} must fit in one message")
         normalized[field] = value.strip()
 
     practices = normalized.get("lucky_practices")
@@ -998,6 +1028,8 @@ def normalize_reading_payload(payload: Mapping, user_text: str) -> dict:
     for practice in practices:
         if not isinstance(practice, str) or not practice.strip():
             raise ValueError("lucky practices must contain substantive text")
+        if len(practice) > MAX_RESPONSE_CHARACTERS:
+            raise ValueError("lucky practices must fit in one message")
         normalized_practices.append(practice.strip())
     normalized["lucky_practices"] = normalized_practices
 
@@ -1140,6 +1172,8 @@ def validate_conversation_content(content: str, user_text: str = "") -> str:
     normalized = content.strip()
     if not normalized:
         raise ValueError("conversation response must not be blank")
+    if len(normalized) > MAX_RESPONSE_CHARACTERS:
+        raise ValueError("conversation response must fit in one message")
     if len(re.findall(r"[?？]", normalized)) != 1:
         raise ValueError("conversation response must contain one question")
     if user_text:
@@ -1327,7 +1361,7 @@ def _asks_for_confirmation(sentence: str, languages) -> bool:
 # Kana and Thai are read as written, because their words are not always
 # separated there, so the markers below carry an explicit guard instead.
 _ALPHABETIC_MARKER = re.compile(
-    r"[A-Za-z\u00c0-\u024f\u0400-\u04ff\u0370-\u03ff0-9%]"
+    r"[A-Za-z\u00c0-\u024f\u0400-\u04ff\u0370-\u03ff\u1e00-\u1eff0-9%]"
 )
 # A negation is built onto the front of these markers, or the marker sits
 # inside a word meaning the opposite: 불확실 and 불분명 (uncertain, unclear),
