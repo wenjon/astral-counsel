@@ -10,7 +10,7 @@
 
 - 仓库：`C:\Users\Administrator\.codex\worktrees\astral-counsel\命理大师`
 - 分支：`codex/astral-counsel`
-- 当前 HEAD：`2b654ff fix: close task 3 review round 6`
+- 当前 HEAD：`bedae61 fix: close task 3 review round 15`
 - OpenSpec 进度：`11/39`，剩余 `28` 项
 - 工作树：文档更新前为 clean
 - 规划状态：proposal、四个 capability specs、design、tasks 均已存在
@@ -86,15 +86,18 @@ REST 响应、测试输出或本文档。
 - 已实现 OpenRouter 编排、超时、额度错误、一次 JSON 修复、最终失败处理。
 - 已实现 FastAPI `/geocode`、`/chart`、`/chat`、`/reading`、`/health`。
 - 已实现 API schema、非有限数值拒绝、来源字段剥离和确定性语言检查。
-- 第 6 轮修复已处理西班牙语、葡萄牙语和意大利语常见输入误判，以及中文
-  “保证盈利”“官司会赢”“患有重病”三类确定性报告断言。
+- 第 10 至 15 轮修复覆盖：死亡预言与带问号的确定性断言、按回复自身语言判定
+  确定性、子句级确定性词汇、整词匹配（`sicher` 不再命中 `unsicher`）、韩语否定复合词
+  （`불확실합니다` 读作“不确定”而不是断言）、中文敬语 `您` 与 `遇到` 的反思性措辞、
+  NFC 规范化不变量与希腊问号 `U+037E`、模型输出长度上限 1200、启动校验点名失效设置、
+  `method_not_allowed` 错误码与 Nominatim 排队上限。
 
-第 6 轮修复提交：
+第 15 轮修复提交：
 
-- `2b654ff fix: close task 3 review round 6`
+- `bedae61 fix: close task 3 review round 15`
 
-Task 3 仍未完成。最后一个独立复审只覆盖到提交 `133841a`，当前修复提交
-`2b654ff` 尚需新的只读复审。复审通过前不得把 Task 3 标记完成，也不得直接开始
+Task 3 仍未完成。复审必须针对最新提交 `bedae61` 由全新的只读复审者重新执行；
+每一轮修复都必须换用新的复审者。复审通过前不得把 Task 3 标记完成，也不得直接开始
 Task 4。
 
 ## Current Verification
@@ -102,8 +105,9 @@ Task 4。
 最近一次本地验证：
 
 ```text
-pytest tests: 237 passed, 1 warning in 10.79s
-AST app/test Python files: 16 files PASS
+pytest tests: 973 passed, 1 warning in 16.41s
+python -m compileall app tests: PASS
+openspec validate add-astral-counsel-channel --strict: valid
 git diff --check: PASS
 ```
 
@@ -277,13 +281,21 @@ Task 1 至 Task 3 主要覆盖 Python 服务；WordPress 插件当前仍只有�
   404 误判为部署失败。
 - 生产主机磁盘空间、ARM64 wheel、Nominatim 限流、OpenRouter 免费模型可用性和
   Google OAuth 回调域名都需要在 Task 10 实测。
+- `/docs` 与 `/openapi.json` 目前对任何来源都返回 200 并公开完整 schema。当前服务
+  还没有认证，这不算泄露；Task 10 的 nginx 与认证配置必须收口这一入口。
+- 聊天回复与报告字段共享 1200 字符上限，和入站消息同一尺度。WordPress 客户端如果把
+  整份报告拼成一条 assistant 历史消息回传，必须先截断或摘要，否则下一轮会被 422 拒绝。
+- 来源隐藏检测覆盖来源标签、URL 形态和模型常引用的品牌名（Wikipedia 等），任意
+  专有名词式的引用仍可能漏过，需要真实回复语料复核。
+- th、vi、ar、he、hi、bn、ta、te、el 的确定性语料是中等置信度的规则集合，仍需母语者
+  抽查；新增表达时先加失败测试。
 
 ## Recommended Next Steps
 
 1. 阅读 `proposal.md`、`design.md`、四个 specs 和 `tasks.md`。
-2. 运行 `git status`，确认仍在 `codex/astral-counsel` 且 HEAD 为 `2b654ff` 或
+2. 运行 `git status`，确认仍在 `codex/astral-counsel` 且 HEAD 为 `bedae61` 或
    后续复审修复提交。
-3. 对 `2b654ff` 启动独立只读复审。
+3. 对 `bedae61` 启动全新的独立只读复审（每轮修复都换用新的复审者）。
 4. 若复审不通过，按 TDD 修复并重新复审。
 5. 若复审通过，标记 Task 3 complete，然后从 Task 4.1 开始写失败测试。
 6. 每完成一个 OpenSpec task，立即更新 `tasks.md` 对应复选框并重新读取 apply
