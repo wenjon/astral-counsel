@@ -372,3 +372,41 @@ def test_a_time_zone_name_at_the_bound_is_kept(monkeypatch):
     places = asyncio.run(resolve_city("Austin", client=client))
 
     assert places[0].timezone == "Z" * MAX_TIMEZONE_NAME_CHARACTERS
+
+
+def test_a_time_zone_name_that_is_not_a_name_is_refused(monkeypatch):
+    monkeypatch.setattr(
+        geocoder,
+        "_timezone_at",
+        lambda latitude, longitude: "America/Chicago\n\x08x",
+    )
+    client = FakeClient([FakeResponse(austin_rows())])
+
+    with pytest.raises(GeocoderError) as caught:
+        asyncio.run(resolve_city("Austin", client=client))
+
+    assert caught.value.code == "geocoder_invalid_response"
+    assert not geocoder._cache
+
+
+def test_a_time_zone_name_made_of_blanks_is_refused(monkeypatch):
+    monkeypatch.setattr(geocoder, "_timezone_at", lambda latitude, longitude: "   ")
+    client = FakeClient([FakeResponse(austin_rows())])
+
+    with pytest.raises(GeocoderError) as caught:
+        asyncio.run(resolve_city("Austin", client=client))
+
+    assert caught.value.code == "geocoder_invalid_response"
+
+
+def test_a_time_zone_name_that_holds_only_a_name_is_accepted(monkeypatch):
+    monkeypatch.setattr(
+        geocoder,
+        "_timezone_at",
+        lambda latitude, longitude: "America/Chicago",
+    )
+    client = FakeClient([FakeResponse(austin_rows())])
+
+    places = asyncio.run(resolve_city("Austin", client=client))
+
+    assert places[0].timezone == "America/Chicago"

@@ -1828,3 +1828,94 @@ def test_a_bad_timeout_is_named_as_the_setting_an_operator_can_fix():
         problem = main_module._startup_problem(exc)
     assert problem.startswith("REQUEST_TIMEOUT_SECONDS")
     assert "120" in problem
+
+# A reply may name its language with other casing or with spaces around it, and the
+# tag this service publishes is the supported language it stands for. A tag that
+# names a region or a script is not one of the languages this service keeps to, and
+# is reported as the model output problem it is — the same reading pinned for
+# "en-XX" and "zh-foobar" in tests/test_policy.py.
+REPORT_LANGUAGE_SPELLINGS = [
+    ("EN", "en", "I am considering a career change."),
+    (" en ", "en", "I am considering a career change."),
+]
+
+REPORT_LANGUAGES_THIS_SERVICE_DOES_NOT_KEEP = [
+    "en-US",
+    "pt_BR",
+    "zh-Hans-CN",
+    "en-XX",
+]
+
+
+@pytest.mark.parametrize(
+    ("reported_language", "published_language", "user_text"),
+    REPORT_LANGUAGE_SPELLINGS,
+)
+def test_a_report_naming_its_language_publishes_the_tag_this_service_keeps(
+    client,
+    model_client,
+    reported_language,
+    published_language,
+    user_text,
+):
+    model_client.reading_response = {**REPORT, "language": reported_language}
+    response = client.post(
+        "/reading",
+        json={
+            "chart": chart_payload(),
+            "history": [
+                {"role": "assistant", "content": "What feels uncertain?"},
+                {"role": "user", "content": user_text},
+            ],
+            "messages": [],
+        },
+    )
+
+    assert response.status_code == 200, reported_language
+    assert response.json()["language"] == published_language, reported_language
+
+
+@pytest.mark.parametrize(
+    "reported_language",
+    REPORT_LANGUAGES_THIS_SERVICE_DOES_NOT_KEEP,
+)
+def test_a_report_naming_a_language_this_service_does_not_keep_is_refused(
+    client,
+    model_client,
+    reported_language,
+):
+    model_client.reading_response = {**REPORT, "language": reported_language}
+    response = client.post(
+        "/reading",
+        json={
+            "chart": chart_payload(),
+            "history": [
+                {"role": "assistant", "content": "What feels uncertain?"},
+                {"role": "user", "content": "I am considering a career change."},
+            ],
+            "messages": [],
+        },
+    )
+
+    assert response.status_code == 502, reported_language
+    assert response.json()["code"] == "invalid_model_response", reported_language
+
+
+# A zone name is opened as a file by the zone database, so a name holding a space or
+# a control character is a birth field this service cannot read at all. It is refused
+# where the birth fields are read, and never as an unhandled server fault.
+BAD_TIMEZONE_NAMES = ["    ", "America/Chicago\n\x08z", "America Chicago", "Europe/Berlin "]
+
+
+@pytest.mark.parametrize("timezone_name", BAD_TIMEZONE_NAMES)
+def test_a_timezone_that_is_not_a_zone_name_is_refused_as_a_birth_field(
+    client,
+    timezone_name,
+):
+    payload = chart_request_payload()
+    payload["timezone"] = timezone_name
+    response = client.post("/chart", json=payload)
+
+    assert response.status_code == 422, repr(timezone_name)
+    assert response.json()["code"] == "invalid_timezone", repr(timezone_name)
+    assert response.json()["retryable"] is False, repr(timezone_name)

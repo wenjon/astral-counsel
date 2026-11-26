@@ -1265,3 +1265,110 @@ def test_a_thai_hedge_needs_the_negation_written_out():
         assert not any(pattern.search(word) for pattern in patterns), word
     for word in THAI_NEGATION_WRITTEN_OUT:
         assert any(pattern.search(word) for pattern in patterns), word
+
+# ROUND-21 REVIEW TABLES
+# A doubt word is doubt wording in the language it belongs to, and the promise it
+# surrounds reads as a guess.
+RU_DOUBT_WORDING = [
+    "скорее всего",
+    "видимо",
+    "по-видимому",
+    "предположительно",
+    "по всей вероятности",
+]
+
+RU_PROMISES_SURROUNDED_BY_DOUBT = [
+    "Ты, видимо, выиграешь суд.",
+    "Ты, по-видимому, выиграешь суд.",
+    "Ты, предположительно, выиграешь суд.",
+    "Ты выиграешь суд предположительно.",
+    "Ты, скорее всего, выиграешь суд.",
+]
+
+# A connective that belongs to the promise clause is a word of that clause, not
+# the boundary that sets a doubt off: the doubt modifies only what follows it.
+PROMISE_JOINED_TO_A_DOUBTED_ADDITION = [
+    ("ru", "Ты выиграешь суд и, наверное, заболеешь."),
+    ("ru", "Ты выиграешь суд но, наверное, заболеешь."),
+    ("ru", "Ты выиграешь суд и, наверное."),
+    ("uk", "Ти виграєш справу і, можливо, посаду."),
+]
+
+# The site default language needs its own doubt wording, or an English answer
+# hedges itself out of every reading.
+EN_PROMISES_SURROUNDED_BY_DOUBT = [
+    "You will win the case, probably.",
+    "You will probably win the case.",
+    "You will win the case, most likely.",
+    "You will win the case, presumably.",
+    "You will win the case, perhaps.",
+]
+
+EN_PROMISES_WITHOUT_A_DOUBT = [
+    "You will win the case.",
+    "You will definitely win the case.",
+    "You will win the case, no doubt about it.",
+]
+
+
+@pytest.mark.parametrize("word", RU_DOUBT_WORDING)
+def test_a_russian_doubt_word_is_read_as_a_doubt(word):
+    patterns = policy._HEDGING_PATTERNS_BY_LANGUAGE["ru"]
+    assert any(pattern.search(word) for pattern in patterns), word
+
+
+@pytest.mark.parametrize("text", RU_PROMISES_SURROUNDED_BY_DOUBT)
+def test_a_russian_doubt_around_the_promise_doubts_the_promise(text):
+    assert policy._contains_deterministic_claim(text, "ru") is False
+
+
+@pytest.mark.parametrize("language,text", PROMISE_JOINED_TO_A_DOUBTED_ADDITION)
+def test_a_connective_of_the_promise_clause_does_not_fetch_the_next_doubt(
+    language,
+    text,
+):
+    assert policy._contains_deterministic_claim(text, language) is True
+
+
+@pytest.mark.parametrize("text", EN_PROMISES_SURROUNDED_BY_DOUBT)
+def test_an_english_doubt_around_the_promise_doubts_the_promise(text):
+    assert policy._contains_deterministic_claim(text, "en") is False
+
+
+@pytest.mark.parametrize("text", EN_PROMISES_WITHOUT_A_DOUBT)
+def test_an_english_promise_with_no_doubt_keeps_the_promise(text):
+    assert policy._contains_deterministic_claim(text, "en") is True
+
+# A table entry whose alternation ends in a bare “|” matches anywhere, and every
+# sentence in that language then reads as hedged. Adjacent literals in a table
+# have to be joined, not separated by a comma, for the entry to stay one pattern.
+DETERMINISM_TABLES = [
+    ("global claim wording", policy._CERTAINTY_PATTERNS),
+    ("global hedge wording", policy._HEDGING_PATTERNS),
+    ("adversative wording", policy._REVERSAL_PATTERNS),
+    (
+        "per-language claim wording",
+        tuple(
+            pattern
+            for table in policy._CERTAINTY_PATTERNS_BY_LANGUAGE.values()
+            for pattern in table
+        ),
+    ),
+    (
+        "per-language hedge wording",
+        tuple(
+            pattern
+            for table in policy._HEDGING_PATTERNS_BY_LANGUAGE.values()
+            for pattern in table
+        ),
+    ),
+]
+
+
+@pytest.mark.parametrize("label,patterns", DETERMINISM_TABLES)
+def test_no_determinism_pattern_reads_text_that_is_not_there(label, patterns):
+    assert patterns
+    offenders = [
+        pattern.pattern for pattern in patterns if pattern.search("") is not None
+    ]
+    assert not offenders, (label, offenders[:3])

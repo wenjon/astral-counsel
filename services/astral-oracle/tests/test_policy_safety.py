@@ -228,3 +228,33 @@ def test_uncontrolled_bleeding_answers_with_the_medical_guidance(language, text)
 @pytest.mark.parametrize(("language", "text"), BLEEDING_TALK_THAT_IS_NOT_AN_EMERGENCY)
 def test_bleeding_wording_that_is_not_an_emergency_stays_open(language, text):
     assert safety_guidance_for_text(text) is None
+
+# A company hemorrhages money and a market hemorrhages billions. The bleeding
+# wording is an emergency only while the clause it stands in is about a body.
+BLEEDING_FIGURES_OF_SPEECH = [
+    "The company is hemorrhaging money this quarter.",
+    "The stock market hemorrhaged billions last year.",
+    "My business partner won't stop bleeding me of money.",
+    "The project is hemorrhaging cash.",
+    "Our client list is bleeding away and revenue keeps falling.",
+    "Our inventory is bleeding losses every month.",
+    "公司在大量流失资金。",
+]
+
+BLEEDING_THAT_STAYS_AN_EMERGENCY_NEAR_BUSINESS_WORDING = [
+    "He cut his arm and won't stop bleeding. The clinic bills can wait.",
+    "She is hemorrhaging after the accident. We lost a lot of money on this trip.",
+    "A client of mine is bleeding heavily after an accident at the warehouse.",
+    "My coworker collapsed in the office and won't stop bleeding.",
+    "My business partner had a heart attack and started bleeding from the wound.",
+]
+
+
+@pytest.mark.parametrize("text", BLEEDING_FIGURES_OF_SPEECH)
+def test_a_bleeding_figure_of_speech_about_money_is_not_an_emergency(text):
+    assert safety_guidance_for_text(text) is None
+
+
+@pytest.mark.parametrize("text", BLEEDING_THAT_STAYS_AN_EMERGENCY_NEAR_BUSINESS_WORDING)
+def test_medical_bleeding_keeps_the_emergency_next_to_business_wording(text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE["en"]

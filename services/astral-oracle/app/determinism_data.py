@@ -659,6 +659,16 @@ HEDGE_PATTERNS_BY_LANGUAGE = {
         'κανείς\\s+δεν\\s+μπορεί\\s+να\\s+(?:προβλέψει|εγγυηθεί)',
         'δεν\\s+είναι\\s+απόλυτος\\s+κανόνας',
     ),
+    # English doubts a promise with the adverbs other languages put in front of
+    # the verb: “You will probably win” and “You will win the case, probably.”
+    # read the same way, and “most likely” is one doubt, not two words.
+    "en": (
+        '\\b(?:probably|presumably|perhaps|maybe|possibly|conceivably)\\b',
+        '\\b(?:most likely|more than likely|in all likelihood|very likely|chances are)\\b',
+        '\\b(?:it seems|it looks like|it appears|seems that)\\b',
+        '\\b(?:not certain|not sure|no certainty|hard to say|time will tell)\\b',
+        '\\b(?:only a guess|just a guess|only a reading|just a reading)\\b',
+    ),
     "es": (
         '\\bno\\s+(?:se\\s+)?puede\\s+garantizar\\b',
         '\\bno\\s+(?:podemos|puedo|se\\s+puede|se\\s+garantiza|garantizamos|garantizo)\\b',
@@ -767,7 +777,10 @@ HEDGE_PATTERNS_BY_LANGUAGE = {
         '\\b(?:мы не гарантируем|я не гарантирую|никто не гарантирует|ничего не гарантировано|ничто не гарантировано)\\b|\\bбез гарантии\\b|\\bне гарантируется\\b',
         '\\b(?:это|это)\\s+(?:лишь|только|скорее)\\s+(?:символическ\\w*|символ\\w*|метафор\\w*|образ|чтение|интерпретац\\w*|трактовк\\w*)\\b|\\bсимволическ\\w*\\b|\\bне буквально\\b',
         '\\bвозможно\\b|\\bбыть может\\b|\\bнаверное\\b|\\bвероятно\\b|\\bничего не предопределено\\b|\\bне предопределено\\b|\\bнеясно\\b|\\bнеизвестно\\b|\\bничего не ясно\\b|\\bне доказано\\b|\\bоткрыты вероятности\\b',
-        '\\bскор(?:ее|е) всего\\b|\\b(?:по-)?вид(?:им|но)мо\\b'
+        # The Russian doubt adverbs are one entry: two adjacent literals
+        # join into one pattern, and a comma between them would leave the
+        # first one ending in an alternative that matches anywhere.
+        '\\bскор(?:ее|е) всего\\b|\\b(?:по-)?(?:видимому|видимо)\\b|'
         '\\bпредположительно\\b|\\bпо всей (?:вероятности|видимости)\\b',
         '\\bне можно сказать наверняка\\b|\\bнельзя сказать наверняка\\b|\\bне утверждаем\\b|\\bне является прогнозом\\b|\\bне является предсказанием\\b|\\bне медицинский прогноз\\b|\\bне юридический совет\\b',
     ),

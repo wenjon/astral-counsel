@@ -233,3 +233,37 @@ def test_unsupported_house_calculation_has_domain_error():
                 timezone="UTC",
             )
         )
+
+@pytest.mark.parametrize(
+    "timezone_name",
+    ["    ", "America/Chicago\n\x08z", "America Chicago", "Etc/GMT+5 "],
+)
+def test_a_timezone_that_is_not_a_zone_name_has_domain_error(timezone_name):
+    # A zone name is looked up as a file name: a name holding whitespace or a
+    # control character is not a zone, and must not reach the zone database.
+    with pytest.raises(ChartError, match="invalid_timezone"):
+        compute_chart(
+            ChartRequest(
+                mode="quick",
+                birth_date=date(2000, 1, 1),
+                birth_time=None,
+                latitude=0.0,
+                longitude=0.0,
+                timezone=timezone_name,
+            )
+        )
+
+
+def test_a_zone_name_with_a_sign_in_it_is_a_real_zone():
+    result = compute_chart(
+        ChartRequest(
+            mode="quick",
+            birth_date=date(2000, 1, 1),
+            birth_time=None,
+            latitude=0.0,
+            longitude=0.0,
+            timezone="Etc/GMT+5",
+        )
+    )
+
+    assert result.placements

@@ -3,6 +3,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import swisseph as swe
 
+from app.policy import is_valid_timezone_name
 from app.schemas import ChartRequest, ChartResult, Placement
 
 
@@ -60,9 +61,14 @@ def _placement(longitude: float) -> Placement:
 
 
 def _julian_day(request: ChartRequest) -> float:
+    if not is_valid_timezone_name(request.timezone):
+        # A zone name is opened as a file by the zone database, so a name holding
+        # a space or a control character raises an operating system error instead
+        # of answering. It is refused as the birth field it is.
+        raise ChartError("invalid_timezone")
     try:
         zone = ZoneInfo(request.timezone)
-    except (ValueError, ZoneInfoNotFoundError) as exc:
+    except (ValueError, ZoneInfoNotFoundError, OSError) as exc:
         raise ChartError("invalid_timezone") from exc
 
     local_time = time(12, 0) if request.mode == "quick" else request.birth_time

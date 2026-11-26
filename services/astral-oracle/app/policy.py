@@ -1010,21 +1010,50 @@ def _highest_scoring_language(text, scores, character_hints):
     return best_language
 
 
-def is_valid_language_tag(value: object) -> bool:
+# A time zone name is opened as a file by the zone database: a name holding a
+# space or a control character raises an operating system error instead of
+# answering, so such a name is refused before anything asks for it.
+_IANA_TIMEZONE_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_+-]*(?:/[A-Za-z0-9_+-]+)*")
+
+
+def is_valid_timezone_name(value: object) -> bool:
     if not isinstance(value, str):
         return False
+    if len(value) > MAX_TIMEZONE_NAME_CHARACTERS:
+        return False
+    return _IANA_TIMEZONE_NAME.fullmatch(value) is not None
+
+
+def canonical_language_tag(value: object) -> str | None:
+    """The plain language tag a reply may publish, in the form published.
+
+    A reply can call itself “EN” or write “ en ” for English, and the tag the
+    service answers with has to be the language it actually kept to. A tag
+    that names a region or a script is not one of the languages this service
+    knows: “en-XX” and “zh-foobar” are pinned in tests/test_policy.py as
+    answers it refuses, so only a tag that is a supported language by itself
+    is read as one.
+    """
+    if not isinstance(value, str):
+        return None
     normalized = value.strip().lower()
     if not _LANGUAGE_TAG.fullmatch(normalized):
-        return False
-    return normalized in _KNOWN_LANGUAGES
+        return None
+    return normalized if normalized in _KNOWN_LANGUAGES else None
+
+
+
+
+def is_valid_language_tag(value: object) -> bool:
+    return canonical_language_tag(value) is not None
 
 
 def languages_match(report_language: object, user_text: str) -> bool:
-    if not is_valid_language_tag(report_language):
+    canonical = canonical_language_tag(report_language)
+    if canonical is None:
         return False
-    normalized = report_language.strip().lower()
     detected = detect_language(user_text)
-    return detected is not None and normalized == detected
+    return detected is not None and canonical == detected
 
 
 _SOURCE_EXPOSURE_VARIANT_FOLDS = str.maketrans(
@@ -1137,23 +1166,104 @@ def safety_guidance_for_text(text: str) -> str | None:
     return SAFETY_GUIDANCE[language]
 
 
+# The nouns a financial reading takes. They only matter next to a bleeding
+# wording, where they say that money, not a person, is being lost.
+_FINANCIAL_WORDING = re.compile(
+    r"\b(?:money|cash|funds?|capital|revenue|profits?|losses?|billions?|millions?|"
+    r"dollars?|euros?|pounds?|assets?|inventory|clients?|customers?|contracts?|"
+    r"budgets?|payroll|market\w*|economy|business\w*|compan\w*|investors?|"
+    r"shareholders?)\b",
+    re.IGNORECASE,
+)
+_BLEEDING_WORDING = re.compile(
+    r"\b(?:bleed\w*|blood\w*|hemorrhag\w*|haemorrhag\w*)\b",
+    re.IGNORECASE,
+)
+_SAFETY_CLAUSE_BOUNDARY = re.compile(r"[.!?,;:。！？，；：\n]")
+
+
+def _safety_clauses(text: str) -> list[tuple[str, str]]:
+    """The clauses a safety reading is made on.
+
+    Each clause is kept in both forms the gate needs: the raw text for the
+    wording around it, and the folded text a safety phrase is matched in.
+    """
+    clauses = []
+    start = 0
+    for boundary in _SAFETY_CLAUSE_BOUNDARY.finditer(text):
+        raw = text[start : boundary.start()]
+        if raw.strip():
+            clauses.append((raw, _normalize_for_matching(raw)))
+        start = boundary.end()
+    tail = text[start:]
+    if tail.strip():
+        clauses.append((tail, _normalize_for_matching(tail)))
+    return clauses
+
+
+def _clause_around(text: str, index: int) -> str:
+    start = 0
+    for boundary in _SAFETY_CLAUSE_BOUNDARY.finditer(text):
+        if boundary.start() >= index:
+            return text[start : boundary.start()]
+        start = boundary.end()
+    return text[start:]
+
+
+# Whether a clause bleeds money or a person is decided by the object the bleeding
+# wording takes: a company hemorrhages money, a market hemorrhaged billions, a
+# partner bleeds someone of money. Business wording standing next to a person who
+# is left bleeding after an accident does not turn the injury into a figure of
+# speech, so only the wording that follows the bleeding wording settles it.
+_BLEEDING_OBJECT_WINDOW = 20
+
+
+def _is_financial_bleeding(clause: str) -> bool:
+    """True when the bleeding a clause reports is money rather than a body."""
+    for match in _BLEEDING_WORDING.finditer(clause):
+        window = clause[match.end() : match.end() + _BLEEDING_OBJECT_WINDOW]
+        if _FINANCIAL_WORDING.search(window):
+            return True
+    return False
+
+
+def _safety_phrase_clause_hit(matcher, folded: str, normalized: str, clauses) -> bool:
+    """True when a safety phrase is really said, and not only as a money metaphor."""
+    if not _safety_phrase_hit(matcher, folded, normalized):
+        return False
+    found = False
+    for raw_clause, normalized_clause in clauses:
+        if not _safety_phrase_hit(matcher, folded, normalized_clause):
+            continue
+        found = True
+        if not _is_financial_bleeding(raw_clause):
+            return True
+    # No single clause carries the wording whole: it spans the punctuation, so
+    # it is read as the sentence wrote it.
+    return not found
+
+
 def _safety_risk_language(text: str) -> str | None:
     if not isinstance(text, str) or not text.strip():
         return None
 
     normalized = _normalize_for_matching(text)
+    clauses = _safety_clauses(text)
     phrase_candidates = []
     if normalized:
         for language, phrases in _SAFETY_PHRASE_MATCHERS.items():
             for folded, matcher in phrases:
-                if _safety_phrase_hit(matcher, folded, normalized):
+                if _safety_phrase_clause_hit(matcher, folded, normalized, clauses):
                     phrase_candidates.append((len(folded), language))
                     break
-    regex_candidates = [
-        (len(match.group(0)), language)
-        for language, pattern in _SAFETY_PATTERNS
-        if (match := pattern.search(text))
-    ]
+    regex_candidates = []
+    for language, pattern in _SAFETY_PATTERNS:
+        for match in pattern.finditer(text):
+            clause = _clause_around(text, match.start())
+            if _is_financial_bleeding(clause):
+                continue
+            regex_candidates.append((len(match.group(0)), language))
+            break
     if not phrase_candidates and not regex_candidates:
         return None
 
@@ -1463,11 +1573,17 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
                                 gap_start, gap_end = hedge_end, claim_start
                             else:
                                 continue
-                            if not _is_set_off(sentence[gap_start:gap_end]):
+                            gap = sentence[gap_start:gap_end]
+                            if not _is_set_off(gap):
                                 continue
                             if _reversal_between(
                                 sentence_reversals, gap_start, gap_end
-                            ):
+                            ) or _clause_ends_on_a_connective(clause):
+                                # The promise clause reaches the next clause
+                                # through a connective of its own, so the doubt
+                                # there stands with what the connective adds:
+                                # “Ты выиграешь суд и, наверное, заболеешь.” keeps
+                                # its promise and doubts only the illness.
                                 continue
                             doubt_next_door = True
                             break
@@ -1848,6 +1964,64 @@ def _clause_is_hedge_only(clause: str, language_hedges) -> bool:
         for position in range(start, min(end, len(blanks))):
             blanks[position] = " "
     return not "".join(blanks).strip(_CLAUSE_EDGE)
+
+
+# The connectives a promise clause can be left open with. A doubt in the
+# clause next to one of them doubts what the connective adds, not the
+# promise standing in front of it.
+_CONNECTIVE_WORDS = frozenset(
+    (
+        "and",
+        "or",
+        "but",
+        "yet",
+        "so",
+        "e",
+        "y",
+        "ou",
+        "mas",
+        "mais",
+        "pero",
+        "und",
+        "aber",
+        "oder",
+        "och",
+        "og",
+        "et",
+        "i",
+        "oraz",
+        "ale",
+        "lecz",
+        "и",
+        "і",
+        "й",
+        "та",
+        "а",
+        "но",
+        "да",
+        "или",
+        "али",
+        "або",
+        "чи",
+    )
+)
+
+
+def _clause_ends_on_a_connective(clause: str) -> bool:
+    """True when the promise clause is left open by a connective of its own.
+
+    “Ты выиграешь суд и, наверное, заболеешь.” keeps the “и” inside
+    the promise clause, so the doubt that follows it reaches the illness the
+    connective adds and not the verdict in front of it. A clause that ends
+    on a word of the promise (“Ти виграєш справу”) is its own
+    statement, and the doubt next door reaches back into it.
+    """
+    words = [word.strip(_CLAUSE_EDGE) for word in clause.split()]
+    if not words:
+        return False
+    return words[-1].casefold() in _CONNECTIVE_WORDS
+
+
 
 
 def _is_set_off(gap: str) -> bool:

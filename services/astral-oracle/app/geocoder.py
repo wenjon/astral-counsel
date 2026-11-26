@@ -8,7 +8,7 @@ from datetime import timedelta
 import httpx
 from timezonefinder import TimezoneFinder
 
-from app.policy import MAX_PLACE_LABEL_CHARACTERS, MAX_TIMEZONE_NAME_CHARACTERS
+from app.policy import MAX_PLACE_LABEL_CHARACTERS, is_valid_timezone_name
 
 
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
@@ -201,11 +201,11 @@ def _parse_place(row: object) -> Place:
     timezone_name = _timezone_at(latitude, longitude)
     if not timezone_name:
         raise ValueError("timezone not found")
-    if len(timezone_name) > MAX_TIMEZONE_NAME_CHARACTERS:
-        # The name is derived here and published back as it stands, so a zone
-        # longer than a zone name is not a place this service can chart. The
-        # lookup is refused where the zone appears, before an answer is built
-        # and before any of it is cached.
+    if not is_valid_timezone_name(timezone_name):
+        # The name is derived here and published back as it stands, so a zone that
+        # is too long, or that holds a space or a control character, is not a place
+        # this service can chart. The lookup is refused where the zone appears,
+        # before an answer is built and before any of it is cached.
         raise ValueError("timezone name is not a name")
 
     return Place(

@@ -19,6 +19,7 @@ from app.policy import (
     MAX_RESPONSE_CHARACTERS,
     MAX_TIMEZONE_NAME_CHARACTERS,
     READING_TEXT_FIELDS,
+    canonical_language_tag,
     is_valid_language_tag,
 )
 
@@ -232,6 +233,7 @@ class ReadingResult(BaseModel):
     @field_validator("language")
     @classmethod
     def language_must_be_valid(cls, value: str) -> str:
-        if not is_valid_language_tag(value):
+        canonical = canonical_language_tag(value)
+        if canonical is None:
             raise ValueError("language must be a valid language tag")
-        return value
+        return canonical
