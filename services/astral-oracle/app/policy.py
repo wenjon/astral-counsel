@@ -388,7 +388,7 @@ _QUESTION_MARKS = ("?", "？", "\u037e", "\u061f")
 # alternative question หรือไม่ ("or not") is deliberately absent: it asks a
 # question instead of confirming an assertion.
 _CONFIRMATION_TAGS = (
-    "нали", "вярно", "правда", "чи не так",
+    "нали", "вярно", "правда", "чи не так", "верно", "не так ли", "prawda",
     "verdad", "no te equivocas",
     # Spanish, Italian and Portuguese close a tag question with a bare "no?".
     "no",
@@ -438,15 +438,16 @@ _INDEFINITE_FORMS_BY_LANGUAGE = {
     ),
     "ko": (
         "언제나", "언제든지", "언제든", "무엇이든", "무엇든",
-        "먇든", "얼마든지", "어떻게든", "누구든", "어디든",
-        "항상", "늘",
+        "뭐든", "뭐든지", "얼마든지", "어떻게든", "누구든",
+        "어디든", "항상", "늘",
     ),
     "th": (
-        "เมื่อรีงก่าง", "อะภีก่าง",
-        "ครัต่าง", "ที่ไดยก่าง",
-        "เท่าางก่าง", "อย่างรายก่าง",
+        "เมื่อไรก็ตาม", "อะไรก็ตาม", "ใครก็ตาม", "ที่ไหนก็ตาม",
+        "อย่างไรก็ตาม", "เท่าไรก็ตาม", "เมื่อไรก็ได้",
+        "อะไรก็ได้", "เท่าไรก็ได้",
     ),
 }
+
 def _asks_about_a_circumstance(sentence: str, languages) -> bool:
     """True when the sentence carries a word that asks when, where or what."""
     for language in languages:
@@ -1303,10 +1304,17 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
         .translate(_APOSTROPHES)
     )
     detected = detect_language(normalized)
+    # A caller may write the tag as "PL" or " pl ": the vocabulary of a
+    # language is looked up by the tag itself, whatever its letter size.
+    hinted_tag = (
+        language_hint.strip().casefold()
+        if isinstance(language_hint, str)
+        else None
+    )
     hinted = (
-        language_hint
-        if language_hint in _CERTAINTY_PATTERNS_BY_LANGUAGE
-        or language_hint in _CERTAINTY_MARKERS_BY_LANGUAGE
+        hinted_tag
+        if hinted_tag in _CERTAINTY_PATTERNS_BY_LANGUAGE
+        or hinted_tag in _CERTAINTY_MARKERS_BY_LANGUAGE
         else None
     )
     if detected is None:
@@ -1345,6 +1353,18 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
         if gated and states_certainty:
             gated = False
         units = _clauses(sentence)
+        # A hedge standing at the very start of the sentence doubts everything
+        # the commas separate after it, unless an adversative ends its scope.
+        leading_hedge_end = (
+            _leading_hedge_end(sentence, language_hedges)
+            if not states_certainty
+            else None
+        )
+        sentence_reversals = [
+            (match.start(), match.end())
+            for pattern in _REVERSAL_PATTERNS
+            for match in pattern.finditer(sentence)
+        ]
         # A claim shape can span the comma that split the sentence: "Ganharás a
         # causa, com certeza?" splits the promise from the certainty wording, so
         # the whole sentence is read as well when it states certainty outright.
@@ -1361,8 +1381,13 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
             elif any(pattern.search(sentence) for pattern in _REVERSAL_PATTERNS):
                 units.append(sentence)
                 spans_required = True
-        for clause in units:
+        covered_end = 0
+        for index, clause in enumerate(units):
             whole_sentence_only = clause is sentence and spans_required
+            clause_start = (
+                0 if clause is sentence else sentence.find(clause, covered_end)
+            )
+            covered_end = clause_start + len(clause)
             hedged = _clause_hedge_spans(clause, language_hedges)
             reversals = [
                 (match.start(), match.end())
@@ -1383,6 +1408,21 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
                     if _reflective_masking(clause, match):
                         continue
                     if _claim_is_hedged(match.start(), hedged, reversals, clause):
+                        continue
+                    if (
+                        index > 0
+                        and clause is not sentence
+                        and leading_hedge_end is not None
+                        and clause_start >= 0
+                        and not _reversal_between(
+                            sentence_reversals,
+                            leading_hedge_end,
+                            clause_start + match.start(),
+                        )
+                    ):
+                        # The sentence opens with the doubt: “Наверное, ты
+                        # выиграешь суд.” and “Forse, guarirai.” hedge what the
+                        # comma separates, so the far clause is not a promise.
                         continue
                     return True
     return False
@@ -1420,11 +1460,17 @@ def _asks_for_confirmation(sentence: str, languages) -> bool:
     runs its tag straight onto the sentence, so there the whole sentence tail is
     tested.
     """
-    tails = [part for part in _CONFIRMATION_TAIL_SPLIT.split(sentence) if part]
-    for tail in tails:
-        folded = tail.strip().strip(_TAG_MARK_STRIP).strip().casefold()
-        if not folded:
-            continue
+    tails = [
+        part
+        for part in _CONFIRMATION_TAIL_SPLIT.split(sentence)
+        if part.strip(_TAG_MARK_STRIP)
+    ]
+    # Only the last piece can be the tag. Everything before it is the sentence
+    # the tag would confirm: “No, ¿te casarás con él?” answers first and asks
+    # afterwards, so the leading “No” is an answer, not a confirmation tail.
+    tail = tails[-1] if tails else ""
+    folded = tail.strip().strip(_TAG_MARK_STRIP).strip().casefold()
+    if folded:
         if _CONFIRMATION_TAG.match(folded):
             return True
         tokens = folded.split()
@@ -1532,7 +1578,16 @@ def _certainty_probe(languages):
 # "non è garantito", "No one can guarantee". Only the wording directly in front of
 # the marker counts, and a clause boundary in between stops it.
 _NEGATED_CERTAINTY = re.compile(
-    r"\b(?:не е|не|нет|no|non|nicht|pas|not|kein|nie|não|ไม่)\b[^,;.!?]{0,14}$",
+    r"\b(?:не е|не|нет|no|non|nicht|pas|not|kein|nie|não"
+    r"|ошибаюсь|ошибся|ошиблись|ไม่)\b[^,;.!?]{0,14}$",
+    re.IGNORECASE,
+)
+# The denial can also sit after the wording, in the same clause: “Наверняка это
+# не так” takes the certainty back, so the sentence states the opposite of a
+# promise and no claim wording may read across it.
+_NEGATED_CERTAINTY_AFTER = re.compile(
+    r"^[^,;.!?]{0,14}?\b(?:не е|не|нет|no|non|nicht|pas"
+    r"|not|kein|nie|não|ошибаюсь|ошибся|ошиблись|ไม่)\b",
     re.IGNORECASE,
 )
 
@@ -1556,6 +1611,10 @@ def _sentence_states_certainty(sentence: str, probe, language_hedges) -> bool:
         hedged = _clause_hedge_spans(clause, language_hedges)
         for match in matches:
             if _NEGATED_CERTAINTY.search(clause[: match.start()]):
+                continue
+            if _NEGATED_CERTAINTY_AFTER.search(
+                clause[match.end() : match.end() + 16]
+            ):
                 continue
             if any(start <= match.start() < end for start, end in hedged):
                 continue
@@ -1673,6 +1732,34 @@ def _claim_is_hedged(start: int, hedged: list, reversals: list, clause: str) -> 
             continue
         return True
     return False
+
+
+def _leading_hedge_end(sentence: str, language_hedges) -> int | None:
+    """Where the hedge a sentence opens with stops, or None when there is none.
+
+    "Наверное, ты выиграешь суд." and "Forse, guarirai." doubt the whole
+    sentence from its first word: the comma separates the wording, not the
+    doubt. A clause written without spaces is not split this way, so there a
+    leading hedge only reaches what it sits next to, which the clause-level
+    reading already covers.
+    """
+    if _contains_cjk(sentence):
+        return None
+    clauses = _clauses(sentence)
+    if len(clauses) < 2:
+        return None
+    head = clauses[0]
+    following = sentence[sentence.find(head) + len(head) :].strip()
+    if not following or following[0] not in ",،;؛:：—–":
+        # “No one can guarantee results and this investment guarantees profit.”
+        # joins its clauses with a bare connector: the hedge in the first one
+        # says nothing about the promise in the second.
+        return None
+    for pattern in _HEDGING_PATTERNS + tuple(language_hedges):
+        match = pattern.match(head)
+        if match and match.end():
+            return match.end()
+    return None
 
 
 def _reversal_between(reversals: list, hedge_end: int, start: int) -> bool:

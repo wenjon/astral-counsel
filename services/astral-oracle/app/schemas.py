@@ -33,6 +33,9 @@ MAX_TIMEZONE_NAME_CHARACTERS = 64
 MAX_CHART_HOUSES = 12
 MAX_CHART_PLACEMENTS = 12
 MAX_CHART_ASPECTS = 64
+# A language tag is a short name, not a paragraph. The tag rules below check its
+# shape; this holds its length.
+MAX_LANGUAGE_TAG_CHARACTERS = 32
 
 
 class ChartRequest(BaseModel):
@@ -123,7 +126,9 @@ class PlaceCandidate(BaseModel):
     display_name: str = Field(min_length=1, max_length=MAX_PLACE_LABEL_CHARACTERS)
     latitude: float
     longitude: float
-    timezone: str
+    # The zone travels with the label, so it gets the same bound a time zone name
+    # is held to everywhere else in this service.
+    timezone: str = Field(min_length=1, max_length=MAX_TIMEZONE_NAME_CHARACTERS)
 
 
 class ConversationMessage(BaseModel):
@@ -190,14 +195,18 @@ class ChatResponse(BaseModel):
 
 
 class ReadingResult(BaseModel):
-    sky_signature: str
-    current_pattern: str
-    lessons_and_friction: str
-    favorable_timing: str
+    # Every field of a report is text this service publishes, so each one is held
+    # to the reply length the service chose. A field without a bound could carry
+    # more than a whole reply, and the total is checked field by field on the way
+    # out.
+    sky_signature: str = Field(max_length=MAX_RESPONSE_CHARACTERS)
+    current_pattern: str = Field(max_length=MAX_RESPONSE_CHARACTERS)
+    lessons_and_friction: str = Field(max_length=MAX_RESPONSE_CHARACTERS)
+    favorable_timing: str = Field(max_length=MAX_RESPONSE_CHARACTERS)
     lucky_practices: list[str] = Field(max_length=MAX_REPORT_LIST_ITEMS)
-    grounded_next_step: str
-    language: str
-    disclaimer: str
+    grounded_next_step: str = Field(max_length=MAX_RESPONSE_CHARACTERS)
+    language: str = Field(max_length=MAX_LANGUAGE_TAG_CHARACTERS)
+    disclaimer: str = Field(max_length=MAX_RESPONSE_CHARACTERS)
 
     model_config = ConfigDict(extra="forbid")
 

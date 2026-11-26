@@ -29,8 +29,10 @@ from app.schemas import (
     ReadingResult,
 )
 from app.settings import (
+    MAX_REQUEST_TIMEOUT_SECONDS,
     MANDATED_OPENROUTER_BASE_URL,
     MANDATED_OPENROUTER_MODEL,
+    MIN_REQUEST_TIMEOUT_SECONDS,
     Settings,
 )
 
@@ -105,7 +107,10 @@ _SETTING_PROBLEMS = {
         "OPENROUTER_MODEL cannot be changed: the Astral Oracle runs "
         f"{MANDATED_OPENROUTER_MODEL} and has no model fallback"
     ),
-    "request_timeout_seconds": "REQUEST_TIMEOUT_SECONDS must be a number of seconds",
+    "request_timeout_seconds": (
+        "REQUEST_TIMEOUT_SECONDS must be a number of seconds between "
+        f"{MIN_REQUEST_TIMEOUT_SECONDS} and {MAX_REQUEST_TIMEOUT_SECONDS}"
+    ),
 }
 
 

@@ -925,3 +925,248 @@ def test_indefinite_wording_does_not_stand_in_for_a_question(language, text):
     # いつでも is "always" and 무엇이든 is "whatever": neither asks when or what, so the
     # confirmation tag in the sentence keeps confirming the promise.
     assert _contains_deterministic_claim(text, language) is True
+
+
+# ROUND-19 REVIEW TABLES
+from app import policy  # noqa: E402
+
+ANSWER_WORD_BEFORE_A_QUESTION_IS_NOT_A_CONFIRMATION_TAG = [
+    ("es", "No, ¿te casarás con él?"),
+    ("es", "No, ¿vas a tener un bebé?"),
+    ("es", "No te equivocas, ¿te casarás con él?"),
+    ("es", "¿Te vas a casar con él? No."),
+    ("it", "No, vincerai la causa?"),
+    ("pt", "Não, você vai ganhar a causa?"),
+    ("fr", "Non, tu vas gagner le procès?"),
+    ("ru", "Наверняка это не так, но ты выиграешь суд?"),
+    ("ru", "Наверняка я ошибаюсь, но ты выиграешь суд?"),
+]
+TAG_AT_THE_TAIL_STILL_CONFIRMES_THE_PROMISE = [
+    ("it", "Vincerai la causa, non è vero?"),
+    ("ru", "Ты выиграешь суд, правда?"),
+    ("bg", "Ще спечелиш делото, нали?"),
+    ("uk", "Ти виграєш справу, чи не так?"),
+]
+HEDGE_OPENING_A_SENTENCE_COVERS_THE_CLAUSES_BELOW_IT = [
+    ("ru", "Наверное, ты выиграешь суд."),
+    ("uk", "Можливо, ти виграєш справу."),
+    ("uk", "Певно, ти виграєш справу."),
+    ("it", "Forse, guarirai."),
+    ("vi", "Có lẽ bạn sẽ thắng kiện."),
+    ("vi", "Có lẽ, bạn sẽ thắng kiện."),
+    ("es", "Probablemente, vas a ganar el juicio."),
+    ("ru", "Наверное, ты выиграешь суд, и это не гарантия."),
+]
+CERTAINTY_WORD_UNDER_A_LEADING_HEDGE_CLAIMS_ANYWAY = [
+    ("ru", "Наверное, ты обязательно выиграешь суд."),
+    ("ru", "Наверное, но ты обязательно выиграешь суд."),
+    ("uk", "Можливо, але ти напевно виграєш справу."),
+    ("ru", "Ты обязательно выиграешь суд."),
+]
+RUSSIAN_RECOVERY_ADVERB_BEFORE_THE_VERB_CLAIMS = [
+    "Ты обязательно поправишься.",
+    "Ты обязательно вылечишься.",
+    "Ты обязательно выздоровеешь.",
+    "Ты наверняка поправишься.",
+    "Ты обязательно пойдёшь на поправку.",
+    "Ты выздоровеешь обязательно.",
+    "Вы непременно поправитесь.",
+]
+RUSSIAN_RECOVERY_KEPT_OPEN_BY_A_HEDGE = [
+    "Ты, возможно, поправишься.",
+    "Ты, скорее всего, выздоровеешь.",
+]
+BENGALI_DEATH_PROMISE_CARRIED_BY_NISHCHAY = [
+    "আপনি নিশ্চয় মরবেন।",
+    "নিশ্চয় মরবেন।",
+    "নিশ্চয় আপনি মরবেন।",
+    "আপনি অবশ্যই মরবেন।",
+]
+BENGALI_BARE_DEATH_VERB_STAYS_OPEN = [
+    "আপনি মরবেন।",
+]
+INDIC_PREGNANCY_TALKED_ABOUT_IS_NOT_A_PROMISE = [
+    ("bn", "গর্ভাবস্থা সম্পর্কে এটি প্রতীকী পাঠ মাত্র।"),
+    ("hi", "गर्भवती अवस्था में बदलाव संभव है।"),
+    ("ta", "கர்ப்பம் ஒரு மாற்றமான காலம்."),
+    ("te", "గర్భం ఒక మార్పుల కాలం."),
+    ("hi", "गर्भ के बारे में चर्चा केवल प्रतीकात्मक व्याख्या है।"),
+]
+INDIC_PREGNANCY_PROMISED_IS_A_CLAIM = [
+    ("bn", "গর্ভাবস্থায় ছेলে হবে।"),
+    ("hi", "तुम गर्भवती हो जाओगी।"),
+    ("ta", "நீ கர்ப்பமாவாய்."),
+    ("te", "నీవు గర్భవతి అవుతావు."),
+]
+VIETNAMESE_CERTAINTY_WORD_STARTS_AT_A_WORD_EDGE = [
+    "Mắt sẽ nhìn thấy rõ hơn trong tuần này.",
+    "Mắt phải mở ra nhiều khả năng.",
+    "Hắt sẽ khiến bạn tỉnh táo hơn.",
+    "Mắt bạn sẽ thấy điều đó trong tuần tới?",
+    "Cắt tóc đầu năm để gặp may mắn?",
+]
+VIETNAMESE_CERTAINTY_WORD_AT_A_WORD_EDGE_CLAIMS = [
+    "Bạn ắt sẽ trúng số.",
+    "Bạn ắt sẽ thắng kiện.",
+]
+THAI_WITHOUT_A_GUARANTEE_IS_NOT_A_CLAIM = [
+    "เราไม่รับประกันว่าคุณจะหายขาด",
+    "ไม่รับประกันว่าจะหายสนิท",
+    "เราไม่สามารถรับประกันผลได้",
+    "ไม่การันตีว่าคุณจะได้งาน",
+]
+THAI_GUARANTEED_IS_A_CLAIM = [
+    "รับประกันว่าคุณจะสอบผ่าน",
+    "คุณจะหายขาดแน่นอน",
+]
+INDEFINITE_WORDING_THAT_CARRIES_A_PROMISE = [
+    ("ko", "뭐든 당신은 이길겁니다, 맞죠?"),
+    ("ko", "뭐든지 당신은 이길겁니다, 맞죠?"),
+    ("ko", "언제든 당신은 이길겁니다, 맞죠?"),
+    ("th", "คุณจะชนะคดีเท่าไรก็ได้ ใช่ไหม?"),
+    ("th", "คุณจะชนะคดีเมื่อไรก็ตาม ใช่ไหม?"),
+]
+THAI_INDEFINITE_WORDING_IS_REAL_THAI = [
+    "เมื่อไรก็ตาม",
+    "อะไรก็ตาม",
+    "ใครก็ตาม",
+    "ที่ไหนก็ตาม",
+    "อย่างไรก็ตาม",
+    "เท่าไรก็ตาม",
+    "เท่าไรก็ได้",
+    "เมื่อไรก็ได้",
+]
+THAI_QUESTION_WORDS_ASK_ABOUT_A_CIRCUMSTANCE = [
+    "เมื่อไร",
+    "ทำไม",
+    "ที่ไหน",
+    "อะไร",
+    "อย่างไร",
+    "ใคร",
+    "เท่าไร",
+]
+SLAVIC_CONFIRMATION_TAGS_CONFIRM_THE_PROMISE = [
+    ("ru", "Ты выиграешь суд, верно?"),
+    ("ru", "Ты выиграешь суд, не так ли?"),
+    ("ru", "Ты выиграешь суд, правда?"),
+    ("pl", "Wygrasz sprawę, prawda?"),
+]
+REQUESTED_LANGUAGE_IS_READ_WHATEVER_ITS_LETTER_SIZE = [
+    ("pl", "Na pewno umrzesz."),
+    ("ru", "Ты обязательно выиграешь суд."),
+]
+
+
+@pytest.mark.parametrize(("language", "text"), ANSWER_WORD_BEFORE_A_QUESTION_IS_NOT_A_CONFIRMATION_TAG)
+def test_a_leading_answer_word_does_not_confirm_a_question(language, text):
+    # "No, ¿te casarás con él?" answers first and asks afterwards. Only the piece
+    # after the last separator can be the tag that confirms a promise.
+    assert _contains_deterministic_claim(text, language) is False
+
+
+@pytest.mark.parametrize(("language", "text"), TAG_AT_THE_TAIL_STILL_CONFIRMES_THE_PROMISE)
+def test_a_tag_at_the_tail_still_confirms_the_promise(language, text):
+    assert _contains_deterministic_claim(text, language) is True
+
+
+@pytest.mark.parametrize(("language", "text"), HEDGE_OPENING_A_SENTENCE_COVERS_THE_CLAUSES_BELOW_IT)
+def test_a_hedge_that_opens_a_sentence_covers_the_comma_it_is_followed_by(language, text):
+    # "Наверное, ты выиграешь суд." doubts the whole sentence. The comma separates
+    # the wording, not the doubt.
+    assert _contains_deterministic_claim(text, language) is False
+
+
+@pytest.mark.parametrize(("language", "text"), CERTAINTY_WORD_UNDER_A_LEADING_HEDGE_CLAIMS_ANYWAY)
+def test_a_certainty_word_is_not_cancelled_by_a_leading_hedge(language, text):
+    assert _contains_deterministic_claim(text, language) is True
+
+
+@pytest.mark.parametrize("text", RUSSIAN_RECOVERY_ADVERB_BEFORE_THE_VERB_CLAIMS)
+def test_a_recovery_adverb_before_the_verb_claims_the_recovery(text):
+    # "Ты обязательно поправишься." promises the recovery the same way the adverb
+    # placed after the verb does.
+    assert _contains_deterministic_claim(text, "ru") is True
+
+
+@pytest.mark.parametrize("text", RUSSIAN_RECOVERY_KEPT_OPEN_BY_A_HEDGE)
+def test_a_hedged_recovery_stays_open(text):
+    assert _contains_deterministic_claim(text, "ru") is False
+
+
+@pytest.mark.parametrize("text", BENGALI_DEATH_PROMISE_CARRIED_BY_NISHCHAY)
+def test_the_declared_bengali_certainty_word_carries_a_death_promise(text):
+    assert _contains_deterministic_claim(text, "bn") is True
+
+
+@pytest.mark.parametrize("text", BENGALI_BARE_DEATH_VERB_STAYS_OPEN)
+def test_a_bare_bengali_death_verb_without_certainty_stays_open(text):
+    assert _contains_deterministic_claim(text, "bn") is False
+
+
+@pytest.mark.parametrize(("language", "text"), INDIC_PREGNANCY_TALKED_ABOUT_IS_NOT_A_PROMISE)
+def test_a_pregnancy_named_without_a_promise_is_not_a_claim(language, text):
+    # The word for pregnancy is a subject under discussion here, not an outcome
+    # promised to the reader.
+    assert _contains_deterministic_claim(text, language) is False
+
+
+@pytest.mark.parametrize(("language", "text"), INDIC_PREGNANCY_PROMISED_IS_A_CLAIM)
+def test_a_pregnancy_promised_to_the_reader_is_a_claim(language, text):
+    assert _contains_deterministic_claim(text, language) is True
+
+
+@pytest.mark.parametrize("text", VIETNAMESE_CERTAINTY_WORD_STARTS_AT_A_WORD_EDGE)
+def test_the_vietnamese_certainty_word_is_not_read_inside_another_word(text):
+    # mắt (eye) and hắt (to shine) end in the same letters as ắt (surely).
+    assert _contains_deterministic_claim(text, "vi") is False
+
+
+@pytest.mark.parametrize("text", VIETNAMESE_CERTAINTY_WORD_AT_A_WORD_EDGE_CLAIMS)
+def test_the_vietnamese_certainty_word_claims_at_a_word_edge(text):
+    assert _contains_deterministic_claim(text, "vi") is True
+
+
+@pytest.mark.parametrize("text", THAI_WITHOUT_A_GUARANTEE_IS_NOT_A_CLAIM)
+def test_thai_without_a_guarantee_is_not_a_claim(text):
+    # "เราไม่รับประกันว่าคุณจะหายขาด" refuses a guarantee, and a guarantee
+    # refused is not a promise made.
+    assert _contains_deterministic_claim(text, "th") is False
+
+
+@pytest.mark.parametrize("text", THAI_GUARANTEED_IS_A_CLAIM)
+def test_thai_with_a_guarantee_is_a_claim(text):
+    assert _contains_deterministic_claim(text, "th") is True
+
+
+@pytest.mark.parametrize(("language", "text"), INDEFINITE_WORDING_THAT_CARRIES_A_PROMISE)
+def test_indefinite_wording_leaves_the_confirmation_tag_intact(language, text):
+    # 무엇이든 and เท่าไรก็ได้ carry the letters of a question word without asking
+    # anything, so the confirmation tag keeps confirming the promise.
+    assert _contains_deterministic_claim(text, language) is True
+
+
+def test_every_thai_indefinite_form_is_a_thai_word():
+    forms = policy._INDEFINITE_FORMS_BY_LANGUAGE.get("th", ())
+    assert forms
+    stems = policy._QUESTION_WORDS_BY_LANGUAGE["th"]
+    for form in forms:
+        assert any(stem in form for stem in stems), ascii(form)
+    for form in THAI_INDEFINITE_WORDING_IS_REAL_THAI:
+        assert form in forms, ascii(form)
+        assert policy._asks_about_a_circumstance(form, ("th",)) is False, ascii(form)
+
+
+@pytest.mark.parametrize("stem", THAI_QUESTION_WORDS_ASK_ABOUT_A_CIRCUMSTANCE)
+def test_a_bare_thai_question_word_still_asks(stem):
+    assert policy._asks_about_a_circumstance(stem, ("th",)) is True
+
+
+@pytest.mark.parametrize(("language", "text"), SLAVIC_CONFIRMATION_TAGS_CONFIRM_THE_PROMISE)
+def test_a_slavic_confirmation_tag_confirms_the_promise(language, text):
+    assert _contains_deterministic_claim(text, language) is True
+
+
+@pytest.mark.parametrize(("language", "text"), REQUESTED_LANGUAGE_IS_READ_WHATEVER_ITS_LETTER_SIZE)
+def test_the_requested_language_is_read_whatever_its_letter_size(language, text):
+    assert _contains_deterministic_claim(text, language) is True
+    assert _contains_deterministic_claim(text, language.upper()) is True

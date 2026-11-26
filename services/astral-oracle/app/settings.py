@@ -5,6 +5,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 MANDATED_OPENROUTER_MODEL = "dots-studio/dots-3-note-preview:free"
 MANDATED_OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 
+# A wait has to be long enough for the model to answer and short enough that a
+# request does not sit held while the client has already given up.
+MIN_REQUEST_TIMEOUT_SECONDS = 0.01
+MAX_REQUEST_TIMEOUT_SECONDS = 120.0
+
 
 class Settings(BaseSettings):
     openrouter_api_key: str
@@ -43,5 +48,15 @@ class Settings(BaseSettings):
         if value != MANDATED_OPENROUTER_MODEL:
             raise ValueError(
                 f"openrouter_model must be {MANDATED_OPENROUTER_MODEL}"
+            )
+        return value
+
+    @field_validator("request_timeout_seconds")
+    @classmethod
+    def timeout_must_be_a_plausible_wait(cls, value: float) -> float:
+        if not MIN_REQUEST_TIMEOUT_SECONDS <= value <= MAX_REQUEST_TIMEOUT_SECONDS:
+            raise ValueError(
+                "request_timeout_seconds must be between "
+                f"{MIN_REQUEST_TIMEOUT_SECONDS} and {MAX_REQUEST_TIMEOUT_SECONDS} seconds"
             )
         return value

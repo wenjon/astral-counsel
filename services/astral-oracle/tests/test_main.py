@@ -5,6 +5,7 @@ import sys
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 import app.main as main_module
 from app.chart import ChartError
@@ -20,7 +21,15 @@ from app.policy import (
     validate_conversation_content,
 )
 from app.safety_data import SAFETY_GUIDANCE
-from app.schemas import ChartResult, Placement
+from app.schemas import (
+    MAX_LANGUAGE_TAG_CHARACTERS,
+    MAX_TIMEZONE_NAME_CHARACTERS,
+    ChartResult,
+    PlaceCandidate,
+    Placement,
+    ReadingResult,
+)
+from app.settings import Settings
 
 
 REPORT = {
@@ -1743,3 +1752,79 @@ def test_chart_facts_this_service_produced_still_pass(client):
     assert response.status_code == 200
     assert len(response.json()["aspects"]) <= 64
     assert len(response.json()["houses"]) <= 12
+
+
+# ROUND-19 BOUNDS
+REPORT_TEXT_FIELDS = (
+    "sky_signature",
+    "current_pattern",
+    "lessons_and_friction",
+    "favorable_timing",
+    "grounded_next_step",
+    "disclaimer",
+)
+
+
+def test_a_place_time_zone_longer_than_a_time_zone_name_is_refused():
+    # A candidate place name is already held to a bound, and the zone published
+    # beside it is the kind of string a client fills in rather than a zone name.
+    with pytest.raises(ValidationError):
+        PlaceCandidate(
+            display_name="Springfield",
+            latitude=39.78,
+            longitude=-89.65,
+            timezone="Z" * (MAX_TIMEZONE_NAME_CHARACTERS + 1),
+        )
+    candidate = PlaceCandidate(
+        display_name="Springfield",
+        latitude=39.78,
+        longitude=-89.65,
+        timezone="America/Chicago",
+    )
+    assert candidate.timezone == "America/Chicago"
+
+
+@pytest.mark.parametrize("field", REPORT_TEXT_FIELDS)
+def test_a_report_field_longer_than_a_published_reply_is_refused(field):
+    # Every field of a report is text this service publishes. A field without a
+    # bound could carry more than a whole reply.
+    oversized = dict(REPORT)
+    oversized[field] = "x" * (MAX_RESPONSE_CHARACTERS + 1)
+    with pytest.raises(ValidationError):
+        ReadingResult(**oversized)
+
+
+def test_a_report_this_service_produced_still_passes():
+    report = ReadingResult(**REPORT)
+    assert report.language == "en"
+    assert len(report.disclaimer) <= MAX_RESPONSE_CHARACTERS
+
+
+def test_a_report_language_longer_than_a_language_tag_is_refused():
+    oversized = dict(REPORT)
+    oversized["language"] = "z" * (MAX_LANGUAGE_TAG_CHARACTERS + 1)
+    with pytest.raises(ValidationError):
+        ReadingResult(**oversized)
+
+
+@pytest.mark.parametrize("seconds", [0.0, -5.0, 10_000.0])
+def test_a_request_timeout_that_cannot_be_a_real_wait_is_refused(seconds):
+    # A wait of zero never waits, and a wait measured in hours holds a request
+    # while the client has given up.
+    with pytest.raises(ValidationError):
+        Settings(openrouter_api_key="test-key", request_timeout_seconds=seconds)
+
+
+def test_the_request_timeout_this_service_runs_with_is_a_plausible_wait():
+    assert Settings(openrouter_api_key="test-key").request_timeout_seconds == 45.0
+    settings = Settings(openrouter_api_key="test-key", request_timeout_seconds=0.1)
+    assert settings.request_timeout_seconds == 0.1
+
+
+def test_a_bad_timeout_is_named_as_the_setting_an_operator_can_fix():
+    try:
+        Settings(openrouter_api_key="test-key", request_timeout_seconds=0.0)
+    except ValidationError as exc:
+        problem = main_module._startup_problem(exc)
+    assert problem.startswith("REQUEST_TIMEOUT_SECONDS")
+    assert "120" in problem
