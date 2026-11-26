@@ -833,4 +833,14 @@ HEDGE_PATTERNS_BY_LANGUAGE = {
         'mang\\s+tính\\s+biểu\\s+tượng',
         'chưa\\s+(?:hẳn\\s+)?chắc',
     ),
+    "zh": (
+        # Chinese hedges a reading with a word in front of the event, so the
+        # hedge is read where the word sits. A bare future is still a future.
+        '也许|或许|兴许|大概|估计|恐怕',
+        '可能|不见得|不一定|未必|说不准|难说|说不好',
+        '看起来|看上去|似乎|好像',
+        '无法确定|不能确定|没有把握|没把握',
+        # A reading that names itself as a reading doubts its own outcome.
+        '仅供参考|只是参考|象征性的?解读',
+    ),
 }

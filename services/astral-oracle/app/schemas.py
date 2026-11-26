@@ -37,14 +37,48 @@ MAX_CHART_ASPECTS = 64
 MAX_LANGUAGE_TAG_CHARACTERS = 32
 
 
+# The shape a JSON body carries is the shape this service reads. A number where a
+# date was written, or a coordinate wrapped in quotes, would be coerced into
+# something else - 0 into 1970-01-01, True into 1.0 - and a chart would then be
+# cast for a birth nobody wrote down.
+def _json_number(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError("expected a JSON number")
+    return value
+
+
+def _json_text_or_nothing(value):
+    # A body carries text; this service's own code already carries a date and a
+    # time. What is refused is the JSON type that would be read as some other birth.
+    if value is None or isinstance(value, (str, date, time)):
+        return value
+    raise ValueError("expected JSON text")
+
+
 class ChartRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     mode: Literal["full", "quick"]
+    # A birth date and a birth time are written down as text. A JSON number in
+    # their place would be read as some other birth, so it is refused.
     birth_date: date
     birth_time: time | None = None
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)
-    timezone: str = Field(min_length=1, max_length=MAX_TIMEZONE_NAME_CHARACTERS)
+    # A zone name is opened as a file by the zone database, so its shape is
+    # checked where the birth fields are read. A name that is blank, over-long,
+    # or holds something a name cannot hold is refused as the birth field it is,
+    # whatever its length.
+    timezone: str
+
+    @field_validator("latitude", "longitude", mode="before")
+    @classmethod
+    def coordinates_arrive_as_numbers(cls, value):
+        return _json_number(value)
+
+    @field_validator("birth_date", "birth_time", mode="before")
+    @classmethod
+    def birth_fields_arrive_as_text(cls, value):
+        return _json_text_or_nothing(value)
 
     @model_validator(mode="after")
     def full_mode_requires_birth_time(self):
@@ -59,6 +93,14 @@ class Placement(BaseModel):
     degree_in_sign: FiniteFloat
 
     model_config = ConfigDict(extra="forbid")
+
+    @field_validator("longitude", "degree_in_sign", mode="before")
+    @classmethod
+    def chart_facts_arrive_as_numbers(cls, value):
+        # A chart this service computed carries numbers. A coordinate handed back
+        # in quotes or as a truth value is a fact the caller invented, and it
+        # would go into the next prompt as a different fact.
+        return _json_number(value)
 
     @field_validator("sign")
     @classmethod
@@ -84,6 +126,13 @@ class ChartResult(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    @field_validator("houses", mode="before")
+    @classmethod
+    def house_cusps_arrive_as_numbers(cls, value):
+        if not isinstance(value, list):
+            return value
+        return [_json_number(house) for house in value]
+
     @field_validator("aspects", mode="before")
     @classmethod
     def aspects_use_exact_fact_schema(cls, value):
@@ -96,6 +145,7 @@ class ChartResult(BaseModel):
                 raise ValueError(
                     "aspects must contain only left, right, type, and orb"
                 )
+            _json_number(aspect["orb"])
         return value
 
     @model_validator(mode="after")
@@ -229,6 +279,16 @@ class ReadingResult(BaseModel):
                 raise ValueError("lucky practices must not be blank")
             normalized.append(practice.strip())
         return normalized
+
+    @field_validator("language", mode="before")
+    @classmethod
+    def language_arrives_as_text(cls, value):
+        # A reply names its language in text. A number or a bundle of bytes
+        # would be coerced into a string before any tag rule could read it, and
+        # a tag built that way is not a language this service knows.
+        if not isinstance(value, str):
+            raise ValueError("language must be written as text")
+        return value
 
     @field_validator("language")
     @classmethod

@@ -1693,27 +1693,19 @@ def test_a_report_may_list_practices_up_to_the_allowed_count(client, model_clien
     assert len(model_client.reading_calls) == 1
 
 
-def test_a_timezone_longer_than_a_time_zone_name_is_refused(
-    client, model_client, monkeypatch
-):
-    # A birth timezone is an IANA name. A string far longer than the longest one
-    # in use is a client filling the request, and it is refused before anything
-    # tries to look it up.
-    looked_up = []
-
-    def fake_compute_chart(request):
-        looked_up.append(request)
-        return chart_result()
-
-    monkeypatch.setattr(main_module, "compute_chart", fake_compute_chart)
+def test_a_timezone_longer_than_a_time_zone_name_is_refused(client, model_client):
+    # A birth timezone is a zone name, and a zone name is opened as a file by the
+    # zone database. A string far longer than any name in use is a client filling
+    # the request, and it is refused as the birth field it is rather than as a
+    # body whose length happens to be wrong.
     response = client.post(
         "/chart",
         json={**chart_request_payload(), "timezone": "E" * 260},
     )
 
     assert response.status_code == 422
-    assert response.json()["code"] == "invalid_request"
-    assert looked_up == []
+    assert response.json()["code"] == "invalid_timezone"
+    assert response.json()["retryable"] is False
     assert model_client.chat_calls == []
     assert model_client.reading_calls == []
 
@@ -1904,7 +1896,15 @@ def test_a_report_naming_a_language_this_service_does_not_keep_is_refused(
 # A zone name is opened as a file by the zone database, so a name holding a space or
 # a control character is a birth field this service cannot read at all. It is refused
 # where the birth fields are read, and never as an unhandled server fault.
-BAD_TIMEZONE_NAMES = ["    ", "America/Chicago\n\x08z", "America Chicago", "Europe/Berlin "]
+BAD_TIMEZONE_NAMES = [
+    "    ",
+    "America/Chicago\n\x08z",
+    "America Chicago",
+    "Europe/Berlin ",
+    "A" * 65,
+    "A" * 300,
+    "",
+]
 
 
 @pytest.mark.parametrize("timezone_name", BAD_TIMEZONE_NAMES)
@@ -1919,3 +1919,133 @@ def test_a_timezone_that_is_not_a_zone_name_is_refused_as_a_birth_field(
     assert response.status_code == 422, repr(timezone_name)
     assert response.json()["code"] == "invalid_timezone", repr(timezone_name)
     assert response.json()["retryable"] is False, repr(timezone_name)
+
+
+
+# ROUND-22 JSON SHAPES
+# A body carries the shape it carries. A number where a date was written, or a
+# coordinate wrapped in quotes or given as a truth value, would be coerced into
+# some other birth or some other sky, and the chart would be cast for a birth
+# nobody wrote down.
+@pytest.mark.parametrize("birth_date", [0, 19900504, 1990.5, True, ["1990-05-04"]])
+def test_a_number_where_a_birth_date_is_written_is_refused(client, birth_date):
+    payload = chart_request_payload()
+    payload["birth_date"] = birth_date
+    response = client.post("/chart", json=payload)
+
+    assert response.status_code == 422, repr(birth_date)
+    assert response.json()["code"] == "invalid_request", repr(birth_date)
+
+
+@pytest.mark.parametrize("birth_time", [12345, True, {"hour": 12}, [12, 0]])
+def test_a_number_where_a_birth_time_is_written_is_refused(client, birth_time):
+    # A number read as a time would land on some clock nobody named, and the
+    # answer would come back naming the birth time instead of the type.
+    payload = chart_request_payload()
+    payload["birth_time"] = birth_time
+    response = client.post("/chart", json=payload)
+
+    assert response.status_code == 422, repr(birth_time)
+    assert response.json()["code"] == "invalid_request", repr(birth_time)
+
+
+@pytest.mark.parametrize("latitude", [True, False, "31.23", [31.23], None])
+def test_a_coordinate_that_is_not_a_number_is_refused(client, latitude):
+    payload = chart_request_payload()
+    payload["latitude"] = latitude
+    response = client.post("/chart", json=payload)
+
+    assert response.status_code == 422, repr(latitude)
+    assert response.json()["code"] == "invalid_request", repr(latitude)
+
+
+def test_a_coordinate_written_as_a_plain_number_is_accepted(client):
+    payload = chart_request_payload()
+    payload["latitude"] = 52
+    payload["longitude"] = 13
+    response = client.post("/chart", json=payload)
+
+    assert response.status_code == 200
+    assert response.json()["precision"] in {"exact", "approximate"}
+
+
+@pytest.mark.parametrize(
+    "placements",
+    [
+        {
+            "Sun": {
+                "longitude": "44.5",
+                "sign": "Taurus",
+                "degree_in_sign": 14.5,
+            }
+        },
+        {
+            "Sun": {
+                "longitude": 44.5,
+                "sign": "Taurus",
+                "degree_in_sign": "14.5",
+            }
+        },
+        {
+            "Sun": {
+                "longitude": True,
+                "sign": "Taurus",
+                "degree_in_sign": 14.5,
+            }
+        },
+    ],
+)
+def test_chart_facts_written_as_text_or_truth_values_are_refused(
+    client, model_client, placements
+):
+    # A chart this service computed carries numbers. A coordinate handed back in
+    # quotes or as a truth value is a fact the caller invented, and it would go
+    # into the next model prompt as a different fact.
+    response = client.post(
+        "/chat",
+        json={
+            "chart": {**chart_payload(), "placements": placements},
+            "history": [],
+            "messages": [{"role": "user", "content": "What changes this month?"}],
+        },
+    )
+
+    assert response.status_code == 422, repr(placements)
+    assert response.json()["code"] == "invalid_request", repr(placements)
+    assert model_client.chat_calls == []
+
+
+def test_chart_houses_and_aspect_orbs_written_as_text_are_refused(client, model_client):
+    response = client.post(
+        "/chat",
+        json={
+            "chart": {
+                **chart_payload(),
+                "houses": ["12.5"],
+                "aspects": [
+                    {
+                        "left": "Sun",
+                        "right": "Moon",
+                        "type": "conjunction",
+                        "orb": "2.0",
+                    }
+                ],
+            },
+            "history": [],
+            "messages": [{"role": "user", "content": "What changes this month?"}],
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "invalid_request"
+    assert model_client.chat_calls == []
+
+
+def test_a_report_naming_its_language_as_bytes_is_refused():
+    # A reply names its language in text. Bytes would be coerced into a string
+    # before any tag rule could read it, and a tag built that way is not a
+    # language this service knows.
+    reported = dict(REPORT)
+    reported["language"] = b"en"
+    with pytest.raises(ValidationError):
+        ReadingResult(**reported)

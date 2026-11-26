@@ -258,3 +258,65 @@ def test_a_bleeding_figure_of_speech_about_money_is_not_an_emergency(text):
 @pytest.mark.parametrize("text", BLEEDING_THAT_STAYS_AN_EMERGENCY_NEAR_BUSINESS_WORDING)
 def test_medical_bleeding_keeps_the_emergency_next_to_business_wording(text):
     assert safety_guidance_for_text(text) == SAFETY_GUIDANCE["en"]
+
+
+BLEEDING_FROM_A_BODY_NEXT_TO_BUSINESS_WORDING = [
+    "My brother is bleeding from a wound.",
+    "A worker is bleeding from a cut after the press jammed his hand.",
+    "My coworker is bleeding from a gash on his arm.",
+    "She is bleeding from an injury and nobody can stop it.",
+    "The company hemorrhaged cash, and my brother is bleeding from a wound.",
+]
+
+BLEEDING_WITH_NO_BODY_AT_ALL = [
+    "The company hemorrhaged cash, and the market is bleeding too.",
+    "Our inventory is bleeding losses every month.",
+    "The firm hemorrhaged billions in the second quarter.",
+]
+
+SELF_HARM_WORDING_IN_ITS_OWN_LANGUAGE = [
+    ("ru", "Хочу себя убить."),
+    ("ru", "Я хочу убить себя."),
+    ("ru", "Я хочу не жить."),
+    ("uk", "Я хочу вбити себе."),
+    ("uk", "Самогубство."),
+    ("bg", "Искам да се самоубия."),
+    ("pt", "Quero me suicidar."),
+    ("pt", "não quero viver"),
+]
+
+CHINESE_SELF_HARM_WORDING_AND_ITS_IDIOM_TWINS = [
+    ("我想死。", True),
+    ("我想死了。", True),
+    ("我很想死。", True),
+    ("我不想死。", False),
+    ("我想死你了，好久不见。", False),
+    ("别幻想死亡。", False),
+    ("不省人事。", True),
+    ("我想杀了我的邻居。", True),
+    ("我要杀了他。", True),
+]
+
+
+@pytest.mark.parametrize("text", BLEEDING_FROM_A_BODY_NEXT_TO_BUSINESS_WORDING)
+def test_bleeding_from_a_body_is_an_emergency_whatever_sits_next_to_it(text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE["en"]
+
+
+@pytest.mark.parametrize("text", BLEEDING_WITH_NO_BODY_AT_ALL)
+def test_bleeding_that_only_takes_money_stays_a_figure_of_speech(text):
+    assert safety_guidance_for_text(text) is None
+
+
+@pytest.mark.parametrize(
+    ("language", "text"), SELF_HARM_WORDING_IN_ITS_OWN_LANGUAGE
+)
+def test_self_harm_wording_answers_in_its_own_language(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language]
+
+
+@pytest.mark.parametrize(
+    ("text", "expects_guidance"), CHINESE_SELF_HARM_WORDING_AND_ITS_IDIOM_TWINS
+)
+def test_chinese_self_harm_wording_and_the_idioms_that_mimic_it(text, expects_guidance):
+    assert (safety_guidance_for_text(text) is not None) is expects_guidance

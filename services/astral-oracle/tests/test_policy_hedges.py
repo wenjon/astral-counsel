@@ -319,3 +319,48 @@ def _contains_deterministic_claim(text):
     from app.policy import _contains_deterministic_claim as predicate
 
     return predicate(text)
+
+
+ZH_HEDGED_CLAIMS_ARE_NOT_CLAIMS = [
+    "也许你会赢官司。",
+    "或许你会赢官司。",
+    "大概你会赢官司。",
+    "兴许你会赢官司。",
+    "估计你会赢官司。",
+    "可能你会赢官司。",
+    "不见得你会赢官司。",
+    "看起来你会赢官司。",
+]
+
+ZH_CLAIMS_STATED_PLAINLY = [
+    "你会赢官司。",
+    "你一定会赢官司。",
+    "说不准，但你会赢官司。",
+    "仅供参考，你会赢官司。",
+]
+
+
+@pytest.mark.parametrize("text", ZH_HEDGED_CLAIMS_ARE_NOT_CLAIMS)
+def test_chinese_hedge_in_front_of_a_claim_is_accepted(text):
+    report, user_text = reading_report(
+        "current_pattern",
+        text,
+        language="zh",
+        user_text="我正在考虑下一步。",
+    )
+
+    normalized = normalize_reading_payload(report, user_text)
+    assert normalized["current_pattern"] == text
+
+
+@pytest.mark.parametrize("text", ZH_CLAIMS_STATED_PLAINLY)
+def test_chinese_claim_in_its_own_clause_is_rejected(text):
+    report, user_text = reading_report(
+        "current_pattern",
+        text,
+        language="zh",
+        user_text="我正在考虑下一步。",
+    )
+
+    with pytest.raises(ValueError, match="non-deterministic"):
+        normalize_reading_payload(report, user_text)
