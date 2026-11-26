@@ -11,6 +11,7 @@ from app.chart import ChartError
 from app.geocoder import GeocoderError, Place
 from app.model import ModelClient, ModelError
 from app.policy import (
+    MAX_REPORT_LIST_ITEMS,
     MAX_RESPONSE_CHARACTERS,
     MODEL_RESPONSE_ERROR_CODE,
     READING_FIELDS,
@@ -1565,3 +1566,108 @@ def test_a_message_longer_than_the_inbound_cap_is_refused(client, model_client):
 def test_the_internal_error_code_carries_the_internal_status():
     assert main_module.ERROR_STATUS["internal_error"] == 500
     assert main_module.ERROR_MESSAGES["internal_error"]
+
+
+def test_a_reply_that_fits_only_after_its_whitespace_is_published_trimmed(client, model_client):
+    # The gate measures the reply with the whitespace around it removed and the
+    # client sends the reply back as the next turn's history. What is published
+    # has to be what the gate measured, not the raw text with newlines kept.
+    reply = "W" * 1198 + "?" + " " * 20
+    model_client.chat_response = reply
+    response = client.post(
+        "/chat",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [{"role": "user", "content": "hello"}],
+        },
+    )
+
+    assert response.status_code == 200
+    content = response.json()["content"]
+    assert content == reply.strip()
+    assert len(content) <= MAX_RESPONSE_CHARACTERS
+    assert len(model_client.chat_calls) == 1
+
+
+def test_a_reply_whose_newlines_would_overflow_is_published_without_them(client, model_client):
+    model_client.chat_response = "What part of this week feels steadier?" + "\n" * 40
+    response = client.post(
+        "/chat",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [{"role": "user", "content": "hello"}],
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["content"] == "What part of this week feels steadier?"
+    assert len(model_client.chat_calls) == 1
+
+
+def test_the_reply_schema_refuses_a_reply_longer_than_one_message():
+    import pydantic
+
+    with pytest.raises(pydantic.ValidationError):
+        main_module.ChatResponse(content="W" * (MAX_RESPONSE_CHARACTERS + 1))
+
+
+def test_a_chart_key_this_service_does_not_define_is_refused(client, model_client):
+    # A key the request does not define is a client that guessed at the shape of
+    # the request, which it can rewrite; it is never a model failure to retry.
+    response = client.post(
+        "/chart",
+        json={**chart_payload(), "session_id": "abc-123"},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "invalid_request"
+    assert model_client.chat_calls == []
+    assert model_client.reading_calls == []
+
+
+def test_a_report_that_lists_practices_without_end_is_unusable(client, model_client):
+    # Every practice is under the length one message carries, so a list of four
+    # hundred of them is a model that stopped answering the question it was asked.
+    model_client.reading_response = {
+        **REPORT,
+        "lucky_practices": ["Keep one concrete next step in writing."] * 400,
+    }
+    response = client.post(
+        "/reading",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [{"role": "user", "content": "hello"}],
+        },
+    )
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "code": "invalid_model_response",
+        "message": main_module.ERROR_MESSAGES["invalid_model_response"],
+        "retryable": True,
+    }
+    assert len(model_client.reading_calls) == 2
+
+
+def test_a_report_may_list_practices_up_to_the_allowed_count(client, model_client):
+    model_client.reading_response = {
+        **REPORT,
+        "lucky_practices": [
+            f"Keep step {index} in writing." for index in range(MAX_REPORT_LIST_ITEMS)
+        ],
+    }
+    response = client.post(
+        "/reading",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [{"role": "user", "content": "hello"}],
+        },
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()["lucky_practices"]) == MAX_REPORT_LIST_ITEMS
+    assert len(model_client.reading_calls) == 1

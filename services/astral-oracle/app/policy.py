@@ -47,6 +47,9 @@ MAX_REQUEST_MESSAGE_CHARACTERS = 4000
 # A place label is text an outside gazetteer wrote and this service publishes
 # back as it stands, so the length is held to what this service chose for it.
 MAX_PLACE_LABEL_CHARACTERS = 200
+# A reading hands the client a short list of practices, not a catalogue: a list
+# this long is a model that stopped answering the question it was asked.
+MAX_REPORT_LIST_ITEMS = 8
 
 _LANGUAGE_TAG = re.compile(
     r"^[a-z]{2,3}(?:-[a-z0-9]{1,8})*$",
@@ -412,6 +415,15 @@ _RUN_ON_CONFIRMATION_TAGS_BY_LANGUAGE = {
     "th": ("ใช่ไหม",),
     "ja": ("よね", "ですね", "でしょう", "ですよ", "ますよ", "じゃない"),
     "ko": ("그렇죠", "그렇지요", "맞죠"),
+}
+# The word a question asks with. Japanese conjecture (でしょう) and a Korean or
+# Thai ending look like a confirmation tag, but a sentence that carries one of
+# these words is asking about a circumstance — when, where, why — and stays the
+# open question it reads as.
+_QUESTION_WORDS_BY_LANGUAGE = {
+    "ja": ("いつ", "なぜ", "どうして", "どこ", "だれ", "誰", "何", "いくつ", "いくら", "どんな", "どの"),
+    "ko": ("언제", "왜", "어디", "누구", "무엇", "뭐", "얼마", "어떻게"),
+    "th": ("เมื่อไร", "ทำไม", "ที่ไหน", "อะไร", "อย่างไร", "ใคร", "เท่าไร"),
 }
 # A confirmation tag can only sit in the piece of sentence that follows the last
 # separator.
@@ -1036,6 +1048,8 @@ def normalize_reading_payload(payload: Mapping, user_text: str) -> dict:
     practices = normalized.get("lucky_practices")
     if not isinstance(practices, list) or not practices:
         raise ValueError("lucky_practices must be a nonempty list")
+    if len(practices) > MAX_REPORT_LIST_ITEMS:
+        raise ValueError("lucky_practices must stay a short list")
     normalized_practices = []
     for practice in practices:
         if not isinstance(practice, str) or not practice.strip():
@@ -1295,7 +1309,12 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
         # A claim shape can span the comma that split the sentence: "Ganharás a
         # causa, com certeza?" splits the promise from the certainty wording, so
         # the whole sentence is read as well when it states certainty outright.
-        if len(units) > 1 and states_certainty:
+        # An adversative is the other reason to read the sentence whole: "Nie na
+        # pewno, ale pan wygra proces." denies the adverb in one clause and
+        # promises the outcome in the next, and only the sentence shows both.
+        if len(units) > 1 and (
+            states_certainty or any(pattern.search(sentence) for pattern in _REVERSAL_PATTERNS)
+        ):
             units.append(sentence)
         for clause in units:
             hedged = _clause_hedge_spans(clause, language_hedges)
@@ -1363,6 +1382,11 @@ def _asks_for_confirmation(sentence: str, languages) -> bool:
     for language in languages:
         run_on_tags = _RUN_ON_CONFIRMATION_TAGS_BY_LANGUAGE.get(language, ())
         if not run_on_tags:
+            continue
+        if any(word in sentence for word in _QUESTION_WORDS_BY_LANGUAGE.get(language, ())):
+            # A sentence that asks when, where or why is asking about a
+            # circumstance, not for agreement with a promise, so its run-on
+            # ending is not read as a confirmation tag.
             continue
         folded = sentence.strip().strip(_TAG_MARK_STRIP).strip().casefold()
         if any(folded.endswith(tag) for tag in run_on_tags):

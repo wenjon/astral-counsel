@@ -198,10 +198,14 @@ async def chat(
     # what leaves this service has to hold the framing promise on its own,
     # whatever the client upstream did or did not check.
     try:
-        validate_conversation_content(content, user_text)
+        # What gets published is what the check read. The check measures the
+        # text with its surrounding whitespace removed, so handing over the raw
+        # reply would let trailing newlines carry it past the length the check
+        # just accepted.
+        validated_content = validate_conversation_content(content, user_text)
     except ValueError:
         raise ModelError(MODEL_RESPONSE_ERROR_CODE, True) from None
-    return ChatResponse(content=content)
+    return ChatResponse(content=validated_content)
 
 
 @app.post("/reading", response_model=ReadingResult)
@@ -289,10 +293,13 @@ def _require_user_text(conversation: list[dict[str, str]]) -> str:
 
     `ChatRequest` requires a nonblank user message and `ReadingRequest`
     requires user language context, so reaching `None` here would be a defect
-    in this module, not a bad client request. The prompt window is checked with
-    the same rule: a conversation whose windowed part carries no user turn is a
-    request the client can rewrite, so it is reported as an invalid_request
-    (422) and never as a retryable model failure that would only be asked again.
+    in this module, not a bad client request, and is reported as an
+    invalid_request (422) rather than as a retryable model failure.
+    `PROMPT_CONVERSATION_WINDOW` is a whole legal session (twelve history
+    entries plus twelve new ones), so the window carries everything a client is
+    allowed to send and the second check cannot fire today: it is here so that a
+    later change to the window cannot silently drop the user turn the reply is
+    written for.
     """
     user_text = latest_user_content(conversation)
     if user_text is None:

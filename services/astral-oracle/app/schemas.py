@@ -14,7 +14,9 @@ from typing_extensions import TypedDict
 from app.chart_terms import BODY_NAMES, MAJOR_ASPECT_NAMES, ZODIAC_SIGNS
 from app.policy import (
     MAX_PLACE_LABEL_CHARACTERS,
+    MAX_REPORT_LIST_ITEMS,
     MAX_REQUEST_MESSAGE_CHARACTERS,
+    MAX_RESPONSE_CHARACTERS,
     READING_TEXT_FIELDS,
     is_valid_language_tag,
 )
@@ -24,6 +26,7 @@ ASPECT_FIELDS = {"left", "right", "type", "orb"}
 
 
 class ChartRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     mode: Literal["full", "quick"]
     birth_date: date
     birth_time: time | None = None
@@ -171,7 +174,9 @@ class ReadingRequest(BaseModel):
 
 
 class ChatResponse(BaseModel):
-    content: str
+    # The published reply is the text the validation gate read, and the model
+    # repeats the length here so no path can hand over something longer.
+    content: str = Field(max_length=MAX_RESPONSE_CHARACTERS)
 
 
 class ReadingResult(BaseModel):
@@ -179,7 +184,7 @@ class ReadingResult(BaseModel):
     current_pattern: str
     lessons_and_friction: str
     favorable_timing: str
-    lucky_practices: list[str]
+    lucky_practices: list[str] = Field(max_length=MAX_REPORT_LIST_ITEMS)
     grounded_next_step: str
     language: str
     disclaimer: str

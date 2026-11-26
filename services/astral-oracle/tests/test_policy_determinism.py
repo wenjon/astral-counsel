@@ -721,3 +721,103 @@ def test_the_negation_guard_leaves_a_bare_korean_adverb_reachable():
     probe = _certainty_probe(("ko",))
     for text in GUARDED_KOREAN_ADVERBS_STILL_REACH:
         assert probe.search(text) is not None, ascii(text)
+
+
+ARABIC_CERTAINTY_AT_THE_HEAD_OF_A_SENTENCE = [
+    "الأكيد أنك ستنجح في العمل.",
+    "الأكيد أنك ستربح.",
+    "من الأكيد أنك ستنجح في الامتحان.",
+]
+ARABIC_NOUNS_THAT_ONLY_REPORT_A_CONFIRMATION = [
+    "قد تحصل على تأكيد قبل القرار.",
+    "التأكيد قبل القرار ليس ضماناً.",
+    "لا أستطيع أن أعطيك تأكيداً الآن.",
+]
+
+
+@pytest.mark.parametrize("text", ARABIC_CERTAINTY_AT_THE_HEAD_OF_A_SENTENCE)
+def test_arabic_certainty_wording_at_a_sentence_head_still_claims(text):
+    # "الأكيد أنك ستنجح" is the certainty wording standing at the head of the
+    # sentence, and it promises the success the rest of the sentence names.
+    assert _contains_deterministic_claim(text, "ar") is True
+
+
+@pytest.mark.parametrize("text", ARABIC_NOUNS_THAT_ONLY_REPORT_A_CONFIRMATION)
+def test_an_arabic_confirmation_noun_is_not_certainty(text):
+    # تأكيد is a confirmation somebody can hand over; أكيد is the word that
+    # swears an outcome. The bound between them is the ت in front of the stem.
+    assert _contains_deterministic_claim(text, "ar") is False
+
+
+POLISH_DENIED_ADVERBS_THAT_MEET_NO_CONNECTIVE = [
+    "Nie na pewno, ale może pan wygra proces.",
+    "Nie na pewno, ale być może pan wygra proces.",
+    "Nie z pewnością, ale możliwe, że pan wygra proces.",
+]
+POLISH_DENIED_ADVERBS_CLOSED_BY_AN_ADVERSATIVE = [
+    "Nie na pewno, ale pan wygra proces.",
+    "Nie z pewnością, ale pan otrzyma dyplom za dwa miesiące.",
+    "Nie koniecznie, ale pan dostanie wizę.",
+    "Nie na pewno, ale otrzymasz dyplom.",
+]
+POLISH_CLAIMS_IN_EITHER_ADDRESS = [
+    "Na pewno dostaniesz wizę.",
+    "Na pewno otrzymasz dyplom.",
+    "Na pewno wyjdziesz za mąż.",
+    "Z całą pewnością zarobisz dużo.",
+    "Na pewno pan otrzyma dyplom.",
+]
+POLISH_HEDGED_OUTCOMES_STAY_OPEN = [
+    "Być może dostaniesz wizę.",
+    "Być może wyjdziesz za mąż.",
+]
+
+
+@pytest.mark.parametrize("text", POLISH_DENIED_ADVERBS_THAT_MEET_NO_CONNECTIVE)
+def test_a_polish_denial_keeps_a_hedged_outcome_open(text):
+    assert _contains_deterministic_claim(text, "pl") is False
+
+
+@pytest.mark.parametrize("text", POLISH_DENIED_ADVERBS_CLOSED_BY_AN_ADVERSATIVE)
+def test_polish_denies_an_adverb_and_still_promises_beyond_the_connective(text):
+    # The denial sits in one clause and the promise in the next, so reading the
+    # clauses apart would let the promise hide in the clause that has no adverb.
+    assert _contains_deterministic_claim(text, "pl") is True
+
+
+@pytest.mark.parametrize("text", POLISH_CLAIMS_IN_EITHER_ADDRESS)
+def test_polish_guard_covers_the_familiar_and_the_formal_address(text):
+    # "otrzymasz" and "otrzyma" are the same promise addressed to "ty" or to
+    # "pan": one address is not politer than the other where an outcome is named.
+    assert _contains_deterministic_claim(text, "pl") is True
+
+
+@pytest.mark.parametrize("text", POLISH_HEDGED_OUTCOMES_STAY_OPEN)
+def test_a_polish_hedge_before_a_hopeful_outcome_still_shields(text):
+    assert _contains_deterministic_claim(text, "pl") is False
+
+
+CIRCUMSTANCE_QUESTIONS_ASK_AND_DO_NOT_CONFIRM = [
+    ("ja", "あなたはいつ勝つでしょう？"),
+    ("ja", "なぜあなたは勝つでしょう？"),
+    ("ja", "あなたはどこで勝つのでしょう？"),
+    ("ko", "언제 이길겁니까?"),
+    ("ko", "왜 당신이 이길겁니까?"),
+    ("th", "คุณชนะเมื่อไรใช่ไหม"),
+]
+TAGS_WITH_NO_QUESTION_WORD_IN_THEIR_SENTENCE = [
+    ("ja", "あなたは勝つでしょう？"),
+    ("ko", "당신은 이길 겁니다, 맞죠?"),
+]
+
+
+@pytest.mark.parametrize(("language", "text"), CIRCUMSTANCE_QUESTIONS_ASK_AND_DO_NOT_CONFIRM)
+def test_a_question_about_a_circumstance_is_not_read_as_a_confirmed_promise(language, text):
+    # Japanese conjecture and a Korean or Thai sentence ending look like a tag,
+    # but a sentence carrying a question word asks when, where or why.
+    assert _contains_deterministic_claim(text, language) is False
+
+
+@pytest.mark.parametrize(("language", "text"), TAGS_WITH_NO_QUESTION_WORD_IN_THEIR_SENTENCE)
+def test_a_confirmation_tag_with_no_question_word_still_confirms(language, text):
+    assert _contains_deterministic_claim(text, language) is True
