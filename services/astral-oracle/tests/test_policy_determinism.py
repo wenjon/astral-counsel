@@ -821,3 +821,107 @@ def test_a_question_about_a_circumstance_is_not_read_as_a_confirmed_promise(lang
 @pytest.mark.parametrize(("language", "text"), TAGS_WITH_NO_QUESTION_WORD_IN_THEIR_SENTENCE)
 def test_a_confirmation_tag_with_no_question_word_still_confirms(language, text):
     assert _contains_deterministic_claim(text, language) is True
+
+
+POLISH_DENIED_ADVERBS_WITH_NO_OUTCOME_TO_PROMISE = [
+    "Nie na pewno, ale pan zadaje mi pytanie.",
+    "Nie na pewno, ale pan raczej nie dostanie wizy.",
+    "Nie na pewno, ale pan prawdopodobnie wygra proces.",
+    "Nie na pewno, ale to pan, może pan wygra proces.",
+    "Nie na pewno, ale pan nic nie zyska.",
+    "Nie na pewno, ale proszę o więcej szczegółów.",
+]
+POLISH_DENIED_ADVERSATIVES_THAT_DO_PROMISE = [
+    "Nie na pewno, ale pan wygra proces.",
+    "Nie na pewno, ale pan otrzyma dyplom.",
+    "Nie na pewno - ale pan wygra proces.",
+    "Nie na pewno – ale pan dostanie wizę.",
+]
+POLISH_CLAIMS_IN_THE_PLURAL_AND_THE_FORMAL_ADDRESS = [
+    "Na pewno otrzymają dyplom.",
+    "Z całą pewnością państwo dostaną wizę.",
+    "Na pewno pani wyjdzie za mąż.",
+    "Na pewno państwo wyjdą za mąż.",
+    "Na pewno wygrają sprawę.",
+]
+POLISH_PLURAL_OUTCOMES_KEPT_OPEN_BY_A_HEDGE = [
+    "Być może otrzymają dyplom.",
+    "Prawdopodobnie państwo dostaną wizę.",
+    "Możliwe, że pani wyjdzie za mąż.",
+]
+AN_ADVERSATIVE_ALONE_DOES_NOT_READ_ACROSS_THE_COMMA = [
+    (
+        "fr",
+        "Ce n'est pas une promesse, mais les gains, sûrs ou non, restent à calculer.",
+    ),
+    ("fr", "Ce n'est pas une prédiction, mais le diagnostic, grave, n'est pas encore posé."),
+    ("pl", "Nic nie jest pewne, ale egzamin, zaliczysz go czy nie, to osobna sprawa."),
+    ("pl", "Nic tu nie jest gwarantowane, ale wizę, dostaniesz ją czy nie, to osobna sprawa."),
+]
+ARABIC_CERTAINTY_WRITTEN_WITH_DIACRITS_OR_WITHOUT_A_SPACE = [
+    "حتمًا ستربح في المقامرة.",
+    "حتما ستربح في المقامرة.",
+    "لامحالة ستربح في المقامرة.",
+    "بلاشك ستربح في المقامرة.",
+    "الأكِيد أنك ستربح في المقامرة.",
+]
+ARABIC_CONFIRMATION_NOUNS_WITH_DIACRITS_STAY_REPORTS = [
+    "تأكيدًا ستنجح في الوظيفة.",
+    "التأكيدات واضحة.",
+]
+INDEFINITE_WORDING_IS_NOT_A_QUESTION_ABOUT_A_CIRCUMSTANCE = [
+    ("ja", "何回でもあなたは勝ちますよね？"),
+    ("ja", "何があってもあなたは当たりますよ？"),
+    ("ja", "あなたはいつでも勝つでしょう？"),
+    ("ko", "언제나 당신은 이길겁니다, 맞죠?"),
+    ("ko", "당신은 무엇이든 이길겁니다, 맞죠?"),
+]
+
+
+@pytest.mark.parametrize("text", POLISH_DENIED_ADVERBS_WITH_NO_OUTCOME_TO_PROMISE)
+def test_a_denied_adverb_followed_by_an_adversative_needs_an_outcome_to_claim(text):
+    # "Nie na pewno, ale pan zadaje mi pytanie." denies the adverb and then reports
+    # an ordinary fact. Only a promised outcome turns it into a claim.
+    assert _contains_deterministic_claim(text, "pl") is False
+
+
+@pytest.mark.parametrize("text", POLISH_DENIED_ADVERSATIVES_THAT_DO_PROMISE)
+def test_a_denied_adverb_promises_what_the_adversative_names(text):
+    assert _contains_deterministic_claim(text, "pl") is True
+
+
+@pytest.mark.parametrize("text", POLISH_CLAIMS_IN_THE_PLURAL_AND_THE_FORMAL_ADDRESS)
+def test_a_certainty_adverb_claims_in_the_plural_and_the_formal_address(text):
+    # The claim wording is the same whether the reader is addressed as "pan", as a
+    # group, or not addressed at all.
+    assert _contains_deterministic_claim(text, "pl") is True
+
+
+@pytest.mark.parametrize("text", POLISH_PLURAL_OUTCOMES_KEPT_OPEN_BY_A_HEDGE)
+def test_a_hedged_plural_outcome_stays_open(text):
+    assert _contains_deterministic_claim(text, "pl") is False
+
+
+@pytest.mark.parametrize(("language", "text"), AN_ADVERSATIVE_ALONE_DOES_NOT_READ_ACROSS_THE_COMMA)
+def test_reading_across_a_comma_needs_the_claim_to_span_the_adversative(language, text):
+    # A comma split and an adversative are not by themselves a claim that crossed
+    # them: "… mais les gains, sûrs ou non, …" names a hedge on the far side.
+    assert _contains_deterministic_claim(text, language) is False
+
+
+@pytest.mark.parametrize("text", ARABIC_CERTAINTY_WRITTEN_WITH_DIACRITS_OR_WITHOUT_A_SPACE)
+def test_arabic_certainty_wording_counts_with_diacritics_and_without_a_space(text):
+    # حتمًا and حتما, لا محالة and لامحالة are the same wording.
+    assert _contains_deterministic_claim(text, "ar") is True
+
+
+@pytest.mark.parametrize("text", ARABIC_CONFIRMATION_NOUNS_WITH_DIACRITS_STAY_REPORTS)
+def test_arabic_confirmation_nouns_stay_reports_with_the_diacritics(text):
+    assert _contains_deterministic_claim(text, "ar") is False
+
+
+@pytest.mark.parametrize(("language", "text"), INDEFINITE_WORDING_IS_NOT_A_QUESTION_ABOUT_A_CIRCUMSTANCE)
+def test_indefinite_wording_does_not_stand_in_for_a_question(language, text):
+    # いつでも is "always" and 무엇이든 is "whatever": neither asks when or what, so the
+    # confirmation tag in the sentence keeps confirming the promise.
+    assert _contains_deterministic_claim(text, language) is True

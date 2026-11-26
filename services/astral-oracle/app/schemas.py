@@ -23,6 +23,16 @@ from app.policy import (
 
 
 ASPECT_FIELDS = {"left", "right", "type", "orb"}
+# A birth timezone is an IANA name, and the longest one in use stays well under
+# this. A longer string is a client filling the request rather than naming a zone.
+MAX_TIMEZONE_NAME_CHARACTERS = 64
+# Chart facts come from this service, so their shape is known here: twelve houses,
+# the bodies and the rising point, and the aspects between them. /chat and /reading
+# take a chart back from the caller, and every one of these entries goes into the
+# next model prompt, so the shape is refused rather than serialized at length.
+MAX_CHART_HOUSES = 12
+MAX_CHART_PLACEMENTS = 12
+MAX_CHART_ASPECTS = 64
 
 
 class ChartRequest(BaseModel):
@@ -32,7 +42,7 @@ class ChartRequest(BaseModel):
     birth_time: time | None = None
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)
-    timezone: str = Field(min_length=1)
+    timezone: str = Field(min_length=1, max_length=MAX_TIMEZONE_NAME_CHARACTERS)
 
     @model_validator(mode="after")
     def full_mode_requires_birth_time(self):
@@ -65,10 +75,10 @@ class Aspect(TypedDict):
 
 class ChartResult(BaseModel):
     precision: Literal["exact", "approximate"]
-    placements: dict[str, Placement]
+    placements: dict[str, Placement] = Field(max_length=MAX_CHART_PLACEMENTS)
     rising: Placement | None
-    houses: list[FiniteFloat]
-    aspects: list[Aspect]
+    houses: list[FiniteFloat] = Field(max_length=MAX_CHART_HOUSES)
+    aspects: list[Aspect] = Field(max_length=MAX_CHART_ASPECTS)
 
     model_config = ConfigDict(extra="forbid")
 

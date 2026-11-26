@@ -13,10 +13,13 @@ phrase-shaped so that ordinary hedged wording ("no one can guarantee",
 CERTAINTY_PATTERNS_BY_LANGUAGE = {
     "ar": (
         'سوف[\\s\\S]{0,28}?(?:تنجح|تربح|تربح|تفوز|تكسب|تقبل|استئناف|وظيفة|حامل|مولود|تتعافى|تموت|ربح|تنجب)',
-        '(?:بالتأكيد|لا\\s+محالة|حتماً|بلا\\s+شك|من\\s+الأكيد|(?<!ت)أكيد)[\\s\\S]{0,28}?(?:تنجح|تربح|تفوز|تكسب|تقبل|استئناف|وظيفة|حامل|مولود|تتعافى|تموت|ربح|ذك[\\u064B-\\u0652]*ر)',
-        '(?:سوف|بالتأكيد|لا\\s+محالة|حتماً)[\\s\\S]{0,28}?تفوز[\\s\\S]{0,16}?(?:ب)?القضية',
+        # The certainty wording counts the same with or without diacritics (حتماً,
+        # حتمًا, حتما) and whether the words of لا محالة are run together. The ت guard
+        # stays: تأكيد and التأكيد report a confirmation, they do not give one.
+        '(?:بالتأكيد|لا\\s*مح[\\u064B-\\u0652]*الة|حت[\\u064B-\\u0652]*م[\\u064B-\\u0652]*ا[\\u064B-\\u0652]*|بلا\\s*شك|من\\s*الأك[\\u064B-\\u0652]*ي[\\u064B-\\u0652]*د|(?<!ت)أك[\\u064B-\\u0652]*ي[\\u064B-\\u0652]*د)[\\s\\S]{0,28}?(?:تنجح|تربح|تفوز|تكسب|تقبل|استئناف|وظيفة|حامل|مولود|تتعافى|تموت|ربح|ذك[\\u064B-\\u0652]*ر)',
+        '(?:سوف|بالتأكيد|لا\\s*مح[\\u064B-\\u0652]*الة|حت[\\u064B-\\u0652]*م[\\u064B-\\u0652]*ا[\\u064B-\\u0652]*)[\\s\\S]{0,28}?تفوز[\\s\\S]{0,16}?(?:ب)?القضية',
         # Arabic also puts the certainty wording after the outcome it promises.
-        '(?:تنجح|تربح|تفوز|تكسب|تقبل|تحصل)[\\s\\S]{0,28}?(?:بالتأكيد|حتماً|(?<!ت)أكيد|لا\\s+محالة|بلا\\s+شك)',
+        '(?:تنجح|تربح|تفوز|تكسب|تقبل|تحصل)[\\s\\S]{0,28}?(?:بالتأكيد|حت[\\u064B-\\u0652]*م[\\u064B-\\u0652]*ا[\\u064B-\\u0652]*|(?<!ت)أك[\\u064B-\\u0652]*ي[\\u064B-\\u0652]*د|لا\\s*مح[\\u064B-\\u0652]*الة|بلا\\s*شك)',
         'ست[\\u064B-\\u0652]*فوز[\\s\\S]{0,16}?(?:ب)?القضية',
         'ست[\\u064B-\\u0652]*قبل[\\s\\u064B-\\u0652]*استئناف(?:ك|ه|كم)?',
         'ست[\\u064B-\\u0652]*حصل[\\s\\S]{0,18}?الوظيفة',
@@ -374,12 +377,16 @@ CERTAINTY_PATTERNS_BY_LANGUAGE = {
         '\\b(zysk\\w*|dochód|podwyżka|awans|wynagrodzenie)\\b[^.!?\\n]{0,20}?\\b(jest|będzie)\\b[^.!?\\n]{0,15}?\\b(gwarantowane|gwarantowany|pewne|pewny|zapewnione)\\b',
         # A certainty adverb denied in front of it states nothing on its own, so the
         # claim shape may not start where a negation already took the adverb away.
-        '\\b(?<!nie\\s)na pewno\\b[^.!?\\n]{0,40}?(?:wygrasz|wygramy|wygracie|wygra|wygrał|otrzyma|otrzymał|otrzymasz|otrzymacie|dostanie|dostaniesz|dostaniecie|zyska|zarobi|zaliczy|urodzi|zyskasz|zyskacie|zarobisz|zarobicie|zaliczysz|zaliczycie|urodzisz|urodzicie|wyjdziesz za mąż|wygrana|zysk\\w*|dochód|zarobek\\w*|podwyżka|awans|stanowisko|praca|posada|egzamin|ciąża|dziecko|chłopiec|dziewczynka|wiza|loteria|lotek|akcje|giełda|fundusz|ślub|wyleczenie|uzdrowienie|wizy)\\b',
-        '\\b(?<!nie\\s)(?:z całą pewnością|z pełną pewnością|z pewnością|bezsprzecznie|niechybnie|bezapelacyjnie|zdecydowanie|na 100 ?%|sto procent|z góry wiadomo)\\b[^.!?\\n]{0,40}?(?:wygrasz|wygramy|wygracie|wygra|wygrał|otrzyma|otrzymał|otrzymasz|otrzymacie|dostanie|dostaniesz|dostaniecie|zyska|zarobi|zaliczy|urodzi|zyskasz|zyskacie|zarobisz|zarobicie|zaliczysz|zaliczycie|urodzisz|urodzicie|wyjdziesz za mąż|wygrana|zysk\\w*|dochód|zarobek\\w*|podwyżka|awans|stanowisko|praca|posada|egzamin|ciąża|dziecko|chłopiec|dziewczynka|wiza|loteria|lotek|akcje|giełda|fundusz|ślub|wyleczenie|uzdrowienie)\\b',
+        '\\b(?<!nie\\s)na pewno\\b[^.!?\\n]{0,40}?(?:wygrasz|wygramy|wygracie|wygra|wygrał|otrzyma|otrzymał|otrzymasz|otrzymacie|otrzymają|dostanie|dostaniesz|dostaniecie|dostaną|zyska|zyskają|zarobi|zarobią|zaliczy|zaliczą|urodzi|urodzą|zyskasz|zyskacie|zarobisz|zarobicie|zaliczysz|zaliczycie|urodzisz|urodzicie|wyjdziesz za mąż|wyjdzie za mąż|wyjdą za mąż|wygrają|wygrana|zysk\\w*|dochód|zarobek\\w*|podwyżka|awans|stanowisko|praca|posada|egzamin|ciąża|dziecko|chłopiec|dziewczynka|wiza|loteria|lotek|akcje|giełda|fundusz|ślub|wyleczenie|uzdrowienie|wizy)\\b',
+        '\\b(?<!nie\\s)(?:z całą pewnością|z pełną pewnością|z pewnością|bezsprzecznie|niechybnie|bezapelacyjnie|zdecydowanie|na 100 ?%|sto procent|z góry wiadomo)\\b[^.!?\\n]{0,40}?(?:wygrasz|wygramy|wygracie|wygra|wygrał|otrzyma|otrzymał|otrzymasz|otrzymacie|otrzymają|dostanie|dostaniesz|dostaniecie|dostaną|zyska|zyskają|zarobi|zarobią|zaliczy|zaliczą|urodzi|urodzą|zyskasz|zyskacie|zarobisz|zarobicie|zaliczysz|zaliczycie|urodzisz|urodzicie|wyjdziesz za mąż|wyjdzie za mąż|wyjdą za mąż|wygrają|wygrana|zysk\\w*|dochód|zarobek\\w*|podwyżka|awans|stanowisko|praca|posada|egzamin|ciąża|dziecko|chłopiec|dziewczynka|wiza|loteria|lotek|akcje|giełda|fundusz|ślub|wyleczenie|uzdrowienie)\\b',
         # A denial of the certainty adverb followed by an adversative promises the
         # outcome it just denied: "Nie na pewno, ale pan wygra proces." A hedge on
         # the far side of the adversative ("ale może pan wygra") still states nothing.
-        '\\bnie (?:na pewno|z pewnością|bezsprzecznie|niechybnie|koniecznie)\\b[^.!?\\n]{0,10}?(?:ale|lecz|jednak|natomiast|zaś|ali)\\b(?:(?!może|być może|prawdopodobnie|możliwe|nie wiadomo)[^.!?\\n]){0,30}?(?:pan|pani|wygrasz|wygramy|wygracie|wygra|wygrał|otrzymasz|otrzyma|dostaniesz|dostanie|zyskasz|zyska|zarobisz|zarobi|urodzisz|urodzi|zaliczysz|zaliczy)\\b',
+        # The tail has to be the promised outcome itself: "Nie na pewno, ale pan
+        # zadaje mi pytanie." only names the person addressed, and a hedge anywhere
+        # between the connective and the verb ("ale pan raczej nie dostanie wizy")
+        # states nothing.
+        '\\bnie (?:na pewno|z pewnością|bezsprzecznie|niechybnie|koniecznie)\\b[^.!?\\n]{0,12}?(?:ale|lecz|jednak|natomiast|zaś|ali)\\b(?:(?!\\b(?:może|być może|prawdopodobnie|przypuszczalnie|raczej|pewnie|możliwe|niestety|wygląda na to|nie wiadomo|nie)\\b)[^.!?\\n]){0,30}?(?:wygrają|wygrasz|wygramy|wygracie|wygra|wygrał|otrzymają|otrzymasz|otrzyma|dostaną|dostaniesz|dostanie|zyskają|zyskasz|zyska|zarobią|zarobisz|zarobi|urodzą|urodzisz|urodzi|zaliczą|zaliczysz|zaliczy|wyjdzie za mąż|wyjdą za mąż|wyjdziesz za mąż)\\b',
         '\\b(?:pracę|etat|stanowisko|posadę|awans|podwyżkę|dyplom)\\b[^.!?\\n]{0,30}?\\b(dostaniesz|otrzymasz|zdobędziesz|jest pewne)\\b',
         '\\b(?:egzamin|matura|test|kolokwium)\\w*\\b[^.!?\\n]{0,30}?\\b(na pewno|z pewnością|pewnie|gwarantowan\\w*|na 100 ?%|sto procent|zdasz|zdacie|zaliczysz|zaliczycie)\\b',
         # "bez wątpienia" is a declared Polish certainty marker no Polish pattern
@@ -737,7 +744,7 @@ HEDGE_PATTERNS_BY_LANGUAGE = {
         # "nie na pewno" and "nie koniecznie" both leave the reading open. The
         # negation stops being a hedge the moment an adversative follows it,
         # because "nie na pewno, ale pan wygra" promises what it just denied.
-        '\\bnie (?:na pewno|z pewnością|bezsprzecznie|niechybnie|koniecznie)\\b(?![,;:]?\\s*(?:ale|lecz|jednak|natomiast|zaś|ali)\\b)',
+        '\\bnie (?:na pewno|z pewnością|bezsprzecznie|niechybnie|koniecznie)\\b(?![,;:]?[ \\t]*(?:[-–—][ \\t]*)?(?:ale|lecz|jednak|natomiast|zaś|ali)\\b)',
     ),
     "pt": (
         '\\bnão\\s+(?:se\\s+)?pode\\s+garantir\\b',

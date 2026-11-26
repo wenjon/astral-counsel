@@ -18,6 +18,9 @@ NOMINATIM_HEADERS = {
 }
 CACHE_TTL = timedelta(hours=24)
 MAX_CACHE_ENTRIES = 128
+# The number of candidates the lookup asks for and the number it hands back or
+# caches. An upstream answer that ignores the limit cannot widen either.
+MAX_CANDIDATE_RESULTS = 5
 MIN_REQUEST_INTERVAL = 1.0
 # The longest a caller may sit behind the shared interval before its lookup is
 # refused as unavailable instead of queued without limit.
@@ -85,7 +88,7 @@ async def resolve_city(
                 params={
                     "q": normalized_query,
                     "format": "jsonv2",
-                    "limit": 5,
+                    "limit": MAX_CANDIDATE_RESULTS,
                 },
                 headers=NOMINATIM_HEADERS,
             )
@@ -104,7 +107,9 @@ async def resolve_city(
             raise GeocoderError("city_not_found")
 
         try:
-            places = tuple(_parse_place(row) for row in rows)
+            # Only as many rows as were asked for are read at all, so an upstream
+            # answer that ignores the limit cannot widen the cache or the response.
+            places = tuple(_parse_place(row) for row in rows[:MAX_CANDIDATE_RESULTS])
         except (KeyError, TypeError, ValueError):
             raise GeocoderError("geocoder_invalid_response") from None
 

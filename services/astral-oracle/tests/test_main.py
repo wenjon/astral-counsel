@@ -51,6 +51,17 @@ def chart_payload():
     }
 
 
+
+def chart_request_payload():
+    return {
+        "mode": "full",
+        "birth_date": "1990-05-04",
+        "birth_time": "14:30",
+        "latitude": 52.52,
+        "longitude": 13.405,
+        "timezone": "Europe/Berlin",
+    }
+
 def chart_result():
     return ChartResult(
         precision="exact",
@@ -1671,3 +1682,64 @@ def test_a_report_may_list_practices_up_to_the_allowed_count(client, model_clien
     assert response.status_code == 200
     assert len(response.json()["lucky_practices"]) == MAX_REPORT_LIST_ITEMS
     assert len(model_client.reading_calls) == 1
+
+
+def test_a_timezone_longer_than_a_time_zone_name_is_refused(
+    client, model_client, monkeypatch
+):
+    # A birth timezone is an IANA name. A string far longer than the longest one
+    # in use is a client filling the request, and it is refused before anything
+    # tries to look it up.
+    looked_up = []
+
+    def fake_compute_chart(request):
+        looked_up.append(request)
+        return chart_result()
+
+    monkeypatch.setattr(main_module, "compute_chart", fake_compute_chart)
+    response = client.post(
+        "/chart",
+        json={**chart_request_payload(), "timezone": "E" * 260},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "invalid_request"
+    assert looked_up == []
+    assert model_client.chat_calls == []
+    assert model_client.reading_calls == []
+
+
+def test_a_chart_whose_facts_do_not_fit_the_service_is_refused(client, model_client):
+    # Chart facts come from this service, so their lists have a shape. A client
+    # that hands back five thousand aspects is handing back something the service
+    # never produced, and each one would go into the next model prompt.
+    aspects = [
+        {"left": "Sun", "right": "Moon", "type": "conjunction", "orb": 1.0}
+        for _ in range(5000)
+    ]
+    for label, value in (
+        ("houses", [1.0] * 5000),
+        ("aspects", aspects),
+        ("placements", {f"Body {index}": {"longitude": 1.0, "sign": "Aries", "degree_in_sign": 1.0} for index in range(40)}),
+    ):
+        response = client.post(
+            "/chat",
+            json={
+                "chart": {**chart_payload(), label: value},
+                "history": [],
+                "messages": [{"role": "user", "content": "hello"}],
+            },
+        )
+
+        assert response.status_code == 422, label
+        assert response.json()["code"] == "invalid_request", label
+
+    assert model_client.chat_calls == []
+
+
+def test_chart_facts_this_service_produced_still_pass(client):
+    response = client.post("/chart", json=chart_request_payload())
+
+    assert response.status_code == 200
+    assert len(response.json()["aspects"]) <= 64
+    assert len(response.json()["houses"]) <= 12

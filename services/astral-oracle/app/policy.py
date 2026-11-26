@@ -425,6 +425,45 @@ _QUESTION_WORDS_BY_LANGUAGE = {
     "ko": ("언제", "왜", "어디", "누구", "무엇", "뭐", "얼마", "어떻게"),
     "th": ("เมื่อไร", "ทำไม", "ที่ไหน", "อะไร", "อย่างไร", "ใคร", "เท่าไร"),
 }
+# The same letters inside a word that means “always” or “whatever” ask
+# nothing: いつでも is “always”, 何回でも is “no matter how many times”,
+# 무엇이든 is “whatever”. Those forms are read out of the sentence first, so
+# only a word that actually asks can suppress a confirmation tag.
+_INDEFINITE_FORMS_BY_LANGUAGE = {
+    "ja": (
+        "いつでも", "いつも", "いつか", "何時でも", "何回でも",
+        "何度でも", "何もでも", "何があっても", "何でも", "何か",
+        "何も", "何が", "いくらでも", "いくつでも", "だれでも",
+        "どこでも",
+    ),
+    "ko": (
+        "언제나", "언제든지", "언제든", "무엇이든", "무엇든",
+        "먇든", "얼마든지", "어떻게든", "누구든", "어디든",
+        "항상", "늘",
+    ),
+    "th": (
+        "เมื่อรีงก่าง", "อะภีก่าง",
+        "ครัต่าง", "ที่ไดยก่าง",
+        "เท่าางก่าง", "อย่างรายก่าง",
+    ),
+}
+def _asks_about_a_circumstance(sentence: str, languages) -> bool:
+    """True when the sentence carries a word that asks when, where or what."""
+    for language in languages:
+        stems = _QUESTION_WORDS_BY_LANGUAGE.get(language)
+        if not stems:
+            continue
+        asked = sentence
+        forms = sorted(
+            _INDEFINITE_FORMS_BY_LANGUAGE.get(language, ()), key=len, reverse=True
+        )
+        for form in forms:
+            asked = asked.replace(form, " ")
+        if any(stem in asked for stem in stems):
+            return True
+    return False
+
+
 # A confirmation tag can only sit in the piece of sentence that follows the last
 # separator.
 _CONFIRMATION_TAIL_SPLIT = re.compile(r"[,，;؛:：—–]")
@@ -1312,11 +1351,18 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
         # An adversative is the other reason to read the sentence whole: "Nie na
         # pewno, ale pan wygra proces." denies the adverb in one clause and
         # promises the outcome in the next, and only the sentence shows both.
-        if len(units) > 1 and (
-            states_certainty or any(pattern.search(sentence) for pattern in _REVERSAL_PATTERNS)
-        ):
-            units.append(sentence)
+        # On an adversative alone the whole-sentence reading is only for a
+        # match that crosses the connective: "… mais les gains, sûrs ou non, …"
+        # is a hedge inside a clause the comma already separated.
+        spans_required = False
+        if len(units) > 1:
+            if states_certainty:
+                units.append(sentence)
+            elif any(pattern.search(sentence) for pattern in _REVERSAL_PATTERNS):
+                units.append(sentence)
+                spans_required = True
         for clause in units:
+            whole_sentence_only = clause is sentence and spans_required
             hedged = _clause_hedge_spans(clause, language_hedges)
             reversals = [
                 (match.start(), match.end())
@@ -1326,6 +1372,13 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
             for pattern in claim_patterns:
                 for match in pattern.finditer(clause):
                     if gated:
+                        continue
+                    if whole_sentence_only and not any(
+                        match.start() <= start and match.end() >= end
+                        for start, end in reversals
+                    ):
+                        # The match lies on one side of the connective, so
+                        # the comma is the boundary the sentence really has.
                         continue
                     if _reflective_masking(clause, match):
                         continue
@@ -1383,10 +1436,11 @@ def _asks_for_confirmation(sentence: str, languages) -> bool:
         run_on_tags = _RUN_ON_CONFIRMATION_TAGS_BY_LANGUAGE.get(language, ())
         if not run_on_tags:
             continue
-        if any(word in sentence for word in _QUESTION_WORDS_BY_LANGUAGE.get(language, ())):
+        if _asks_about_a_circumstance(sentence, (language,)):
             # A sentence that asks when, where or why is asking about a
             # circumstance, not for agreement with a promise, so its run-on
-            # ending is not read as a confirmation tag.
+            # ending is not read as a confirmation tag. Indefinite wording
+            # ("언제나", "何回でも") carries the same letters without asking anything.
             continue
         folded = sentence.strip().strip(_TAG_MARK_STRIP).strip().casefold()
         if any(folded.endswith(tag) for tag in run_on_tags):

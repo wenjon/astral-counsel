@@ -294,3 +294,44 @@ async def test_a_gazetteer_label_this_service_publishes_is_left_alone():
         "Austin, Texas, USA",
         "Austin, Minnesota, USA",
     ]
+
+
+@pytest.mark.asyncio
+async def test_an_upstream_answer_with_more_rows_than_asked_is_cut_to_the_asked_count():
+    # The lookup asks for five candidates. An upstream answer that ignores the
+    # limit cannot widen the cache or the response the caller gets.
+    rows = [
+        {
+            "display_name": f"Somewhere {index}, Testland",
+            "lat": "30.2672",
+            "lon": "-97.7431",
+        }
+        for index in range(300)
+    ]
+    client = FakeClient([FakeResponse(rows)])
+
+    places = await resolve_city("Somewhere test", client=client)
+
+    assert len(places) == geocoder.MAX_CANDIDATE_RESULTS
+    assert places[0].display_name == "Somewhere 0, Testland"
+    assert client.calls[0]["params"]["limit"] == geocoder.MAX_CANDIDATE_RESULTS
+
+
+@pytest.mark.asyncio
+async def test_the_cached_answer_is_the_cut_down_list_too():
+    rows = [
+        {
+            "display_name": f"Another Place {index}, Testland",
+            "lat": "30.2672",
+            "lon": "-97.7431",
+        }
+        for index in range(60)
+    ]
+    client = FakeClient([FakeResponse(rows), FakeResponse(rows)])
+
+    first = await resolve_city("Another test", client=client)
+    second = await resolve_city("Another test", client=client)
+
+    assert len(first) == geocoder.MAX_CANDIDATE_RESULTS
+    assert len(second) == geocoder.MAX_CANDIDATE_RESULTS
+    assert len(client.calls) == 1
