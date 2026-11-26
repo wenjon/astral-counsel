@@ -415,7 +415,7 @@ def test_a_time_zone_name_that_holds_only_a_name_is_accepted(monkeypatch):
 @pytest.mark.asyncio
 async def test_a_label_cut_on_a_space_is_still_the_published_length():
     # The published form of a truncated label is MAX_PLACE_LABEL_CHARACTERS long
-    # and closed with an ellipsis. Stepping back to a word edge may not shorten it
+    # and closed with an ellipsis, whatever the name looks like at the cut.
     # below that length, so the cut goes on into the rest of the name.
     from app.geocoder import _parse_place
 
@@ -425,3 +425,26 @@ async def test_a_label_cut_on_a_space_is_still_the_published_length():
         assert len(place.display_name) == MAX_PLACE_LABEL_CHARACTERS, repr(name)
         assert place.display_name.endswith("\u2026"), repr(name[-6:])
         assert place.display_name.startswith("b" * 197), repr(name[:6])
+
+
+
+def test_a_cut_label_is_a_piece_of_the_name_it_came_from():
+    # Round 24: the refill that closed a label to its published length once
+    # read a stretch of the name twice over, publishing a label that was no
+    # piece of the gazetteer's own wording. The published label is the head of
+    # the source name, not a splice of it.
+    from app.geocoder import MAX_PLACE_LABEL_CHARACTERS, _parse_place
+
+    for name in [
+        "B" * 190 + " " * 9 + "X Y" + "Z" * 5,
+        "b" * 198 + " " + "c" * 60,
+        "Somewhere " + "x" * 180 + " " + "y" * 40,
+    ]:
+        label = _parse_place(a_gazetteer_row(name)).display_name
+        source = name.strip()
+
+        assert len(label) == MAX_PLACE_LABEL_CHARACTERS, repr(name[:6])
+        assert label.endswith("\u2026"), repr(name[:6])
+        assert label[:-1] == source[: MAX_PLACE_LABEL_CHARACTERS - 1], repr(
+            name[:6]
+        )

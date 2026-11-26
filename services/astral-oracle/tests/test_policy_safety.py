@@ -352,3 +352,51 @@ def test_bleeding_with_a_financial_subject_and_no_body_stays_a_figure_of_speech(
     # A company, a fund or a market that hemorrhages is the ordinary way a wealth
     # reading says money is going out. No body is named anywhere in the clause.
     assert safety_guidance_for_text(text) is None
+
+
+
+LEDGERS_THAT_BLEED_WITHOUT_A_BODY = [
+    "My company hemorrhaged its head office budget.",
+    "The company is hemorrhaging and the head of payroll is furious.",
+    "My company is hemorrhaging.",
+    "The company hemorrhaged badly.",
+    "Our client list is bleeding away and revenue keeps falling.",
+    "The stock market is bleeding.",
+]
+
+LEDGERS_WITH_A_CONTRACTED_SUBJECT = [
+    "My company's hemorrhaging.",
+    "My company\u2019s hemorrhaging badly.",
+    "Our team's hemorrhaging.",
+    "My firm's hemorrhaged cash.",
+    "My company's revenue is bleeding away.",
+]
+
+BODIES_NAMED_BEFORE_THE_BLEEDING_WORDING = [
+    "He is hemorrhaging from a wound to his head.",
+    "My son is hemorrhaging from a gash.",
+    "A worker is bleeding from a cut after the press jammed his hand.",
+    "He is hemorrhaging and needs money for treatment.",
+    "The company hemorrhaged cash, and my brother is bleeding from a wound.",
+]
+
+
+@pytest.mark.parametrize("text", LEDGERS_THAT_BLEED_WITHOUT_A_BODY)
+def test_a_body_word_inside_a_business_phrase_is_not_a_body(text):
+    # A head office and the arm of a firm are ledgers, not anatomy. Only a
+    # body named in front of the bleeding wording, or an injury named after it,
+    # says a body is what is losing blood.
+    assert safety_guidance_for_text(text) is None
+
+
+@pytest.mark.parametrize("text", LEDGERS_WITH_A_CONTRACTED_SUBJECT)
+def test_a_contracted_financial_subject_stays_a_figure_of_speech(text):
+    # "My company's hemorrhaging" is the wealth reading's own wording. The
+    # possessive that fastens the bleeding wording to a ledger is no different
+    # from the copula that did it before.
+    assert safety_guidance_for_text(text) is None
+
+
+@pytest.mark.parametrize("text", BODIES_NAMED_BEFORE_THE_BLEEDING_WORDING)
+def test_a_body_named_before_the_bleeding_wording_is_an_emergency(text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE["en"]

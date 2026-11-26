@@ -3,7 +3,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import swisseph as swe
 
-from app.chart_terms import MAX_ASPECT_ORB
+from app.chart_terms import MAJOR_ASPECT_ANGLES, MAX_ASPECT_ORB
 from app.policy import is_valid_timezone_name
 from app.schemas import ChartRequest, ChartResult, Placement
 
@@ -36,13 +36,17 @@ PLANETS = {
     "Pluto": swe.PLUTO,
 }
 
-MAJOR_ASPECTS = [
-    (0, "conjunction"),
-    (60, "sextile"),
-    (90, "square"),
-    (120, "trine"),
-    (180, "opposition"),
-]
+# One table says which angles the chart measures aspects at, and the schema
+# reads the same table, so the two cannot drift apart.
+MAJOR_ASPECTS = [(angle, name) for name, angle in MAJOR_ASPECT_ANGLES.items()]
+
+
+def _wheel_degree(value: float) -> float:
+    """A degree on the wheel, never a full turn past its start."""
+    # A cusp a hair below zero comes out of the modulo as 360.0, which is the
+    # same place on the wheel as 0.0 and is not a degree this service publishes.
+    degree = float(value) % 360
+    return 0.0 if degree >= 360 else degree
 
 
 class ChartError(Exception):
@@ -52,7 +56,7 @@ class ChartError(Exception):
 
 
 def _placement(longitude: float) -> Placement:
-    normalized = round(longitude, 3) % 360
+    normalized = _wheel_degree(round(longitude, 3))
     sign_index = int(normalized // 30)
     return Placement(
         longitude=normalized,
@@ -124,7 +128,7 @@ def compute_chart(request: ChartRequest) -> ChartResult:
         precision="exact",
         placements=placements,
         rising=_placement(ascmc[0]),
-        houses=[float(cusp) % 360 for cusp in cusps],
+        houses=[_wheel_degree(cusp) for cusp in cusps],
         aspects=_major_aspects(placements),
     )
 

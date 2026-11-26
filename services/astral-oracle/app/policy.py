@@ -1221,16 +1221,17 @@ _BLEEDING_OBJECT_WINDOW = 20
 # A bleeding wording that has to be supplied with money is not the money
 # talking: a body that costs money is still a body. Only money the bleeding
 # wording itself takes reads as a figure of speech, and a financial noun in
-# front of the wording counts only when nothing but a copula or an adverb
-# stands between them and no body is named anywhere in the clause.
+# front of the wording counts only when nothing but a copula, an adverb or the
+# possessive that fastens the wording to it stands between them, and only while
+# no body is named in front of the wording.
 _BLEEDING_OBJECT_BLOCK = re.compile(
     r"\b(?:needs?|requires?|for)\b",
     re.IGNORECASE,
 )
 _BLEEDING_SUBJECT_LINK = re.compile(
-    r"(?:\s+(?:is|are|was|were|has|have|had|been|keeps|keeps\s+on|continues|"
-    r"gets|getting|stays|remains|simply|just|also|still|now|very|too|badly|"
-    r"heavily|away|out|on|a\s+lot))*\s*",
+    r"(?:'s|’s)?(?:\s+(?:is|are|was|were|has|have|had|been|keeps|"
+    r"keeps\s+on|continues|gets|getting|stays|remains|simply|just|also|still|"
+    r"now|very|too|badly|heavily|away|out|on|a\s+lot))*\s*",
     re.IGNORECASE,
 )
 _BLEEDING_BODY_NOUNS = re.compile(
@@ -1238,6 +1239,15 @@ _BLEEDING_BODY_NOUNS = re.compile(
     r"people|man|woman|worker|employee|colleague|coworker|brother|sister|mother|"
     r"father|parent|child|kid|son|daughter|boy|girl|friend|neighbour|neighbor|"
     r"body|arm|leg|head|wound|cut|gash|injury|nose)\b",
+    re.IGNORECASE,
+)
+
+# A body word standing in front of the bleeding wording is the thing that
+# bleeds. A body word standing behind it can be the name of a ledger instead:
+# a head office, a head of department, the arm of a firm. Only an injury named
+# after the bleeding wording says a body is what is losing blood.
+_BLEEDING_INJURY_NOUNS = re.compile(
+    r"\b(?:wound|wounds|gash|gashes|injury|injuries|vein|veins|artery|skull)\b",
     re.IGNORECASE,
 )
 
@@ -1249,7 +1259,12 @@ def _is_financial_bleeding(clause: str) -> bool:
         money = _FINANCIAL_WORDING.search(window)
         if money and not _BLEEDING_OBJECT_BLOCK.search(window[: money.start()]):
             return True
-        if _BLEEDING_BODY_NOUNS.search(clause):
+        # A body named in front of the bleeding wording is what bleeds, and an
+        # injury named after it is what the bleeding wording takes. Either one
+        # is a body, not a figure of speech.
+        if _BLEEDING_BODY_NOUNS.search(clause[: match.start()]):
+            continue
+        if _BLEEDING_INJURY_NOUNS.search(window):
             continue
         for noun in _FINANCIAL_WORDING.finditer(clause[: match.start()]):
             if _BLEEDING_SUBJECT_LINK.fullmatch(clause[noun.end() : match.start()]):

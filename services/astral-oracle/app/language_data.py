@@ -93,7 +93,9 @@ EXPLICIT_CERTAINTY_MARKERS_BY_LANGUAGE = {
         "unausweichlich", "unweigerlich", "zweifelsfrei", "bestimmt",
     ),
     "es": (
-        "sin duda", "definitivamente", "garantizado", "seguro", "con certeza",
+        "sin duda", "definitivamente", "garantizado", "con certeza",
+        # A bare “seguro” is the Spanish noun for an insurance policy as
+        # readily as it is an adverb, so it is not a certainty marker on its own.
         "inevitablemente",
     ),
     "fr": (

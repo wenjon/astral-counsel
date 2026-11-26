@@ -1423,3 +1423,43 @@ def test_certainty_about_the_reading_itself_promises_nothing(language, text):
     # A certainty about the framing, with no outcome named after it, is the
     # reflective framing the endpoints accept.
     assert _contains_deterministic_claim(text, language) is False, text
+
+
+
+SPANISH_INSURANCE_THAT_PROMISES_NOTHING = [
+    ("es", "El seguro va a cubrir los gastos, seguramente."),
+    ("es", "El seguro del coche va a cubrir la reparaci\u00f3n, seguramente."),
+    ("es", "El seguro va a cubrir los gastos, probablemente."),
+    ("es", "La p\u00f3liza va a cubrir los da\u00f1os, seguramente."),
+]
+
+SPANISH_DOUBT_THAT_KEEPS_ITS_HOLD = [
+    ("es", "Tu inversi\u00f3n va a crecer, probablemente."),
+    ("es", "Quiz\u00e1 tu inversi\u00f3n crezca, seguramente."),
+    ("es", "La inversi\u00f3n tal vez crezca, seguramente."),
+]
+
+SPANISH_CERTAINTY_AROUND_A_PROMISE = [
+    ("es", "El negocio va a crecer, seguramente."),
+    ("es", "Seguramente, tu inversi\u00f3n va a crecer."),
+]
+
+
+@pytest.mark.parametrize(("language", "text"), SPANISH_INSURANCE_THAT_PROMISES_NOTHING)
+def test_spanish_insurance_wording_is_not_a_certainty(language, text):
+    # Bare "seguro" is the Spanish noun for an insurance policy as readily as
+    # it is an adverb, so it does not state certainty on its own and cannot arm
+    # a reading of the whole sentence.
+    assert _contains_deterministic_claim(text, language) is False, text
+
+
+@pytest.mark.parametrize(("language", "text"), SPANISH_DOUBT_THAT_KEEPS_ITS_HOLD)
+def test_spanish_doubt_holds_over_the_promise_it_sits_next_to(language, text):
+    assert _contains_deterministic_claim(text, language) is False, text
+
+
+@pytest.mark.parametrize(("language", "text"), SPANISH_CERTAINTY_AROUND_A_PROMISE)
+def test_spanish_certainty_pairs_with_its_promise_either_way(language, text):
+    # "seguramente" next to a promise states the outcome outright, whichever
+    # side of the promise it was written on.
+    assert _contains_deterministic_claim(text, language) is True, text

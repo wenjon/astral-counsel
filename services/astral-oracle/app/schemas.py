@@ -11,7 +11,13 @@ from pydantic import (
 )
 from typing_extensions import TypedDict
 
-from app.chart_terms import BODY_NAMES, MAJOR_ASPECT_NAMES, MAX_ASPECT_ORB, ZODIAC_SIGNS
+from app.chart_terms import (
+    BODY_NAMES,
+    MAJOR_ASPECT_ANGLES,
+    MAJOR_ASPECT_NAMES,
+    MAX_ASPECT_ORB,
+    ZODIAC_SIGNS,
+)
 from app.policy import (
     MAX_PLACE_LABEL_CHARACTERS,
     MAX_REPORT_LIST_ITEMS,
@@ -191,6 +197,29 @@ class ChartResult(BaseModel):
                 raise ValueError("aspect right must be a known body name")
             if aspect["type"] not in MAJOR_ASPECT_NAMES:
                 raise ValueError("aspect type must be a supported major aspect")
+            if aspect["left"] == aspect["right"]:
+                raise ValueError("an aspect joins two different bodies")
+            if (
+                aspect["left"] not in self.placements
+                or aspect["right"] not in self.placements
+            ):
+                raise ValueError(
+                    "an aspect must join bodies this chart placed"
+                )
+            # The angle between the two bodies is what the chart measured,
+            # and the orb is how far off the aspect's own angle it found it.
+            # An aspect that does not match the two longitudes it names is a
+            # relation nobody computed.
+            raw_delta = abs(
+                self.placements[aspect["left"]].longitude
+                - self.placements[aspect["right"]].longitude
+            )
+            angle = min(raw_delta % 360, 360 - raw_delta % 360)
+            target = MAJOR_ASPECT_ANGLES[aspect["type"]]
+            if abs((angle - target) - aspect["orb"]) > 0.01:
+                raise ValueError(
+                    "aspect type and orb must agree with the bodies it joins"
+                )
         return self
 
 

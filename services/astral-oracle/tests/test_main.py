@@ -2134,7 +2134,17 @@ def test_chart_facts_that_agree_with_the_wheel_are_accepted(client, model_client
                 "longitude": 194.9,
                 "sign": "Libra",
                 "degree_in_sign": 14.9,
-            }
+            },
+            "Moon": {
+                "longitude": 196.9,
+                "sign": "Libra",
+                "degree_in_sign": 16.9,
+            },
+            "Venus": {
+                "longitude": 282.9,
+                "sign": "Capricorn",
+                "degree_in_sign": 12.9,
+            },
         },
         "houses": [12.5, 44.5, 194.9],
         "aspects": [
@@ -2177,3 +2187,77 @@ def test_a_birth_time_written_with_an_offset_of_its_own_is_refused(client, value
 
     assert response.status_code == 422, value
     assert response.json()["code"] == "invalid_request", value
+
+
+
+ARIES_PLACEMENTS = {
+    "Sun": {"longitude": 0.0, "sign": "Aries", "degree_in_sign": 0.0},
+    "Moon": {"longitude": 3.0, "sign": "Aries", "degree_in_sign": 3.0},
+}
+
+CANCER_PLACEMENTS = {
+    "Sun": {"longitude": 10.0, "sign": "Aries", "degree_in_sign": 10.0},
+    "Moon": {"longitude": 98.0, "sign": "Cancer", "degree_in_sign": 8.0},
+}
+
+ASPECTS_NO_CHART_MEASURED = [
+    ("an aspect joining a body with itself", ARIES_PLACEMENTS, [
+        {"left": "Sun", "right": "Sun", "type": "conjunction", "orb": 0.0},
+    ]),
+    ("an aspect joining a body the chart never placed", {
+        "Sun": {"longitude": 10.0, "sign": "Aries", "degree_in_sign": 10.0}
+    }, [
+        {"left": "Sun", "right": "Moon", "type": "conjunction", "orb": 0.0},
+    ]),
+    ("a relation two bodies three degrees apart do not form", ARIES_PLACEMENTS, [
+        {"left": "Sun", "right": "Moon", "type": "opposition", "orb": 0.0},
+    ]),
+    ("an orb written on the wrong side of the aspect", CANCER_PLACEMENTS, [
+        {"left": "Sun", "right": "Moon", "type": "square", "orb": 2.0},
+    ]),
+]
+
+
+@pytest.mark.parametrize(
+    ("caption", "placements", "aspects"), ASPECTS_NO_CHART_MEASURED
+)
+def test_an_aspect_the_wheel_does_not_support_is_refused(
+    client, model_client, caption, placements, aspects
+):
+    # A reported aspect is a measurement this service made: the two bodies it
+    # names have to be bodies the chart placed, and the aspect and its orb have
+    # to be what the distance between their longitudes really measured.
+    response = client.post(
+        "/chat",
+        json={
+            "chart": {
+                **chart_payload(),
+                "placements": placements,
+                "houses": [],
+                "aspects": aspects,
+            },
+            "history": [],
+            "messages": [{"role": "user", "content": "What changes this month?"}],
+        },
+    )
+
+    assert response.status_code == 422, caption
+    assert response.json()["code"] == "invalid_request", caption
+    assert model_client.chat_calls == [], caption
+
+
+def test_a_house_cusp_written_as_a_full_turn_is_refused(client, model_client):
+    # A cusp of 360.0 is the same place on the wheel as 0.0, and this service
+    # publishes degrees it measured, not a turn past the start.
+    response = client.post(
+        "/chat",
+        json={
+            "chart": {**chart_payload(), "houses": [360.0]},
+            "history": [],
+            "messages": [{"role": "user", "content": "What changes this month?"}],
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "invalid_request"
+    assert model_client.chat_calls == []

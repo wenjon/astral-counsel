@@ -3,8 +3,9 @@ from datetime import date, time
 import pytest
 from pydantic import ValidationError
 
+from app import chart as chart_module
 from app.chart import ChartError, compute_chart
-from app.schemas import ChartRequest
+from app.schemas import ChartRequest, ChartResult
 
 
 PLANET_NAMES = {
@@ -267,3 +268,39 @@ def test_a_zone_name_with_a_sign_in_it_is_a_real_zone():
     )
 
     assert result.placements
+
+
+
+def test_a_cusp_a_hair_below_zero_is_a_degree_not_a_full_turn(monkeypatch):
+    # Round 24: the wheel can hand back a cusp a hair below zero, and the
+    # modulo that brings it onto the wheel returns a full 360.0 for it. That is
+    # the same place as 0.0, and 360.0 is not a degree this service publishes.
+    def stub(julian_day, latitude, longitude, house_system):
+        cusps = [-1e-15] + [12.0 + index for index in range(11)]
+        return cusps, [15.0, 20.0]
+
+    monkeypatch.setattr(chart_module.swe, "houses_ex", stub)
+    result = compute_chart(
+        ChartRequest(
+            mode="full",
+            birth_date=date(1990, 5, 14),
+            birth_time=time(14, 30),
+            latitude=48.85,
+            longitude=2.35,
+            timezone="Europe/Paris",
+        )
+    )
+
+    assert result.houses[0] == 0.0
+    assert all(0.0 <= cusp < 360.0 for cusp in result.houses)
+
+
+def test_a_house_cusp_written_as_a_full_turn_is_not_a_chart():
+    with pytest.raises(ValidationError):
+        ChartResult(
+            precision="exact",
+            placements={},
+            rising=None,
+            houses=[360.0],
+            aspects=[],
+        )
