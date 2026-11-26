@@ -1,3 +1,4 @@
+import asyncio
 import traceback
 from datetime import timedelta
 
@@ -6,7 +7,7 @@ import pytest
 
 import app.geocoder as geocoder
 from app.geocoder import GeocoderError, resolve_city
-from app.policy import MAX_PLACE_LABEL_CHARACTERS
+from app.policy import MAX_PLACE_LABEL_CHARACTERS, MAX_TIMEZONE_NAME_CHARACTERS
 
 
 class FakeResponse:
@@ -335,3 +336,39 @@ async def test_the_cached_answer_is_the_cut_down_list_too():
     assert len(first) == geocoder.MAX_CANDIDATE_RESULTS
     assert len(second) == geocoder.MAX_CANDIDATE_RESULTS
     assert len(client.calls) == 1
+
+
+# A time zone this service cannot name is not a place it can chart: the lookup
+# is refused where the zone is produced, before the answer schema is built and
+# before anything is cached.
+def test_a_time_zone_name_longer_than_the_service_can_name_is_refused(monkeypatch):
+    monkeypatch.setattr(geocoder, "_timezone_at", lambda lat, lng: "Z" * 300)
+    client = FakeClient([FakeResponse(austin_rows())])
+
+    with pytest.raises(GeocoderError) as caught:
+        asyncio.run(resolve_city("Austin", client=client))
+
+    assert caught.value.code == "geocoder_invalid_response"
+
+
+def test_a_refused_time_zone_leaves_nothing_cached(monkeypatch):
+    monkeypatch.setattr(geocoder, "_timezone_at", lambda lat, lng: "Z" * 300)
+    first = FakeClient([FakeResponse(austin_rows())])
+    with pytest.raises(GeocoderError):
+        asyncio.run(resolve_city("Austin", client=first))
+
+    monkeypatch.setattr(geocoder, "_timezone_at", lambda lat, lng: "America/Chicago")
+    second = FakeClient([FakeResponse(austin_rows())])
+    places = asyncio.run(resolve_city("Austin", client=second))
+
+    assert len(second.calls) == 1
+    assert places[0].timezone == "America/Chicago"
+
+
+def test_a_time_zone_name_at_the_bound_is_kept(monkeypatch):
+    monkeypatch.setattr(geocoder, "_timezone_at", lambda lat, lng: "Z" * MAX_TIMEZONE_NAME_CHARACTERS)
+    client = FakeClient([FakeResponse(austin_rows())])
+
+    places = asyncio.run(resolve_city("Austin", client=client))
+
+    assert places[0].timezone == "Z" * MAX_TIMEZONE_NAME_CHARACTERS

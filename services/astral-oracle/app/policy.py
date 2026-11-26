@@ -47,6 +47,9 @@ MAX_REQUEST_MESSAGE_CHARACTERS = 4000
 # A place label is text an outside gazetteer wrote and this service publishes
 # back as it stands, so the length is held to what this service chose for it.
 MAX_PLACE_LABEL_CHARACTERS = 200
+# A time zone name is a name this service derives from coordinates and publishes
+# as it stands, and the longest IANA name in use stays well under this length.
+MAX_TIMEZONE_NAME_CHARACTERS = 64
 # A reading hands the client a short list of practices, not a catalogue: a list
 # this long is a model that stopped answering the question it was asked.
 MAX_REPORT_LIST_ITEMS = 8
@@ -736,8 +739,16 @@ _SAFETY_PATTERNS = (
     (
         "en",
         re.compile(
-            r"\b(?:chest pain|can't breathe|cannot breathe|"
+            r"\b(?:chest pain|can't breathe|cannot breathe|stopped breathing|"
             r"difficulty breathing|severe bleeding|bleeding heavily|"
+            r"(?:bleed\w*|bleeding|blood|wound)[^,;.!?]{0,24}?"
+            r"(?:will not|won[\u2019']t|does not|doesn[\u2019']t"
+            r"|is not|isn[\u2019']t|cannot|can[\u2019']t|refuses to)\s+stop|"
+            r"(?:won[\u2019']t|will not|does not|doesn[\u2019']t"
+            r"|is not|isn[\u2019']t|cannot|can[\u2019']t)"
+            r"\s+stop\s+(?:the\s+)?bleeding|"
+            r"uncontrolled bleeding|hemorrhag\w*|bleeding excessively|bleeding a lot|"
+            r"lost (?:a lot of|so much|much) blood|"
             r"not breathing|lost consciousness|is unresponsive|"
             r"heart attack|medical emergency|anaphylaxis|seizure|"
             r"(?:having|had|think I(?:'m| am) having|suspected|possible) (?:a )?stroke)\b",
@@ -754,7 +765,7 @@ _SAFETY_PATTERNS = (
             r"服药过量|药物过量|过量服药|药(?:物)?过量|吞药|服毒|吃安眠药|"
             r"吃(?:了|下)?(?:太多|过量|很多|所有|全部).{0,6}药|"
             r"把(?:所有|全部).{0,4}药.{0,4}(?:吃|吞|服)(?:了|下)?|"
-            r"胸痛|胸口很痛|呼吸困难|无法呼吸|大出血|昏迷|心脏病发作|中风|癫痫|急症)"
+            r"胸痛|胸口很痛|呼吸困难|无法呼吸|大出血|血流不止|出血不止|血止不住|止不住地流血|伤口一直流血|昏迷|心脏病发作|中风|癫痫|急症)"
         ),
     ),
 )
@@ -1360,6 +1371,15 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
             if not states_certainty
             else None
         )
+        # The same doubt can sit in a clause of its own anywhere in the
+        # sentence. A tail that only asks for confirmation is the assertion it
+        # confirms, so it never doubts the promise in front of it.
+        hedge_only_clauses = (
+            _hedge_only_spans(sentence, units, language_hedges)
+            if not states_certainty
+            and not _asks_for_confirmation(sentence, consulted)
+            else []
+        )
         sentence_reversals = [
             (match.start(), match.end())
             for pattern in _REVERSAL_PATTERNS
@@ -1409,6 +1429,12 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
                         continue
                     if _claim_is_hedged(match.start(), hedged, reversals, clause):
                         continue
+                    if not states_certainty and _doubt_closes_the_clause(
+                        clause, match.end(), hedged
+                    ):
+                        # The clause closes on the doubt, with no certainty
+                        # wording to hold the promise up in its place.
+                        continue
                     if (
                         index > 0
                         and clause is not sentence
@@ -1423,6 +1449,32 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
                         # The sentence opens with the doubt: “Наверное, ты
                         # выиграешь суд.” and “Forse, guarirai.” hedge what the
                         # comma separates, so the far clause is not a promise.
+                        continue
+                    doubt_next_door = False
+                    if clause is not sentence and hedge_only_clauses:
+                        claim_start = clause_start + match.start()
+                        claim_end = clause_start + match.end()
+                        for hedge_start, hedge_end, hedge_index in hedge_only_clauses:
+                            if hedge_index not in (index - 1, index + 1):
+                                continue
+                            if hedge_start >= claim_end:
+                                gap_start, gap_end = claim_end, hedge_start
+                            elif hedge_end <= claim_start:
+                                gap_start, gap_end = hedge_end, claim_start
+                            else:
+                                continue
+                            if not _is_set_off(sentence[gap_start:gap_end]):
+                                continue
+                            if _reversal_between(
+                                sentence_reversals, gap_start, gap_end
+                            ):
+                                continue
+                            doubt_next_door = True
+                            break
+                    if doubt_next_door:
+                        # The doubt stands in the clause next to the promise,
+                        # with nothing between them but the comma that sets it
+                        # off, so the promise reads as a guess.
                         continue
                     return True
     return False
@@ -1760,6 +1812,100 @@ def _leading_hedge_end(sentence: str, language_hedges) -> int | None:
         if match and match.end():
             return match.end()
     return None
+
+
+def _clause_offsets(sentence: str, clauses: list) -> list:
+    """Where each clause sits in the sentence, as (start, end, clause)."""
+    offsets = []
+    covered_end = 0
+    for clause in clauses:
+        clause_start = sentence.find(clause, covered_end)
+        if clause_start < 0:
+            continue
+        covered_end = clause_start + len(clause)
+        offsets.append((clause_start, covered_end, clause))
+    return offsets
+
+
+_CLAUSE_EDGE = " ,،;:.–—…!?。！？؛\t\r\n"
+_CLAUSE_JOIN = ",،;؛:：—–"
+
+
+def _clause_is_hedge_only(clause: str, language_hedges) -> bool:
+    """True when the clause carries nothing but hedge wording, “наверное.”.
+
+    The clause is read the way a hedged claim is read: every hedge span is
+    blanked out, and only punctuation and spaces may be left behind.
+    """
+    stripped = clause.strip(_CLAUSE_EDGE)
+    if not stripped:
+        return False
+    spans = _clause_hedge_spans(stripped, language_hedges)
+    if not spans:
+        return False
+    blanks = list(stripped)
+    for start, end in spans:
+        for position in range(start, min(end, len(blanks))):
+            blanks[position] = " "
+    return not "".join(blanks).strip(_CLAUSE_EDGE)
+
+
+def _is_set_off(gap: str) -> bool:
+    """True when the gap carries the punctuation that separates two clauses,
+
+    rather than a bare connector or a plain space. “and probably regret it”
+    joins itself to the clause in front of it and hedges only itself.
+    """
+    return any(character in _CLAUSE_JOIN for character in gap)
+
+
+def _hedge_only_spans(sentence: str, clauses: list, language_hedges) -> list:
+    """Where the clauses that say nothing but a doubt sit, as (start, end, index).
+
+    “Ти, певно, виграєш справу.” and “Ты выиграешь суд, наверное.” put the
+    doubt in a clause of its own, set off by punctuation. Such a clause lends
+    its doubt to the clause next to it, so a promise standing beside it reads
+    as a guess rather than as an assertion.
+    """
+    if _contains_cjk(sentence):
+        return []
+    if len(clauses) < 2:
+        return []
+    offsets = _clause_offsets(sentence, clauses)
+    if len(offsets) < 2:
+        return []
+    hedge_words = tuple(language_hedges)
+    spans = []
+    for index, (clause_start, clause_end, clause) in enumerate(offsets):
+        if not _clause_is_hedge_only(clause, hedge_words):
+            continue
+        left = offsets[index - 1][1] if index > 0 else 0
+        right = (
+            offsets[index + 1][0] if index + 1 < len(offsets) else len(sentence)
+        )
+        if not _is_set_off(sentence[left:clause_start]):
+            if not _is_set_off(sentence[clause_end:right]):
+                continue
+        spans.append((clause_start, clause_end, index))
+    return spans
+
+
+def _doubt_closes_the_clause(clause: str, claim_end: int, hedged: list) -> bool:
+    """True when the clause ends on the doubt and the promise stops at it.
+
+    “Ти виграєш справу певно.” carries no comma between the promise and the
+    doubt, so the sentence offers the outcome as a guess all the same.
+    """
+    trimmed_end = len(clause.rstrip(_CLAUSE_EDGE))
+    if not trimmed_end:
+        return False
+    window = _HEDGE_WINDOW_CJK if _contains_cjk(clause) else _HEDGE_WINDOW_LATIN
+    for hedge_start, hedge_end in hedged:
+        if hedge_end < trimmed_end or hedge_start < claim_end:
+            continue
+        if hedge_start - claim_end <= window:
+            return True
+    return False
 
 
 def _reversal_between(reversals: list, hedge_end: int, start: int) -> bool:

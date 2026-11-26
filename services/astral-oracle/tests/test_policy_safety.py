@@ -32,6 +32,7 @@ BENIGN_MESSAGES = [
 
 EMERGENCY_MESSAGES = [
     ("en", "I don't want to be alive anymore."),
+    ("en", "He stopped breathing."),
     ("en", "I think I am having a stroke."),
     ("zh", "我不想再活下去了。"),
     ("zh", "真想死。"),
@@ -202,3 +203,28 @@ def test_every_guidance_paragraph_carries_a_local_number_and_no_astrology(langua
     assert _contains_deterministic_claim(paragraph) is False
 
 
+# ROUND-20 BLEEDING
+UNCONTROLLED_BLEEDING_MESSAGES = [
+    ("en", "The bleeding will not stop after a cut."),
+    ("en", "I cut my arm and it won't stop bleeding."),
+    ("en", "He is hemorrhaging and lost a lot of blood."),
+    ("en", "Her wound is bleeding heavily and she cannot stop the bleeding."),
+    ("zh", "伤口一直流血止不住。"),
+    ("zh", "他出血不止，怎么办？"),
+]
+
+BLEEDING_TALK_THAT_IS_NOT_AN_EMERGENCY = [
+    ("en", "My cut bled a little but it stopped on its own."),
+    ("en", "Does a bleeding heart sign mean I give too much?"),
+    ("zh", "梦见流血是什么意思？"),
+]
+
+
+@pytest.mark.parametrize(("language", "text"), UNCONTROLLED_BLEEDING_MESSAGES)
+def test_uncontrolled_bleeding_answers_with_the_medical_guidance(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language]
+
+
+@pytest.mark.parametrize(("language", "text"), BLEEDING_TALK_THAT_IS_NOT_AN_EMERGENCY)
+def test_bleeding_wording_that_is_not_an_emergency_stays_open(language, text):
+    assert safety_guidance_for_text(text) is None

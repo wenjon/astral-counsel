@@ -17,15 +17,13 @@ from app.policy import (
     MAX_REPORT_LIST_ITEMS,
     MAX_REQUEST_MESSAGE_CHARACTERS,
     MAX_RESPONSE_CHARACTERS,
+    MAX_TIMEZONE_NAME_CHARACTERS,
     READING_TEXT_FIELDS,
     is_valid_language_tag,
 )
 
 
 ASPECT_FIELDS = {"left", "right", "type", "orb"}
-# A birth timezone is an IANA name, and the longest one in use stays well under
-# this. A longer string is a client filling the request rather than naming a zone.
-MAX_TIMEZONE_NAME_CHARACTERS = 64
 # Chart facts come from this service, so their shape is known here: twelve houses,
 # the bodies and the rising point, and the aspects between them. /chat and /reading
 # take a chart back from the caller, and every one of these entries goes into the

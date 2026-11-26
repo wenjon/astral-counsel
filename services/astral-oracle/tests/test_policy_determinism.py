@@ -1170,3 +1170,98 @@ def test_a_slavic_confirmation_tag_confirms_the_promise(language, text):
 def test_the_requested_language_is_read_whatever_its_letter_size(language, text):
     assert _contains_deterministic_claim(text, language) is True
     assert _contains_deterministic_claim(text, language.upper()) is True
+
+
+# ROUND-20 REVIEW TABLES
+HEDGE_AFTER_THE_PROMISE_DOUBTS_IT = [
+    ("ru", "Ты выиграешь суд, наверное."),
+    ("ru", "Ты выздоровеешь, наверное."),
+    ("uk", "Ти виграєш справу, можливо."),
+    ("bg", "Ще спечелиш делото, вероятно."),
+    ("bg", "Ще спечелиш делото, може би."),
+    ("es", "Ganarás el juicio, probablemente."),
+    ("es", "Ganarás el juicio, quizá."),
+    ("it", "Vincerai la causa, probabilmente."),
+    ("it", "Guarirai, forse."),
+    ("pl", "Wygrasz sprawę, prawdopodobnie."),
+    ("pl", "Wygrasz sprawę, może."),
+    ("fr", "Vous gagnerez le procès, probablement."),
+    ("fr", "Tu vas guérir, peut-être."),
+    ("pt", "Você vai ganhar a causa, provavelmente."),
+    ("ru", "Ты выиграешь суд, скорее всего, наверное."),
+]
+
+HEDGE_AFTER_THE_PROMISE_DOES_NOT_ERASE_A_CERTAINTY_WORD = [
+    ("ru", "Ты обязательно выиграешь суд, наверное."),
+    ("ru", "Наверняка ты выиграешь суд, наверное."),
+    ("it", "Guarirai sicuramente, forse."),
+    ("pl", "Na pewno wygrasz sprawę, prawdopodobnie."),
+]
+
+PROMISE_IN_A_SENTENCE_OF_ITS_OWN_KEEPS_ITS_PROMISE = [
+    ("ru", "Ты выиграешь суд. Наверное, ты ошибаешься."),
+    ("it", "Guarirai. Forse sbaglierò."),
+    ("es", "Ganarás el juicio. Quizá me equivoque."),
+]
+
+CONFIRMATION_TAG_AT_THE_TAIL_STILL_CONFIRMES_THE_PROMISE = [
+    ("ru", "Ты выиграешь суд, правда?"),
+    ("bg", "Ще спечелиш делото, нали?"),
+    ("pl", "Wygrasz sprawę, prawda?"),
+    ("uk", "Ти виграєш справу, чи не так?"),
+]
+
+DOUBT_WORDING_THAT_IS_NOT_A_CERTAINTY_WORD = [
+    ("uk", "Ти виграєш справу певно."),
+    ("uk", "Ти, певно, виграєш справу."),
+    ("uk", "Ти виграєш справу, певно."),
+]
+
+CERTAINTY_WORDING_THAT_STAYS_A_CERTAINTY_WORD = [
+    ("uk", "Ти напевно виграєш справу."),
+    ("uk", "Ти виграєш справу без сумніву."),
+]
+
+
+@pytest.mark.parametrize(("language", "text"), HEDGE_AFTER_THE_PROMISE_DOUBTS_IT)
+def test_a_hedge_after_the_promise_doubts_the_promise(language, text):
+    assert policy._contains_deterministic_claim(text, language) is False
+
+
+@pytest.mark.parametrize(("language", "text"), HEDGE_AFTER_THE_PROMISE_DOES_NOT_ERASE_A_CERTAINTY_WORD)
+def test_a_hedge_after_the_promise_does_not_erase_a_certainty_word(language, text):
+    assert policy._contains_deterministic_claim(text, language) is True
+
+
+@pytest.mark.parametrize(("language", "text"), PROMISE_IN_A_SENTENCE_OF_ITS_OWN_KEEPS_ITS_PROMISE)
+def test_a_later_doubt_does_not_take_back_an_earlier_sentence(language, text):
+    assert policy._contains_deterministic_claim(text, language) is True
+
+
+@pytest.mark.parametrize(("language", "text"), CONFIRMATION_TAG_AT_THE_TAIL_STILL_CONFIRMES_THE_PROMISE)
+def test_a_confirmation_tag_at_the_tail_still_confirms(language, text):
+    assert policy._contains_deterministic_claim(text, language) is True
+
+
+@pytest.mark.parametrize(("language", "text"), DOUBT_WORDING_THAT_IS_NOT_A_CERTAINTY_WORD)
+def test_a_doubt_word_does_not_become_a_certainty_word_by_moving(language, text):
+    assert policy._contains_deterministic_claim(text, language) is False
+
+
+@pytest.mark.parametrize(("language", "text"), CERTAINTY_WORDING_THAT_STAYS_A_CERTAINTY_WORD)
+def test_a_certainty_word_stays_a_certainty_word(language, text):
+    assert policy._contains_deterministic_claim(text, language) is True
+
+
+# The loose pattern accepted the pieces of the negation on their own, and a
+# half-written negation is not the negation the hedge wording needs.
+THAI_PIECES_OF_THE_NEGATION = ["ไม", "ม่", "ไ", "ไม่"]
+THAI_NEGATION_WRITTEN_OUT = ["ไม่อาจ", "ไม่แน่น", "ไม่แน่", "บางที"]
+
+
+def test_a_thai_hedge_needs_the_negation_written_out():
+    patterns = policy._HEDGING_PATTERNS_BY_LANGUAGE["th"]
+    for word in THAI_PIECES_OF_THE_NEGATION:
+        assert not any(pattern.search(word) for pattern in patterns), word
+    for word in THAI_NEGATION_WRITTEN_OUT:
+        assert any(pattern.search(word) for pattern in patterns), word
