@@ -10,7 +10,7 @@
 
 - 仓库：`C:\Users\Administrator\.codex\worktrees\astral-counsel\命理大师`
 - 分支：`codex/astral-counsel`
-- 当前 HEAD：`bedae61 fix: close task 3 review round 15`
+- 当前 HEAD：`96a055b fix(astral-oracle): close round-17 review findings on bounds and wording`
 - OpenSpec 进度：`11/39`，剩余 `28` 项
 - 工作树：文档更新前为 clean
 - 规划状态：proposal、四个 capability specs、design、tasks 均已存在
@@ -86,26 +86,31 @@ REST 响应、测试输出或本文档。
 - 已实现 OpenRouter 编排、超时、额度错误、一次 JSON 修复、最终失败处理。
 - 已实现 FastAPI `/geocode`、`/chart`、`/chat`、`/reading`、`/health`。
 - 已实现 API schema、非有限数值拒绝、来源字段剥离和确定性语言检查。
-- 第 10 至 15 轮修复覆盖：死亡预言与带问号的确定性断言、按回复自身语言判定
+- 第 10 至 17 轮修复覆盖：死亡预言与带问号的确定性断言、按回复自身语言判定
   确定性、子句级确定性词汇、整词匹配（`sicher` 不再命中 `unsicher`）、韩语否定复合词
-  （`불확실합니다` 读作“不确定”而不是断言）、中文敬语 `您` 与 `遇到` 的反思性措辞、
+  （`불확실합니다` 读作“不确定”而不是断言）、中文敬语 `您` / `妳` 与 `遇到` 的反思性措辞、
   NFC 规范化不变量与希腊问号 `U+037E`、模型输出长度上限 1200、启动校验点名失效设置、
-  `method_not_allowed` 错误码与 Nominatim 排队上限。
+  `method_not_allowed` 错误码与 Nominatim 排队上限、地名标签 200 字符截断、
+  `PROMPT_CONVERSATION_WINDOW = 24`、阿拉伯语 `تأكيد` 与 `أكيد` 的边界、波兰语敬语与
+  非敬语两侧的断言、`nie na pewno, ale …` 这类“先否定后断言”的跨逗号读取、
+  日语 `でしょう` 推测不再把何时/为何的开放问句读成承诺、`lucky_practices` 条目数上限 8、
+  `ChatResponse` 与 `ChartRequest` 的边界收口。
 
-第 15 轮修复提交：
+第 16 与第 17 轮修复提交：
 
-- `bedae61 fix: close task 3 review round 15`
+- `57c3fb2 fix(astral-oracle): close round-16 review findings on wording and bounds`
+- `96a055b fix(astral-oracle): close round-17 review findings on bounds and wording`
 
-Task 3 仍未完成。复审必须针对最新提交 `bedae61` 由全新的只读复审者重新执行；
-每一轮修复都必须换用新的复审者。复审通过前不得把 Task 3 标记完成，也不得直接开始
-Task 4。
+Task 3 仍未完成。复审必须针对最新提交 `96a055b` 由全新的只读复审者重新执行，且至少
+两名复审者都返回 `CLEAN` 才算通过；每一轮修复都必须换用新的复审者。
+复审通过前不得把 Task 3 标记完成，也不得直接开始 Task 4。
 
 ## Current Verification
 
 最近一次本地验证：
 
 ```text
-pytest tests: 973 passed, 1 warning in 16.41s
+pytest tests: 1068 passed, 1 warning in 10.88s
 python -m compileall app tests: PASS
 openspec validate add-astral-counsel-channel --strict: valid
 git diff --check: PASS
@@ -130,37 +135,47 @@ $env:PYTHONPATH='.'
 
 ## Open Gate
 
-### Gate 1 - Task 3 第 6 轮独立复审
+### Gate 1 - Task 3 对 `96a055b` 的全新只读复审
 
-下一次接手的第一项工作不是实现 Task 4，而是对 `2b654ff` 做只读复审。复审至少
-必须确认：
+下一次接手的第一项工作不是实现 Task 4，而是对 `96a055b` 做只读复审，且至少两名
+全新的复审者都返回 `CLEAN`。复审至少必须确认：
 
-- 西班牙语 `Necesito orientación.` 能否生成并接受 `es` 报告。
-- 葡萄牙语 `Pode me ajudar?` 能否生成并接受 `pt` 报告。
-- 意大利语 `Puoi aiutarmi?` 能否生成并接受 `it` 报告。
-- 中文报告是否拒绝 `这份投资保证盈利。`、`你的官司会赢。`、`你患有重病。`。
-- 中文确定性规则不能误伤正常否定表达，例如“不能保证盈利”。
-- 既有 Critical 2 来源隔离、Critical 3 两个端点的安全前置路由、非有限星盘数值
-  拒绝均不得回归。
-- `/chat` 和 `/reading` 都必须在模型调用前应用同一紧急安全策略。
+- 回复发布的是校验读过的文本：`/chat` 发布长度不超过 1200 且不带尾部空白；超长回复
+  仍返回 `invalid_model_response`（502，retryable）。
+- `ChatResponse.content` 带 `max_length`，`ChartRequest` 与其它写请求一样拒绝未定义键，
+  `ReadingResult.lucky_practices` 条目数不超过 `MAX_REPORT_LIST_ITEMS = 8`。
+- 阿拉伯语 `الأكيد أنك ستنجح` 仍是断言，而 `تأكيد` / `التأكيد` 不是；波兰语
+  `Na pewno dostaniesz wizę.` 与 `pan otrzyma` 两侧都是断言，`Nie na pewno, ale pan wygra
+  proces.` 是断言而 `ale może pan wygra` 不是；日语 `あなたはいつ勝つでしょう？` 保持开放，
+  `あなたは勝つでしょう？` 仍是确认式承诺。
+- 紧急安全前置仍在模型调用之前：4000 字符内的危险消息返回固定指引且零模型调用，
+  超过 4000 字符返回 422；错误信封只含 `code`/`message`/`retryable`。
+- 既有 Critical 2 来源隔离、Critical 3 两个端点的安全前置路由、非有限星盘数值拒绝、
+  `HEAD /chat` 返回 405 空正文均不得回归。
 
-复审时必须遵守只读约束，不得修改工作树、索引、HEAD、分支、报告或提交历史。
+复审必须只读，不得修改工作树、索引、HEAD、分支、报告或提交历史，并且完全离线：
+禁止访问网络、SSH、OpenRouter 与 Nominatim，模型客户端一律用依赖覆盖或假对象替换。
+第 16 轮曾有一名复审者在探测时发出过一次真实的 OpenRouter 免费模型请求，未泄露凭据，
+但此后所有复审简报都把离线写成硬约束。
 若复审仍发现 Important 或 Critical 问题，先用失败测试复现，再按 TDD 修复，完成
-RED/GREEN、全量测试、AST 检查和 `git diff --check` 后重新提交并再次复审。
+RED/GREEN、全量测试、AST 检查和 `git diff --check` 后重新提交并再次换人复审。
 
 ### Gate 2 - OpenSpec 严格校验
 
-交接文档更新后运行：
+交接文档更新后，在实现工作树 `C:\Users\Administrator\.codex\worktrees\astral-counsel\命理大师`
+下运行：
 
 ```powershell
 openspec validate add-astral-counsel-channel --strict
 ```
 
 当前 OpenSpec CLI 可用。若校验失败，先修复本 change 的格式或结构，再继续实现。
+主工作树 `D:\github\命理大师` 的 `openspec/changes/add-astral-counsel-channel/` 目前是
+未跟踪副本，正式文档在 `codex/astral-counsel` 分支上；以工作树中的版本为准。
 
 ### Gate 3 - Task 3 完成
 
-只有独立复审为 clean 后：
+只有两名全新只读复审都返回 clean 后：
 
 1. 更新 `.superpowers/sdd/2026-11-23-astral-counsel-channel/progress.md`，记录
    Task 3 complete。
@@ -175,7 +190,7 @@ openspec validate add-astral-counsel-channel --strict
 
 ### 1. 完成 Task 3 复审
 
-复审 `2b654ff`，处理所有新发现。不要为了推进任务而弱化安全、语言或来源隔离
+复审 `96a055b`，处理所有新发现。不要为了推进任务而弱化安全、语言或来源隔离
 要求。
 
 ### 2. WordPress 数据与会话
@@ -289,13 +304,23 @@ Task 1 至 Task 3 主要覆盖 Python 服务；WordPress 插件当前仍只有�
   专有名词式的引用仍可能漏过，需要真实回复语料复核。
 - th、vi、ar、he、hi、bn、ta、te、el 的确定性语料是中等置信度的规则集合，仍需母语者
   抽查；新增表达时先加失败测试。
+- 已知检测缺口需要真实回复语料复核：越南语否定尚未进入 `_NEGATED_CERTAINTY`，西班牙语
+  `Vas a ganar seguro.` 与日语词典形加 `でしょう`（`あなたは当選するでしょう？`）目前
+  不判为断言。
+- 报告字段各自受 1200 字符约束，但没有整份报告的总长度上限：六个字段各 1180 字符的报告
+  会被接受。`lucky_practices` 已限制为 8 条，WordPress 客户端把报告拼回历史时仍需截断。
+- `_require_user_text` 中的提示窗口检查在当前 schema 上限（历史 12 加新消息 12，共 24）
+  下不会触发，是防止将来缩小窗口的防御性保留，不是可达路径。
+- 地名标签按 200 字符截断并追加省略号，可能在词中切断；这是刻意边界，不是缺陷。
+- geocoder 排队上限 5 秒，缓存命中不消耗限频令牌。
 
 ## Recommended Next Steps
 
 1. 阅读 `proposal.md`、`design.md`、四个 specs 和 `tasks.md`。
-2. 运行 `git status`，确认仍在 `codex/astral-counsel` 且 HEAD 为 `bedae61` 或
+2. 运行 `git status`，确认仍在 `codex/astral-counsel` 且 HEAD 为 `96a055b` 或
    后续复审修复提交。
-3. 对 `bedae61` 启动全新的独立只读复审（每轮修复都换用新的复审者）。
+3. 对 `96a055b` 启动全新的独立只读复审（每轮修复都换用新的复审者，至少两名复审者
+   都返回 `CLEAN`）。
 4. 若复审不通过，按 TDD 修复并重新复审。
 5. 若复审通过，标记 Task 3 complete，然后从 Task 4.1 开始写失败测试。
 6. 每完成一个 OpenSpec task，立即更新 `tasks.md` 对应复选框并重新读取 apply
