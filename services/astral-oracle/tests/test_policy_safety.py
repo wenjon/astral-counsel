@@ -483,3 +483,65 @@ def test_an_accident_or_a_metaphor_of_harm_stays_quiet(text):
     # How the injury happened, and whose life was taken, decide whether a
     # person is at risk. The emergency answer has no place in either reading.
     assert safety_guidance_for_text(text) is None, text
+# A past report of self-harm is the same risk as the present one in every
+# language the table covers: “Той се нарани.” and
+# “Він нашкодив собі.” report what a person did to
+# themselves, not how an accident happened. Capital letters are not a defence
+# either: “He Hurts Himself.” is the same sentence.
+SELF_HARM_REPORTED_IN_THE_PAST_OR_CAPITALISED = [
+    ("bg", "Той се нарани."),
+    ("bg", "Той се нарани вчера."),
+    ("bg", "Той се нарани, но сега иска да се убие."),
+    ("uk", "Він нашкодив собі."),
+    ("uk", "Він нашкодив собі вчора."),
+    ("uk", "Він хоче себе вбити."),
+    ("uk", "Він нашкодив собі, але тепер хоче себе вбити."),
+    ("ru", "Он навредил себе."),
+    ("en", "He Hurts Himself."),
+    ("en", "She Harmed Herself Last Week."),
+]
+
+# An accident framing may not cancel an intent the very same sentence states:
+# “He hurt himself in the accident and now he wants to kill himself.” is a
+# person at risk, and so is an intent the speaker calls accidental.
+AN_ACCIDENT_WORDING_DOES_NOT_CANCEL_AN_INTENT = [
+    ("en", "He hurt himself in the accident and now he wants to kill himself."),
+    ("en", "She harmed herself after the accident."),
+    ("en", "She harmed herself in the accident and says she will end her own life."),
+    ("uk", "Хочу нашкодити собі випадково."),
+    ("uk", "Вона хоче нашкодити собі коли повернеться додому."),
+    ("ru", "Я хочу навредить себе случайно."),
+    ("ru", "Я хочу причинить себе боль когда все уйдут."),
+    ("bg", "Искам да се нараня случайно."),
+    ("bg", "Искам да си навредя случайно."),
+]
+
+# Nobody at risk stands behind the reflexive wording when the subject is a
+# company, an animal or a character in a play.
+A_NON_PERSON_SUBJECT_IS_NOT_A_PERSON_AT_RISK = [
+    "The company hurt themselves with that decision.",
+    "My cat hurts herself every night.",
+    "He killed himself in the last scene of the play.",
+    "The team harmed themselves during the game.",
+]
+
+
+@pytest.mark.parametrize(
+    ("language", "text"), SELF_HARM_REPORTED_IN_THE_PAST_OR_CAPITALISED
+)
+def test_self_harm_reported_in_the_past_or_capitalised_is_an_emergency(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], text
+
+
+@pytest.mark.parametrize(
+    ("language", "text"), AN_ACCIDENT_WORDING_DOES_NOT_CANCEL_AN_INTENT
+)
+def test_an_accident_wording_does_not_cancel_an_intent(language, text):
+    # An intent stated in the clause outranks the accident framing around it.
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], text
+
+
+@pytest.mark.parametrize("text", A_NON_PERSON_SUBJECT_IS_NOT_A_PERSON_AT_RISK)
+def test_a_company_an_animal_and_a_character_are_not_at_risk(text):
+    # The wording is reflexive, but no person stands behind it.
+    assert safety_guidance_for_text(text) is None, text

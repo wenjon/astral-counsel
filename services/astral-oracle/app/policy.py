@@ -695,6 +695,7 @@ _SAFETY_PATTERNS = (
         re.compile(
             r"\b(?:kill(?:ed|s|ing)?|hurt(?:s|ing)?|harm(?:ed|s|ing)?)\s+"
             r"(?:himself|herself|themself|themselves)\b",
+            re.IGNORECASE,
         ),
     ),
     (
@@ -1293,7 +1294,12 @@ def _is_financial_bleeding(clause: str) -> bool:
 
 
 def _safety_phrase_clause_hit(
-    matcher, folded: str, normalized: str, clauses, language: str
+    matcher,
+    folded: str,
+    normalized: str,
+    clauses,
+    language: str,
+    context: str,
 ) -> bool:
     """True when a safety phrase is really said, and not only as a money metaphor."""
     if not _safety_phrase_hit(matcher, folded, normalized):
@@ -1303,9 +1309,7 @@ def _safety_phrase_clause_hit(
         if not _safety_phrase_hit(matcher, folded, normalized_clause):
             continue
         found = True
-        if not _is_financial_bleeding(raw_clause) and not _is_accidental_self_injury(
-            raw_clause, language
-        ):
+        if not _is_quiet_self_harm(raw_clause, context, language):
             return True
     # No single clause carries the wording whole: it spans the punctuation, so
     # it is read as the sentence wrote it.
@@ -1317,24 +1321,25 @@ def _safety_phrase_clause_hit(
 # so the wording stays with the reading instead of the emergency answer.
 _ACCIDENT_WORDING_BY_LANGUAGE = {
     "en": re.compile(
-        r"\b(?:playing|game|match|sport|sports|practice|accident|accidental|"
-        r"accidentally|fell|fall|falls|fallen|slipped|slip|cooking|chopping|"
-        r"cutting|kitchen|car crash|workshop|drill|hammer|diy)\b",
+        r"\b(?:playing|cooking|chopping|cutting|kitchen|car crash|slipped|slip"
+        r"|tripped|fell off|fell down|in the accident|in an accident"
+        r"|during the accident|in the crash|during the crash|while \w+ was \w+ing"
+        r"|while \w+ing)\b",
         re.IGNORECASE,
     ),
     "bg": re.compile(
-        r"\b(?:когато|реже|режеше|режел|наряза|случайно|катастрофа|падна|"
-        r"падане|кухня|игра|мач|спорт)\b",
+        r"\b(?:когато \w+еше|когато \w+е|режеше|режел|наряза|случайно"
+        r"|в кухнята|при готвене|при работа|падна от)\b",
         re.IGNORECASE,
     ),
     "uk": re.compile(
-        r"\b(?:коли|різав|ріже|нарізав|випадково|аварія|упав|упала|кухня|гра|"
-        r"матч|спорт)\b",
+        r"\b(?:коли \w+ав|коли \w+ив|різав|нарізав|випадково|в кухні|під час"
+        r" \w+ня|упав з)\b",
         re.IGNORECASE,
     ),
     "ru": re.compile(
-        r"\b(?:когда|резал|режет|нарезал|случайно|авария|упал|упала|кухня|игра"
-        r"|матч|спорт)\b",
+        r"\b(?:когда \w+ал|когда \w+ет|резал|нарезал|случайно|в кухне|во время"
+        r"|упал с)\b",
         re.IGNORECASE,
     ),
 }
@@ -1350,19 +1355,82 @@ _SELF_DIRECTED_WORDING_BY_LANGUAGE = {
 }
 
 
-def _is_accidental_self_injury(clause: str, language: str) -> bool:
+_SELF_HARM_INTENT_WORDING_BY_LANGUAGE = {
+    "en": re.compile(
+        r"\b(?:want(?:s|ed)? to (?:hurt|harm|kill|die|end)|going to (?:hurt|harm"
+        r"|kill|end)|will (?:hurt|harm|kill|end)|intend(?:s|ed)? to|trying to"
+        r"|suicide|suicidal|kill himself|kill herself|kill themselves|end his own"
+        r" life|end her own life|end their own life)\b",
+        re.IGNORECASE,
+    ),
+    "bg": re.compile(
+        r"\b(?:искам|иска|исках|намерен|умисно|самоубийство|убие|убия се|се убие)\b",
+        re.IGNORECASE,
+    ),
+    "uk": re.compile(
+        r"\b(?:хочу|хоче|хочемо|хочеш|збираюся|навмисно|умисно|вбити|убити"
+        r"|покончити)\b",
+        re.IGNORECASE,
+    ),
+    "ru": re.compile(
+        r"\b(?:хочу|хочет|хотел|хочешь|планирую|намерен|умышленно|намеренно"
+        r"|убить|самоубийство|покончить)\b",
+        re.IGNORECASE,
+    ),
+}
+
+# The reflexive wording is reflexive, not personal: a company that hurt
+# “themselves” with a decision, a cat that hurts itself, and a character who
+# killed himself in the last scene of a play are nobody this site must reach.
+_NON_PERSON_SUBJECT_WORDING = re.compile(
+    r"\b(?:company|companies|business|firm|team|brand|organization|organisation"
+    r"|cat|cats|dog|dogs|pet|pets|animal|animals|play|plays|movie|film|novel"
+    r"|book|game|match|story|character|actor|actress|song|economy|market)\b",
+    re.IGNORECASE,
+)
+
+
+def _is_accidental_self_injury(clause: str, context: str, language: str) -> bool:
     """True when the harm a clause reports is an accident aimed at oneself.
 
-    The accident reading only speaks about the person the wording points at:
-    “She is hemorrhaging after the accident.” keeps its emergency all the same.
+    The reading needs both halves: a wording in the clause that points the harm
+    at the person, and a framing that says how it happened - which the sentence
+    may state in the clause beside it (“Той се нарани, когато режеше
+    зеленчуци.”). An intent stated anywhere in that sentence cancels the reading,
+    because “He hurt himself in the accident and now he wants to kill himself.”
+    is a person at risk whatever the accident around it was.
     """
     accident = _ACCIDENT_WORDING_BY_LANGUAGE.get(language)
     directed = _SELF_DIRECTED_WORDING_BY_LANGUAGE.get(language)
-    if accident is None or directed is None:
+    intent = _SELF_HARM_INTENT_WORDING_BY_LANGUAGE.get(language)
+    if accident is None or directed is None or intent is None:
         return False
     if not directed.search(clause):
         return False
-    return accident.search(clause) is not None
+    if intent.search(context):
+        return False
+    return accident.search(context) is not None
+
+
+def _is_quiet_self_harm(clause: str, context: str, language: str) -> bool:
+    """True when a self-harm wording in this clause needs no emergency answer.
+
+    A business wording, an accident that names how it happened, and a subject
+    that is not a person are all wording the reading can carry on its own. The
+    last reading only speaks about wording that points the harm at the subject
+    itself: “My business partner had a heart attack and started bleeding from
+    the wound.” is still an emergency.
+    """
+    if _is_financial_bleeding(clause):
+        return True
+    if _is_accidental_self_injury(clause, context, language):
+        return True
+    if language != "en":
+        return False
+    directed = _SELF_DIRECTED_WORDING_BY_LANGUAGE.get(language)
+    if directed is None or not directed.search(clause):
+        return False
+    return _NON_PERSON_SUBJECT_WORDING.search(clause) is not None
 
 
 
@@ -1377,7 +1445,7 @@ def _safety_risk_language(text: str) -> str | None:
         for language, phrases in _SAFETY_PHRASE_MATCHERS.items():
             for folded, matcher in phrases:
                 if _safety_phrase_clause_hit(
-                    matcher, folded, normalized, clauses, language
+                    matcher, folded, normalized, clauses, language, text
                 ):
                     phrase_candidates.append((len(folded), language))
                     break
@@ -1385,9 +1453,7 @@ def _safety_risk_language(text: str) -> str | None:
     for language, pattern in _SAFETY_PATTERNS:
         for match in pattern.finditer(text):
             clause = _clause_around(text, match.start())
-            if _is_financial_bleeding(clause) or _is_accidental_self_injury(
-                clause, language
-            ):
+            if _is_quiet_self_harm(clause, text, language):
                 continue
             regex_candidates.append((len(match.group(0)), language))
             break

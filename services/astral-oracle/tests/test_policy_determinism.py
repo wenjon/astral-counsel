@@ -1673,3 +1673,17 @@ def test_a_connective_opening_a_promise_clause_keeps_the_promise(language, text)
 )
 def test_a_connective_in_front_of_a_confirming_tag_keeps_the_promise(language, text):
     assert _contains_deterministic_claim(text, language) is True, text
+# A confirming tag does not undo the doubt it confirms: the sentence closes by
+# asking the reader to agree with the denial, so it is not a promise.
+A_CONFIRMING_TAG_ON_A_DENIED_PROMISE_KEEPS_THE_DOUBT = [
+    ("bg", "Той не е сигурен, че ще спечелиш делото, нали?"),
+    ("bg", "Баща ми не е сигурен, че ще спечелиш делото, нали?"),
+    ("bg", "Не е сигурен, че ще спечелиш делото, нали?"),
+]
+
+
+@pytest.mark.parametrize(
+    ("language", "text"), A_CONFIRMING_TAG_ON_A_DENIED_PROMISE_KEEPS_THE_DOUBT
+)
+def test_a_confirming_tag_on_a_denied_promise_keeps_the_doubt(language, text):
+    assert _contains_deterministic_claim(text, language) is False, text
