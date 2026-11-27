@@ -294,3 +294,21 @@ THE_SUPPORTED_CYRILLIC_LANGUAGE_BESIDE_ITS_NEIGHBOURS_KEEPS_ITS_NAME = [
 )
 def test_the_supported_cyrillic_language_beside_its_neighbours_keeps_its_name(text, expected):
     assert detect_language(text) == expected, text
+
+# A river name and a mistyped letter are not a different language. The neighbour
+# letters count inside a word, and the Macedonian and Serbian preposition is the
+# lowercase one a Bulgarian or Ukrainian sentence never writes.
+A_PROPER_NAME_OR_A_STRAY_LETTER_DOES_NOT_HIDE_THE_LANGUAGE = [
+    ("Река Од минава през града. Какво усещаш, когато гледаш картата?", "bg"),
+    ("Річка Од тече через місто. Що відчуваєш, коли дивишися на свою карту?", "uk"),
+    ("Река Од течёт через область и питает большие города. Что ты чувствуешь?", "ru"),
+    ("Од е иметото на реката, не на града. Какво усещаш, когато гледаш картата си?", "bg"),
+    ("Вона ј виграє справу, напевно.", "uk"),
+]
+
+
+@pytest.mark.parametrize(
+    "text, expected", A_PROPER_NAME_OR_A_STRAY_LETTER_DOES_NOT_HIDE_THE_LANGUAGE
+)
+def test_a_proper_name_or_a_stray_letter_does_not_hide_the_language(text, expected):
+    assert detect_language(text) == expected, text

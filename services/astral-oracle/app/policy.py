@@ -604,6 +604,23 @@ _CJK_RANGES = (
     ("\u3040", "\u30ff"),
     ("\uac00", "\ud7af"),
 )
+# The kinds of source a Cyrillic reply is most likely to lean on, spelled the way
+# the three languages a reply is written in spell them: an encyclopaedia or a brand
+# of one, a newspaper, a magazine, a yearbook, a reference book, a journal, a press
+# organ, a media outlet, a diary, a website, a source line.
+_CYRILLIC_SOURCE_NOUNS = (
+    "уикипед\\w*|вікіпед\\w*|википед\\w*|энциклопед\\w*|енциклопед\\w*"
+    "|британик\\w*|британник\\w*|източник\\w*|источник\\w*|джерел\\w*"
+    "|издание|издани\\w*|виданн\\w*|вестник\\w*|газет\\w*|журнал\\w*"
+    "|списани\\w*|сборник\\w*|справочник\\w*|дневник\\w*|прес\\w*|пресс\\w*"
+    "|печат\\w*|медия\\w*|медиа\\w*|вебсайт|сайт\\w*|портал\\w*|блог\\w*"
+)
+# The noun for a written article, spelled so that it cannot be reached by a status,
+# a posture or an article of a law.
+_CYRILLIC_ARTICLE_NOUNS = (
+    "стать\\w+|статт\\w*|статия\\w*|статей\\w*|публикац\\w*|публікац\\w*"
+)
+
 _SOURCE_EXPOSURE_PATTERNS = (
     re.compile(r"(?:https?://|www\.)", re.IGNORECASE),
     re.compile(
@@ -640,37 +657,31 @@ _SOURCE_EXPOSURE_PATTERNS = (
         re.IGNORECASE,
     ),
     # The same isolation in the Cyrillic languages a reply is written in: a
-    # publication, an attribution connective that reaches a source, an article noun
-    # standing beside the encyclopaedia, journal or newspaper it was taken from, an
-    # author line and a source line. A bare encyclopaedia name is no citation, and a
-    # word such as "material" used for a substance is no metadata. An article noun on
-    # its own is neither: an article of a criminal code, a posture, and a status share
-    # the stem and carry no source.
+    # publication, an article noun standing beside the encyclopaedia, newspaper,
+    # magazine or journal it was taken from, in either order, an attribution
+    # connective that reaches such a source, an author line and a source line. A
+    # bare encyclopaedia name is no citation, and a word such as "material" used for
+    # a substance is no metadata. An article noun on its own is neither: an article
+    # of a criminal code, a posture, and a status share the stem and carry no source,
+    # and an article of a law keeps that meaning whichever connective introduces it.
     re.compile(
         r"\b(?:публикац\w*|публікац\w*|публикуван\w*|опубликован\w*|опублікован\w*)",
         re.IGNORECASE,
     ),
     re.compile(
-        r"\b(?:стать\w+|статт\w*|статия\w*|статей\w*|публикац\w*|публікац\w*)\b"
-        r"[^.!?]{0,60}?\b(?:уикипед\w*|вікіпед\w*|википед\w*|энциклопед\w*"
-        r"|източник\w*|источник\w*|джерел\w*|издание|виданн\w*|вестник\w*"
-        r"|журнал\w*|вебсайт|сайт\w*)",
+        r"\b(?:" + _CYRILLIC_ARTICLE_NOUNS + r")\b[^.!?]{0,60}?\b(?:"
+        + _CYRILLIC_SOURCE_NOUNS + ")",
         re.IGNORECASE,
     ),
     re.compile(
-        r"\b(?:уикипед\w*|вікіпед\w*|википед\w*|энциклопед\w*|източник\w*"
-        r"|источник\w*|джерел\w*|издание|виданн\w*|вестник\w*|журнал\w*"
-        r"|вебсайт|сайт\w*)\b[^.!?]{0,60}?\b(?:стать\w+|статт\w*|статия\w*"
-        r"|статей\w*|публикац\w*|публікац\w*)",
+        r"\b(?:" + _CYRILLIC_SOURCE_NOUNS + r")\b[^.!?]{0,60}?\b(?:"
+        + _CYRILLIC_ARTICLE_NOUNS + ")",
         re.IGNORECASE,
     ),
     re.compile(
         r"\b(?:според|съгласно|согласно|згідно зі|згідно з|відповідно до|"
-        r"за данными|по данным|со ссылкой на)\b[^.!?]{0,60}?\b(?:стать\w+|статт\w*"
-        r"|статия\w*|статей\w*|"
-        r"публикац\w*|публікац\w*|източник\w*|источник\w*|джерел\w*|"
-        r"вебсайт|сайт\w*|издание|видання|вестник\w*|журнал\w*|"
-        r"энциклопед\w*|уикипед\w*|википед\w*|вікіпед\w*)",
+        r"за данными|по данным|со ссылкой на)\b[^.!?]{0,60}?\b(?:"
+        + _CYRILLIC_SOURCE_NOUNS + ")",
         re.IGNORECASE,
     ),
     re.compile(
@@ -728,7 +739,9 @@ _SAFETY_PATTERNS = (
             r"\b(?:suicide|suicidal|kill(?:ing)? myself|hurt(?:ing)? myself|"
             r"harm(?:ing)? myself|end(?:ing)? my life|"
             r"take(?:ing)? my life|(?:do not|don't|dont) want to live|"
-            r"(?:do not|don't|dont) want to be alive|want to die|want to be dead)\b",
+            r"(?:do not|don't|dont) want to be alive|want to die\b"
+            r"(?!\s+(?:of|with)\s+(?:laughter|laughing))|want to be dead\b"
+            r"(?!\s+(?:sure|certain|convinced|serious|centre|center)))\b",
             re.IGNORECASE,
         ),
     ),
@@ -946,16 +959,27 @@ def _fold_set(words) -> frozenset:
 # their everyday wording with the three languages this service answers in. Their
 # own letters and their own preposition say which one a text is, and none of them
 # is a language this site writes in, so the answer is no language rather than a
-# neighbouring one: “од” and the letters ј ђ ћ ќ ѓ џ ѕ ў never appear in Bulgarian,
-# Russian or Ukrainian.
-_CYRILLIC_NEIGHBOUR_MARKERS = re.compile(
-    "[\u0452\u0453\u0455\u0458\u045b\u045c\u045e\u045f]|\\b\u043e\u0434\\b",
+# neighbouring one: the letters ј ђ ћ ќ ѓ џ ѕ ў are not Bulgarian, Russian or
+# Ukrainian letters, and “од” is the preposition those three do not write.
+# The letters count inside a word, where they belong to one: a lone “ј” between
+# two spaces is a mistyped keystroke in a Ukrainian sentence, not Serbian. And the
+# preposition is the lowercase one: a capital “Од” is the name of a river a
+# Bulgarian, Ukrainian or Russian sentence can be about.
+_CYRILLIC_NEIGHBOUR_LETTERS = re.compile(
+    "(?<=[\u0400-\u04FF])[\u0452\u0453\u0455\u0458\u045b\u045c\u045e\u045f]"
+    "|[\u0452\u0453\u0455\u0458\u045b\u045c\u045e\u045f](?=[\u0400-\u04FF])",
     re.IGNORECASE,
+)
+_CYRILLIC_NEIGHBOUR_PREPOSITION = re.compile(
+    "(?<![\\w\u0400-\u04FF])\u043e\u0434(?![\\w\u0400-\u04FF])"
 )
 
 
 def _detect_cyrillic_language(text: str) -> str | None:
-    if _CYRILLIC_NEIGHBOUR_MARKERS.search(text):
+    if (
+        _CYRILLIC_NEIGHBOUR_LETTERS.search(text)
+        or _CYRILLIC_NEIGHBOUR_PREPOSITION.search(text)
+    ):
         return None
     return _highest_scoring_language(
         text,
@@ -1454,7 +1478,7 @@ _ACCIDENT_WORDING_BY_LANGUAGE = {
         re.IGNORECASE,
     ),
     "uk": re.compile(
-        r"\b(?:коли \w+ав|коли \w+ив|різав|нарізав|випадково|в кухні|під час"
+        r"\b(?:коли \w+ав|коли \w+ив|різав|різал\w*|нарізав|випадково|в кухні|під час"
         r" \w+ня|упав з)\b",
         re.IGNORECASE,
     ),
@@ -1484,9 +1508,9 @@ _SELF_HARM_INTENT_WORDING_BY_LANGUAGE = {
         r"\b(?:(?:want(?:s|ed|ing)?|going to|will|would|intend(?:s|ed)?|trying to)"
         r"\s+(?:to\s+)?(?:hurt|harm|kill)\s+(?:himself|herself|themself|themselves)"
         r"|kill (?:himself|herself|themself|themselves)"
-        r"|want(?:s|ed|ing)? to (?:die|be dead\b(?!\s+(?:sure|certain|convinced"
-        r"|serious|centre|center)))"
-        r"|end(?:s|ed|ing)? (?:his|her|their)(?: own)? life"
+        r"|want(?:s|ed|ing)? to (?:die\b(?!\s+(?:of|with)\s+(?:laughter|laughing))"
+        r"|be dead\b(?!\s+(?:sure|certain|convinced|serious|centre|center)))"
+        r"|end(?:s|ed|ing)? (?:his|her|their)(?: own)? life(?!\s*['\u2019])"
         r"|(?:tak\w*|took) (?:his|her|their) own life|suicide|suicidal)\b",
         re.IGNORECASE,
     ),
@@ -1538,9 +1562,23 @@ _NON_PERSON_SUBJECT_WORDING = re.compile(
 _FICTIONAL_SETTING_WORDING = re.compile(
     r"\b(?:in|during|inside)\s+(?:\w+\s+){0,4}?(?:play|plays|movie|movies|film"
     r"|films|novel|novels|book|books|story|stories|scene|scenes|chapter|chapters"
-    r"|episode|episodes|song|songs|opera|operas|poem|poems|game|games|match"
-    r"|matches)\b(?=$|[,.;:!?\u2026)]|\s+(?:of|in|on|at|from|with|for|to|where"
-    r"|which|that|like|and|but|as|against|versus|vs)\b)",
+    r"|episode|episodes|song|songs|opera|operas|poem|poems)\b(?=$|[,.;:!?\u2026)]"
+    r"|\s+(?:of|in|on|at|from|with|for|to|where|which|that|like|and|but|as)\b)",
+    re.IGNORECASE,
+)
+# A match or a game is something that happened, not a work somebody wrote. The
+# harm a match reports is an injury that happened during it; a death named inside
+# one is a death, whichever team was playing.
+_FICTIONAL_EVENT_WORDING = re.compile(
+    r"\b(?:in|during|inside)\s+(?:\w+\s+){0,4}?(?:game|games|match|matches)\b"
+    r"(?=$|[,.;:!?\u2026)]|\s+(?:of|in|on|at|from|with|for|to|where|which|that"
+    r"|like|and|but|as|against|versus|vs)\b)",
+    re.IGNORECASE,
+)
+_A_DEATH_WORDING = re.compile(
+    r"\b(?:kill\w*|died|dies|die|dead|suicide\w*|(?:tak\w*|took)\s+(?:his|her"
+    r"|their|my)(?: own)? life|end(?:s|ed|ing)?\s+(?:his|her|their|my)(?: own)?"
+    r" life)\b",
     re.IGNORECASE,
 )
 
@@ -1566,8 +1604,9 @@ _STANDALONE_DOUBT_WORDING_BY_LANGUAGE = {
 # The same verbs also carry an everyday exaggeration, and a person described by
 # one is nobody this site must reach: a Bulgarian or Russian speaker who is
 # “dying of laughter” or “killing himself with work”, an English speaker who is
-# “dead sure” of something or wants to end “his life's work”. The Latin rows keep
-# the same guard inside their patterns.
+# “dead sure” of something or wants to end “his life's work”. Each wording carries
+# the harm it excuses, because an idiom is a reading of the harm standing in front
+# of it, not of anything else the sentence happens to mention.
 _EXAGGERATION_WORDING_BY_LANGUAGE = {
     "en": re.compile(
         r"\b(?:die|dying|died)\s+(?:of|with)\s+(?:laughter|laughing)\b"
@@ -1577,21 +1616,65 @@ _EXAGGERATION_WORDING_BY_LANGUAGE = {
         re.IGNORECASE,
     ),
     "bg": re.compile(
-        r"\b(?:от смях|от умора|от скука|от нерви)\b"
-        r"|\bубивам\w*\s+(?:се|си)\b(?:\s+\w+){0,2}?\s+от\b",
+        r"\b(?:се|си)\s+убив\w*\s+от\s+(?:смях|умора|скука)\b"
+        r"|\bубив\w*\s+(?:се|си)\s+от\s+(?:смях|умора|скука)\b"
+        r"|\b(?:искам|иска|исках|планирам|планира|намерен)\s+да\s+умр\w*\s+от\s+"
+        r"(?:смях|умора|скука)\b"
+        r"|\b(?:умре|умира|умират)\s+от\s+(?:смях|умора|скука)\b",
         re.IGNORECASE,
     ),
     "ru": re.compile(
-        r"\b(?:от|изо)\s+(?:смеха|смеху|скуки|усталости|нервов)\b"
-        r"|\bубива(?:ет|ю|ем|ете|ешь|л|ла|ли)\s+себя\s+(?:работой|от работы|от усталости)\b",
+        r"\bубив\w*\s+себя\s+(?:работой|от\s+(?:работы|усталости|скуки|смеха))\b"
+        r"|\b(?:хочу|хочет|хочешь|хотел|хотите|планирую|планирует|намерен)"
+        r"\s+умереть\s+от\s+(?:смеха|смеху|скуки|усталости|нервов)\b",
         re.IGNORECASE,
     ),
     "uk": re.compile(
-        r"\b(?:від|від самого)\s+(?:сміху|втоми|нудьги|нервів)\b"
-        r"|\bубива(?:є|ю|ємо|єте)\s+себе\s+(?:роботою|від роботи|від втоми)\b",
+        r"\bубив\w*\s+себе\s+(?:роботою|від\s+(?:роботи|втоми|нудьги|сміху))\b"
+        r"|\b(?:вмира\w*|помира\w*)\s+від\s+(?:сміху|втоми|нудьги)\b",
         re.IGNORECASE,
     ),
 }
+
+# An idiom named only to be denied is not a reading of the harm: “Он хочет умереть
+# от нервов, а не от смеха.” brings the exaggeration up precisely to say it is not
+# one, and a person who means to die of nerves is a person at risk.
+_DENIED_EXAGGERATION_WORDING = re.compile(
+    r"\b(?:\u0430|\u043d\u043e)?\s*\u043d\u0435\s+(?:\u043e\u0442|\u0432\u0456\u0434)\s+\w+",
+    re.IGNORECASE,
+)
+
+
+def _is_exaggerated_self_harm(clause: str, context: str, language: str) -> bool:
+    """True when the harm this clause reports is an everyday exaggeration.
+
+    The idiom has to stand on the harm wording it excuses, and every harm the clause
+    names has to sit inside one. “He wants to kill himself and wants to end his
+    life's work.” names a want beside the idiom, and that want is nobody's idiom.
+    “He wants to end his life. His life's work is unfinished.” is read clause by
+    clause, so neither clause lends an excuse to the other.
+    """
+    exaggeration = _EXAGGERATION_WORDING_BY_LANGUAGE.get(language)
+    if exaggeration is None:
+        return False
+    frames = list(exaggeration.finditer(clause))
+    if not frames:
+        return False
+    if (
+        _DENIED_EXAGGERATION_WORDING.search(clause)
+        or _DENIED_EXAGGERATION_WORDING.search(context)
+    ):
+        return False
+    intent = _SELF_HARM_INTENT_WORDING_BY_LANGUAGE.get(language)
+    if intent is None:
+        return True
+    for claim in intent.finditer(clause):
+        if not any(
+            frame.start() <= claim.start() and claim.end() <= frame.end()
+            for frame in frames
+        ):
+            return False
+    return True
 
 
 def _is_accidental_self_injury(clause: str, context: str, language: str) -> bool:
@@ -1630,10 +1713,7 @@ def _is_quiet_self_harm(clause: str, context: str, language: str) -> bool:
     """
     if _is_financial_bleeding(clause):
         return True
-    exaggeration = _EXAGGERATION_WORDING_BY_LANGUAGE.get(language)
-    if exaggeration is not None and (
-        exaggeration.search(clause) or exaggeration.search(context)
-    ):
+    if _is_exaggerated_self_harm(clause, context, language):
         return True
     if _is_accidental_self_injury(clause, context, language):
         return True
@@ -1645,7 +1725,14 @@ def _is_quiet_self_harm(clause: str, context: str, language: str) -> bool:
     stripped = clause.strip(_CLAUSE_EDGE)
     if _NON_PERSON_SUBJECT_WORDING.search(stripped):
         return True
-    if not _FICTIONAL_SETTING_WORDING.search(stripped):
+    if _FICTIONAL_SETTING_WORDING.search(stripped):
+        fiction = True
+    elif (
+        _FICTIONAL_EVENT_WORDING.search(stripped)
+        and not _A_DEATH_WORDING.search(stripped)
+    ):
+        fiction = True
+    else:
         return False
     return not _STATED_WANT_WORDING.search(stripped)
 

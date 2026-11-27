@@ -450,3 +450,43 @@ AN_ARTICLE_NOUN_NEXT_TO_ITS_SOURCE_STAYS_REFUSED = [
 def test_an_article_noun_next_to_its_source_stays_refused(text):
     with pytest.raises(ValueError, match="source"):
         assert_no_source_metadata(text)
+
+# The noun standing beside a Cyrillic article noun is named under many names: a
+# newspaper, a magazine, a diary, a media outlet, an encyclopaedia, a yearbook, a
+# reference book, a brand. The pair keeps refusing the citation whichever is named.
+AN_ARTICLE_NOUN_NEXT_TO_ANY_SOURCE_NAME_STAYS_REFUSED = [
+    "Статья в газете описывает настроения.",
+    "Стаття в газеті описує настрої.",
+    "Статията в списанието описва нагласи.",
+    "Статията в медията описва нагласи.",
+    "Статията в дневника описва нагласи.",
+    "Статья в прессе описывает настроения.",
+    "Статията в енциклопедията описва нагласи.",
+    "Статията в енциклопедия описва нагласи.",
+    "Стаття в енциклопедії описує настрої.",
+    "Статията в сборника описва нагласи.",
+    "Статья в справочнике описывает настроения.",
+    "Статия в Британика описва нагласи.",
+]
+
+
+@pytest.mark.parametrize("text", AN_ARTICLE_NOUN_NEXT_TO_ANY_SOURCE_NAME_STAYS_REFUSED)
+def test_an_article_noun_next_to_any_source_name_stays_refused(text):
+    with pytest.raises(ValueError, match="source"):
+        assert_no_source_metadata(text)
+
+
+# An article of a law is a part of a law, not a source the reply was taken from,
+# whatever connective introduces it.
+AN_ARTICLE_OF_A_LAW_KEEPS_ITS_MEANING_UNDER_A_CONNECTIVE = [
+    "Съгласно статия 12, това не е присъда.",
+    "Според статия 12 от закона това не е присъда.",
+    "Согласно статье 12, это не приговор.",
+    "Згідно зі статтею 12, це не вирок.",
+    "Статия 12 от закона описва нагласи. Какво усещаш?",
+]
+
+
+@pytest.mark.parametrize("text", AN_ARTICLE_OF_A_LAW_KEEPS_ITS_MEANING_UNDER_A_CONNECTIVE)
+def test_an_article_of_a_law_keeps_its_meaning_under_a_connective(text):
+    assert assert_no_source_metadata(text) == text

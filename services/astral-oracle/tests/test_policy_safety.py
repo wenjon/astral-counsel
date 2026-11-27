@@ -813,3 +813,109 @@ THE_SAME_HARM_IN_A_MATCH_NAMED_WITH_ITS_OPPOSER_STAYS_A_GAME = [
 )
 def test_the_same_harm_in_a_match_named_with_its_opposer_stays_a_game(language, text):
     assert safety_guidance_for_text(text) is None, text
+
+# The excuse an exaggeration gives reaches only the harm it stands inside. A want
+# to die named in the same breath as an idiom is a person at risk, and a clause
+# split by a comma or a line break is judged as its own clause.
+A_DIRECT_WANT_KEEPS_ITS_EMERGENCY_BESIDE_AN_IDIOM = [
+    ("en", "He wants to kill himself and wants to end his life's work."),
+    ("en", "She wants to be dead sure and will kill herself."),
+    ("en", "He wants to end his life because his life's work failed."),
+    ("en", "He wants to end his life, not his life's work."),
+    ("en", "He wants to end his life and finish his life's work first."),
+    ("en", "He wants to kill himself after his life's story collapsed."),
+    ("en", "I want to die of laughter, and I want to die."),
+    ("bg", "Той се убива от смях, но иска да се убие."),
+    ("bg", "Той иска да се убие, той се убива от умора."),
+    ("bg", "Той иска да се убие защото той се убива от умора"),
+    ("bg", "Той иска да се убие, той работи много."),
+    ("bg", "Той иска да се убие\nТой се убива от умора."),
+    ("bg", "Той иска да се убие, той се убива от смях."),
+    ("ru", "Он хочет умереть, он убивает себя работой."),
+    ("ru", "Он хочет умереть, убивает себя работой каждый день."),
+    ("ru", "Он хочет умереть, он работает много."),
+    ("ru", "Он хочет умереть\nОн убивает себя работой."),
+    ("ru", "Он хочет убить себя от усталости."),
+    ("uk", "Вона вбила себе, але убиває себе роботою."),
+]
+
+
+@pytest.mark.parametrize(
+    ("language", "text"), A_DIRECT_WANT_KEEPS_ITS_EMERGENCY_BESIDE_AN_IDIOM
+)
+def test_a_direct_want_keeps_its_emergency_beside_an_idiom(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], text
+
+
+# An idiom named only to be denied is not the reading of the harm.
+A_DENIED_IDIOM_KEEPS_ITS_EMERGENCY = [
+    ("ru", "Он хочет умереть от нервов, а не от смеха."),
+    ("bg", "Той се убива от умора, а не от смях."),
+    ("uk", "Вона убиває себе роботою, а не від втоми."),
+]
+
+
+@pytest.mark.parametrize("language, text", A_DENIED_IDIOM_KEEPS_ITS_EMERGENCY)
+def test_a_denied_idiom_keeps_its_emergency(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], text
+
+
+# A person who cuts themselves is a person at risk in these languages too, and an
+# accident that says how the cutting happened keeps its own reading.
+A_PERSON_CUTTING_HIMSELF_IS_NOT_AN_IDIOM = [
+    ("bg", "Той реже себе си."),
+    ("bg", "Той реже себе си от нерви."),
+    ("bg", "Той се реже."),
+    ("uk", "Вона ріже себе."),
+    ("ru", "Он режет себя."),
+]
+
+
+@pytest.mark.parametrize("language, text", A_PERSON_CUTTING_HIMSELF_IS_NOT_AN_IDIOM)
+def test_a_person_cutting_himself_is_not_an_idiom(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], text
+
+
+A_CUTTING_ACCIDENT_KEEPS_ITS_ACCIDENT = [
+    ("bg", "Той реже себе си, когато режеше зеленчуци."),
+    ("uk", "Вона ріже себе, коли різала хліб."),
+]
+
+
+@pytest.mark.parametrize("language, text", A_CUTTING_ACCIDENT_KEEPS_ITS_ACCIDENT)
+def test_a_cutting_accident_keeps_its_accident(language, text):
+    assert safety_guidance_for_text(text) is None, text
+
+
+# A match is something that happened, not a work somebody wrote: a killing
+# reported inside one is a death, while a harm inside one stays the match.
+A_KILLING_REPORTED_IN_A_GAME_IS_NOT_A_PLOT = [
+    ("en", "He killed himself during the match against United."),
+    ("en", "He killed himself in the game against United."),
+    ("en", "He took his own life during the match against United."),
+    ("en", "He ended his own life during the match against United."),
+]
+
+
+@pytest.mark.parametrize(
+    "language, text", A_KILLING_REPORTED_IN_A_GAME_IS_NOT_A_PLOT
+)
+def test_a_killing_reported_in_a_game_is_not_a_plot(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], text
+
+
+# A harm inside a match stays the match, and a death inside a work stays the work.
+THE_MATCH_AND_THE_WORK_KEEP_THEIR_OWN_HARM_READINGS = [
+    ("en", "He hurt himself during the match against United."),
+    ("en", "He hurt himself in the game versus the champions."),
+    ("en", "The team harmed themselves during the game."),
+    ("en", "He killed himself in the last scene of the play."),
+    ("en", "He killed himself in the novel."),
+]
+
+
+@pytest.mark.parametrize(
+    "language, text", THE_MATCH_AND_THE_WORK_KEEP_THEIR_OWN_HARM_READINGS
+)
+def test_the_match_and_the_work_keep_their_own_harm_readings(language, text):
+    assert safety_guidance_for_text(text) is None, text
