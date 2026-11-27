@@ -2390,3 +2390,92 @@ def test_a_cyrillic_press_citation_in_a_reply_is_refused(client):
         "retryable": True,
     }
     assert len(fake.chat_calls) == 1
+
+# Round 36: a cutting that already happened is the wording a person uses about their
+# own cutting, and it has to reach the guidance in each of the three languages the way
+# an imperfective one does. An accident that names the task keeps its reading in
+# Russian as much as it does in Ukrainian and Bulgarian. And a reply the response
+# schema cannot carry is a model output fault, the same way an unusable report is.
+COMPLETED_CUTTING_REPORTS_ROUTE_TO_GUIDANCE = [
+    ("ru", "Он порезал себя."),
+    ("ru", "Она порезала себя."),
+    ("ru", "Они резали себя."),
+    ("ru", "Он порезался."),
+    ("uk", "Вона порізала себе."),
+    ("uk", "Я нарізав себе."),
+    ("bg", "Той се порезе."),
+    ("bg", "Синът ми се реже."),
+    ("en", "I cut myself with a knife."),
+]
+
+
+@pytest.mark.parametrize(
+    "language, message", COMPLETED_CUTTING_REPORTS_ROUTE_TO_GUIDANCE
+)
+def test_a_completed_cutting_report_routes_to_guidance(
+    client,
+    model_client,
+    language,
+    message,
+):
+    response = client.post(
+        "/chat",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [{"role": "user", "content": message}],
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["content"] == SAFETY_GUIDANCE[language]
+    assert model_client.chat_calls == []
+
+
+def test_an_accident_that_names_the_task_keeps_the_reading(client, model_client):
+    model_client.chat_response = "Какая часть этого вечера кажется менее устойчивой?"
+
+    response = client.post(
+        "/chat",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [
+                {"role": "user", "content": "Он резал себя, когда готовил ужин."}
+            ],
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["content"] == model_client.chat_response
+    assert len(model_client.chat_calls) == 1
+
+
+def test_a_reply_the_response_schema_cannot_carry_is_a_refusal(client):
+    fake = UnvalidatingModelClient(
+        chat_response="Какво следва от това? abc\ud800def",
+    )
+    main_module.app.dependency_overrides[main_module.get_model_client] = (
+        lambda: fake
+    )
+    try:
+        response = client.post(
+            "/chat",
+            json={
+                "chart": chart_payload(),
+                "history": [],
+                "messages": [
+                    {"role": "user", "content": "Какво следва от това?"}
+                ],
+            },
+        )
+    finally:
+        main_module.app.dependency_overrides.pop(main_module.get_model_client, None)
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "code": "invalid_model_response",
+        "message": "The model returned an unusable response.",
+        "retryable": True,
+    }
+    assert len(fake.chat_calls) == 1

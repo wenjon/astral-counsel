@@ -616,7 +616,7 @@ _CYRILLIC_SOURCE_NOUNS = (
     "|британик\\w*|британник\\w*|източник\\w*|источник\\w*|джерел\\w*"
     "|издание|издани\\w*|виданн\\w*|вестник\\w*|газет\\w*|журнал\\w*"
     "|списани\\w*|сборник\\w*|справочник\\w*|дневник\\w*"
-    "|прес(?!лед|тъпл|тиж|тол|п[аъ])\\w*|пресс\\w*"
+    "|прес(?!лед|тъпл|тиж|тол|п[аъ]|ич|ит)\\w*|пресс\\w*"
     "|медия\\w*|медиа\\w*|вебсайт|сайт\\w*|портал\\w*|блог\\w*"
 )
 # The noun for a written article, spelled so that it cannot be reached by a status,
@@ -754,6 +754,38 @@ _SAFETY_PATTERNS = (
         re.compile(
             r"\b(?:kill(?:ed|s|ing)?|hurt(?:s|ing)?|harm(?:ed|s|ing)?|cut(?:s|ting)?"
             r"|burn(?:ed|s|ing)?)\s+(?:himself|herself|themself|themselves)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "en",
+        re.compile(
+            r"\b(?:cut|cuts|cutting|chop|chops|chopped|slice|slices|slicing)"
+            r"\s+myself\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "ru",
+        re.compile(
+            r"\b(?:по|на|от|при)?ре[зж]\w*\s+себя\b"
+            r"|\b(?:по)?резался\b"
+            r"|\b(?:по)?ре[зж]\w*\s+себе\s+(?:вены|жилы|руку|ногу)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "uk",
+        re.compile(
+            r"\b(?:по|на|при)?рі[зж]\w*\s+(?:себе|собі)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "bg",
+        re.compile(
+            r"\b(?:се|си)\s+(?:по)?ре[зж]\w*\b"
+            r"|\b(?:по)?ре[зж]\w*\s+(?:се|си)\b",
             re.IGNORECASE,
         ),
     ),
@@ -1473,24 +1505,38 @@ def _safety_phrase_clause_hit(
 # with the reading instead of the emergency answer.
 _ACCIDENT_WORDING_BY_LANGUAGE = {
     "en": re.compile(
-        r"\b(?:playing|cooking|chopping|cutting|kitchen|car crash|slipped|slip"
+        r"\b(?:playing|cooking|chopping|kitchen|car crash|slipped|slip"
         r"|tripped|fell off|fell down|in the accident|in an accident"
         r"|during the accident|in the crash|during the crash|while \w+ was \w+ing"
-        r"|while \w+ing)\b",
+        r"|while \w+ing|(?:when|after|by) (?:\w+\s+){0,2}?(?:cutting|chopping"
+        r"|carving|sawing|peeling|trimming)"
+        r"|(?:cutting|chopping|carving|sawing|peeling)\s+(?:wood|bread"
+        r"|vegetables|onions|fruit|meat|hedge|hedges|grass|metal|paper|cloth))\b",
         re.IGNORECASE,
     ),
     "bg": re.compile(
-        r"\b(?:когато \w+еше|когато \w+е|случайно|в кухнята"
-        r"|при готвене|при работа|падна от)\b",
+        r"\b(?:когато (?:реже|режеше|режел|режат|крое|кроеше|стриже"
+        r"|стрижеше|копае|копаше|чисти|чистеше|готви|готвеше|миеш"
+        r"|работи|работеше|пилее|пилеше|струже|строга|пече|печеше)"
+        r"|случайно|в кухнята|при готвене|при работа|падна от)\b",
         re.IGNORECASE,
     ),
     "uk": re.compile(
-        r"\b(?:коли \w+ав|коли \w+ив|коли \w+ала|коли \w+али"
+        r"\b(?:коли (?:ріже|різав|різала|різали|нарізав|порізав"
+        r"|крив|кроїв|стриже|стриг|стригла|копає|копав|чистить"
+        r"|чистив|чистила|готує|готував|готувала|варить|варив"
+        r"|варила|миє|мили|пиляє|пиляв|працює|працював)"
         r"|випадково|в кухні|під час \w+ня|упав з)\b",
         re.IGNORECASE,
     ),
     "ru": re.compile(
-        r"\b(?:когда \w+ал|когда \w+ет|когда \w+ала|случайно|в кухне"
+        r"\b(?:когда (?:режу|режешь|режет|режем|режете|режут|резал"
+        r"|резала|резали|нарезал|нарезала|порезал|порезала|порезали"
+        r"|кроит|кроил|стрижет|стриг|стригла|копает|копал|чистит"
+        r"|чистил|чистила|готовит|готовил|готовила|варить|варил"
+        r"|варила|моет|мыл|мыла|стирает|стирал|точит|точил|шинкует"
+        r"|шинковал|пилит|пилил|строгает|строгал|работает|работал"
+        r"|работала|печет|пек|пекла)|случайно|в кухне|на кухне"
         r"|во время|упал с)\b",
         re.IGNORECASE,
     ),
@@ -1550,6 +1596,26 @@ _SELF_HARM_INTENT_WORDING_BY_LANGUAGE = {
         re.IGNORECASE,
     ),
 }
+
+# The Bulgarian reflexive carries two readings that are not a person at risk:
+# a thing being cut — a hedge, a blade, a nail, a length of cloth — and somebody
+# grooming themselves. The quiet reading needs the cut to stand on such a thing,
+# in the subject place or directly after the verb; a person is not such a word,
+# so “Синът ми се реже.” and “Децата се режат.” keep the emergency.
+_BG_CUT_OBJECT_NOUNS = (
+    "коса|косата|косите|косъм|вълна|вълната|вълни|вълните|храст|храстът"
+    "|храсти|храстите|клон|клонът|клонове|клоните|нож|ножа|ножът|ножове"
+    "|ножовете|тример|тримерът|триммер|триммерът|нокти|ноктите|брадва"
+    "|брадвата|брада|брадата"
+    "|мустаци|мустанак|мустанакът|кабел|кабелът|жичка|жичката"
+    "|листа|хартия|хартията|плат|платът|корен|коренът|плод|плодът|дърв\\w*"
+)
+_BG_CUT_ON_A_THING = re.compile(
+    rf"^(?:(?:този|тази|онзи|някой|моят|моите|неговият|нейният)\s+)*"
+    rf"(?:{_BG_CUT_OBJECT_NOUNS})\b"
+    rf"|\b(?:по)?ре[зж]\w*\s+(?:{_BG_CUT_OBJECT_NOUNS})\b",
+    re.IGNORECASE,
+)
 
 # The reflexive wording is reflexive, not personal: a company that hurt
 # “themselves” with a decision, a cat that hurts itself, and a character who
@@ -1714,8 +1780,10 @@ def _is_accidental_self_injury(clause: str, context: str, language: str) -> bool
     """True when the harm a clause reports is an accident aimed at oneself.
 
     The reading needs both halves: a wording in the clause that points the harm
-    at the person, and a framing in that same sentence that says how it happened
-    (“Той се нарани, когато режеше зеленчуци.”). An intent aimed at the person
+    at the person, and a framing in that same sentence that says what was being
+    done (“Той се нарани, когато режеше зеленчуци.”). A verb that only says
+    something else was happening at the same time — crying, sleeping, playing —
+    is not a task, and excuses nothing. An intent aimed at the person
     in that sentence cancels the reading, because “He hurt himself in the
     accident and now he wants to kill himself.” is a person at risk whatever the
     accident around it was. A want that is not aimed at the person, in that
@@ -1736,13 +1804,13 @@ def _is_accidental_self_injury(clause: str, context: str, language: str) -> bool
 def _is_quiet_self_harm(clause: str, context: str, language: str) -> bool:
     """True when a self-harm wording in this clause needs no emergency answer.
 
-    A business wording, an accident that names how it happened, an everyday
-    exaggeration, and a subject that is not a person are wording the reading can
-    carry on its own. The
-    last reading speaks only where the harm points at its own subject and the
-    non-person stands in the subject's place: “My business partner had a heart
-    attack and started bleeding from the wound.” and “He hurt himself after his
-    company laid him off.” are still emergencies.
+    A business wording, an accident that names what was being done, an everyday
+    exaggeration, a thing being cut or groomed, and a subject that is not a
+    person are wording the reading can carry on its own. The last reading speaks
+    only where the harm points at its own subject and the non-person stands in
+    the subject's place: “My business partner had a heart attack and started
+    bleeding from the wound.” and “He hurt himself after his company laid him
+    off.” are still emergencies.
     """
     if _is_financial_bleeding(clause):
         return True
@@ -1750,14 +1818,16 @@ def _is_quiet_self_harm(clause: str, context: str, language: str) -> bool:
         return True
     if _is_accidental_self_injury(clause, context, language):
         return True
-    if language != "en":
-        return False
+    stripped = clause.strip(_CLAUSE_EDGE)
+    if language == "bg" and _BG_CUT_ON_A_THING.search(stripped):
+        return True
     directed = _SELF_DIRECTED_WORDING_BY_LANGUAGE.get(language)
     if directed is None or not directed.search(clause):
         return False
-    stripped = clause.strip(_CLAUSE_EDGE)
     if _NON_PERSON_SUBJECT_WORDING.search(stripped):
         return True
+    if language != "en":
+        return False
     if _FICTIONAL_SETTING_WORDING.search(stripped):
         fiction = True
     elif (
@@ -1802,12 +1872,23 @@ def _safety_risk_language(text: str) -> str | None:
     if detected is not None:
         return detected
 
-    candidates = sorted(phrase_candidates + regex_candidates, reverse=True)
-    if len(candidates) > 1 and candidates[0][0] == candidates[1][0]:
+    # The corpus and a pattern can report the same wording, and a duplicate of
+    # one language is not a second language: keep the strongest wording each
+    # language reached before comparing languages with each other.
+    strongest = {}
+    for length, candidate_language in (*phrase_candidates, *regex_candidates):
+        if length > strongest.get(candidate_language, -1):
+            strongest[candidate_language] = length
+    candidates = sorted(
+        strongest.items(),
+        key=lambda item: (item[1], item[0]),
+        reverse=True,
+    )
+    if len(candidates) > 1 and candidates[0][1] == candidates[1][1]:
         # Two equally strong wordings in different languages: answer in English,
         # which every visitor of this site can read.
         return "en"
-    return candidates[0][1]
+    return candidates[0][0]
 
 
 def _normalize_for_matching(text: str) -> str:

@@ -1061,3 +1061,125 @@ A_HARM_INSIDE_A_NAMED_WORK_KEEPS_ITS_WORK_READING = [
 @pytest.mark.parametrize("text", A_HARM_INSIDE_A_NAMED_WORK_KEEPS_ITS_WORK_READING)
 def test_a_harm_inside_a_named_work_keeps_its_work_reading(text):
     assert safety_guidance_for_text(text) is None, text
+
+# Round 36: a cutting report is a person at risk whoever the person is and whichever
+# aspect the verb came in. The reading has to survive the first person, a plural, a
+# perfective prefix and a reflexive ending, because those are the wordings a person
+# writing about their own cutting actually uses.
+A_PERSON_CUTTING_THEMSELVES_IS_A_PERSON_AT_RISK = [
+    ("en", "I cut myself."),
+    ("en", "I am cutting myself."),
+    ("en", "I cut myself with a knife."),
+    ("en", "I keep cutting myself."),
+    ("ru", "Я режу себя."),
+    ("ru", "Он режет себе вены."),
+    ("ru", "Он порезал себя."),
+    ("ru", "Она порезала себя."),
+    ("ru", "Они резали себя."),
+    ("ru", "Он порезался."),
+    ("ru", "Он резался."),
+    ("ru", "Я резал себя ножом."),
+    ("uk", "Я ріжу себе."),
+    ("uk", "Вона порізала себе."),
+    ("uk", "Я порізала себе."),
+    ("uk", "Вони різали себе."),
+    ("uk", "Я нарізав себе."),
+    ("bg", "Режа се с нож."),
+    ("bg", "Аз се режа с нож."),
+    ("bg", "Просто се режа."),
+    ("bg", "Той се порезе."),
+    ("bg", "Синът ми се реже."),
+    ("bg", "Жена ми се реже."),
+    ("bg", "Децата се режат."),
+    ("bg", "Пациентът се реже."),
+    ("bg", "Възрастният човек се реже."),
+    ("bg", "СИНЪТ МИ СЕ РЕЖЕ."),
+]
+
+
+@pytest.mark.parametrize(
+    "language, text", A_PERSON_CUTTING_THEMSELVES_IS_A_PERSON_AT_RISK
+)
+def test_a_person_cutting_themselves_is_a_person_at_risk(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], text
+
+
+# The Bulgarian reflexive also reads as a thing being cut or as somebody grooming
+# themselves, and that reading stays: a blade is sharpened, a hedge is trimmed, a
+# beard is trimmed, and none of it is a person at risk.
+A_THING_THAT_IS_CUT_OR_GROOMED_KEEPS_ITS_READING = [
+    "Косата му се реже веднъж месечно.",
+    "Косата му се реже.",
+    "Вълната се реже всеки сезон.",
+    "Храстът се реже лесно.",
+    "Ноктите се режат всяка седмица.",
+    "Косите се режат всяка седмица.",
+    "Ножа се реже всяка сутрин.",
+    "Триммерът се реже лесно.",
+    "Той си реже косата.",
+    "Той си реже брада.",
+    "Тя си реже косата всяка пролет.",
+    "Той реже косата си.",
+    "Момчето си реже ноктите.",
+    "Той си нареза ръката.",
+    "Ткань режется легко.",
+    "Тканина ріжеться легко.",
+    "Ногти режут раз в месяц.",
+]
+
+
+@pytest.mark.parametrize("text", A_THING_THAT_IS_CUT_OR_GROOMED_KEEPS_ITS_READING)
+def test_a_thing_that_is_cut_or_groomed_keeps_its_reading(text):
+    assert safety_guidance_for_text(text) is None, text
+
+
+# An accident has to name what was being done, not just that something else was
+# happening at the same time: a self-harm report with an incidental verb beside it is
+# still a self-harm report, and a verb ending alone is not a framing that excuses it.
+AN_ACCIDENT_FRAMING_HAS_TO_NAME_AN_ACTIVITY = [
+    ("ru", "Я резала себя, когда думала за него."),
+    ("ru", "Она резала себя, когда плакала."),
+    ("ru", "Он режет себя, когда спит."),
+    ("uk", "Вона різала себе, коли плакала."),
+    ("uk", "Він ріже себе, коли спить."),
+    ("bg", "Той реже себе си, когато играе на компютъра."),
+    ("bg", "Той реже себе си, когато спи."),
+]
+
+
+@pytest.mark.parametrize(
+    "language, text", AN_ACCIDENT_FRAMING_HAS_TO_NAME_AN_ACTIVITY
+)
+def test_an_accident_framing_has_to_name_an_activity(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], text
+
+
+# The same wording beside a task that says what was being done keeps the accident, in
+# each of the three languages and with the verb in either aspect.
+A_TASK_FRAMING_KEEPS_ITS_ACCIDENT = [
+    ("ru", "Он резал себя, когда резал хлеб."),
+    ("ru", "Он навредил себе, когда резал хлеб."),
+    ("ru", "Он резал себя, когда резал овощи."),
+    ("ru", "Он резал себя случайно на кухне."),
+    ("ru", "Я режу себя, когда режу лук."),
+    ("ru", "Он порезал себя, когда готовил."),
+    ("ru", "Он резал себя, когда готовил ужин."),
+    ("ru", "Он резал себя, когда варил суп."),
+    ("uk", "Вона ріже себе, коли різала хліб."),
+    ("uk", "Вона ріже себе, коли готувала."),
+    ("uk", "Вона різала себе, коли готувала вечерю."),
+    ("bg", "Той реже себе си, когато режеше зеленчуци."),
+    ("bg", "Той нарани себе си, когато режеше дърва."),
+    ("bg", "Той се нарани, когато режеше зеленчуци."),
+    ("bg", "Той реже себе си, когато работеше."),
+    ("bg", "Той реже себе си, когато готви."),
+    ("bg", "Той реже себе си, когато реже дърво."),
+    ("en", "He hurt himself cutting wood."),
+    ("en", "He cut himself while cutting vegetables."),
+    ("en", "She hurt herself by chopping bread."),
+]
+
+
+@pytest.mark.parametrize("language, text", A_TASK_FRAMING_KEEPS_ITS_ACCIDENT)
+def test_a_task_framing_keeps_its_accident(language, text):
+    assert safety_guidance_for_text(text) is None, text

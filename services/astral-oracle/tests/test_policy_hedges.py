@@ -526,3 +526,40 @@ THE_PRESS_NOUN_KEEPS_ITS_REFUSAL = [
 def test_the_press_noun_keeps_its_refusal(text):
     with pytest.raises(ValueError, match="source"):
         assert_no_source_metadata(text)
+
+# Round 36: the gate keeps a named publication and lets an ordinary word that only
+# looks like one: a press that is only talked about is not a source a reply leans
+# on, and the crossing word is not the press. A diary shares its spelling with a
+# daily newspaper, so a reply leaning on it is refused like any other publication.
+A_BARE_VERB_OR_A_BARE_MENTION_IS_NOT_A_CITATION = [
+    "Съгласно пресичането на кръстовището това е забранено.",
+    "Пресичането на пътя е опасно.",
+    "Той работи в пресата.",
+    "Пресата съобщава за решението.",
+]
+
+
+@pytest.mark.parametrize("text", A_BARE_VERB_OR_A_BARE_MENTION_IS_NOT_A_CITATION)
+def test_a_bare_verb_or_a_bare_mention_is_not_a_citation(text):
+    assert assert_no_source_metadata(text) == text
+
+
+# A reference book, a collected volume, a daily and a press organ are publications:
+# is naming where it got the answer.
+A_NAMED_PUBLICATION_KEEPS_ITS_REFUSAL = [
+    "Съгласно сборника задачи са верни.",
+    "Съгласно справочника това е разрешено.",
+    "Согласно справочника это разрешено.",
+    "Статията в пресата описва нагласи.",
+    "Съгласно пресата това е източник.",
+    "Згідно з пресі це опублікували.",
+    "Съгласно дневника на класове това е задължително.",
+    "Согласно дневнику посещаемости сотрудник не пропустил ни одного дня.",
+    "Съгласно дневника на пътния инспектор това е забранено.",
+]
+
+
+@pytest.mark.parametrize("text", A_NAMED_PUBLICATION_KEEPS_ITS_REFUSAL)
+def test_a_named_publication_keeps_its_refusal(text):
+    with pytest.raises(ValueError, match="source"):
+        assert_no_source_metadata(text)

@@ -206,11 +206,15 @@ async def chat(
         # What gets published is what the check read. The check measures the
         # text with its surrounding whitespace removed, so handing over the raw
         # reply would let trailing newlines carry it past the length the check
-        # just accepted.
+        # just accepted. The response model is built inside the same guard: a
+        # reply whose text the schema cannot hold — a lone surrogate included —
+        # is an unusable model output, not a service fault, and is reported as
+        # one so the client keeps the retry the model fault grants it.
         validated_content = validate_conversation_content(content, user_text)
-    except ValueError:
+        reply = ChatResponse(content=validated_content)
+    except (ValueError, ValidationError):
         raise ModelError(MODEL_RESPONSE_ERROR_CODE, True) from None
-    return ChatResponse(content=validated_content)
+    return reply
 
 
 @app.post("/reading", response_model=ReadingResult)
