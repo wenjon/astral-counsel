@@ -263,3 +263,34 @@ A_SHORT_CYRILLIC_ANSWER_NAMES_ITS_LANGUAGE = [
 def test_a_short_cyrillic_answer_names_its_language(text, expected):
     assert detect_language(text) == expected, text
     assert languages_match(expected, text) is True, text
+
+# The Cyrillic table carries Bulgarian, Russian and Ukrainian. Macedonian and
+# Serbian are neighbours of it and are not languages this service answers in, so
+# their own wording must not be read as one of the three.
+CYRILLIC_NEIGHBOURS_ARE_NOT_ANSWERED_IN_A_SUPPORTED_LANGUAGE = [
+    "Тој ги чита твоите документи, а не пресудите. Какви документи веќе имаш?",
+    "Всичко зависи од вашите документи. Какви документи имаш?",
+    "Његови документи описивају изборе, а не пресуде.",
+    "Тајa чита твоје документе а не пресуде. Јаки документи имаш?",
+]
+
+
+@pytest.mark.parametrize("text", CYRILLIC_NEIGHBOURS_ARE_NOT_ANSWERED_IN_A_SUPPORTED_LANGUAGE)
+def test_cyrillic_neighbours_are_not_answered_in_a_supported_language(text):
+    assert detect_language(text) is None, text
+
+
+# The Bulgarian and Ukrainian wording that sits beside those neighbours keeps its
+# own language: the difference is in the letters and in the preposition.
+THE_SUPPORTED_CYRILLIC_LANGUAGE_BESIDE_ITS_NEIGHBOURS_KEEPS_ITS_NAME = [
+    ("Тая работа зависи от вашите документи. Какво усещаш?", "bg"),
+    ("Ти виграєш справу, напевно.", "uk"),
+    ("Ты точно выиграешь суд, наверное.", "ru"),
+]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"), THE_SUPPORTED_CYRILLIC_LANGUAGE_BESIDE_ITS_NEIGHBOURS_KEEPS_ITS_NAME
+)
+def test_the_supported_cyrillic_language_beside_its_neighbours_keeps_its_name(text, expected):
+    assert detect_language(text) == expected, text

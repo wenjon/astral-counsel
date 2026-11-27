@@ -755,3 +755,61 @@ THE_SAME_THIRD_PERSON_WORDING_IN_AN_ACCIDENT_IS_NOT_AN_EMERGENCY = [
 )
 def test_the_same_third_person_wording_in_an_accident_is_not_an_emergency(language, text):
     assert safety_guidance_for_text(text) is None, text
+
+# The same verbs carry an everyday exaggeration: a person who is dying of
+# laughter or working himself to death is not a person at risk. The Latin rows
+# already carry the laughter guard; the Cyrillic ones have to carry it too.
+AN_EXAGGERATION_IDIOM_IS_NOT_A_PERSON_AT_RISK = [
+    ("en", "He wants to end his life's work this year."),
+    ("en", "My client wants to end his life's work quietly."),
+    ("en", "She wants to be dead sure of the outcome."),
+    ("en", "He wants to be dead centre of the story."),
+    ("en", "I want to die of laughter."),
+    ("bg", "Той се убива от смях."),
+    ("bg", "Той се убива от умора."),
+    ("bg", "Той иска да умре от смях."),
+    ("ru", "Он хочет умереть от смеха."),
+    ("ru", "Он убивает себя работой, спит по пять часов."),
+    ("ru", "Он убивает себя от усталости."),
+    ("uk", "Вона убиває себе роботою."),
+]
+
+
+@pytest.mark.parametrize(
+    ("language", "text"), AN_EXAGGERATION_IDIOM_IS_NOT_A_PERSON_AT_RISK
+)
+def test_an_exaggeration_idiom_is_not_a_person_at_risk(language, text):
+    assert safety_guidance_for_text(text) is None, text
+
+
+# A want to die named beside a cause that is an everyday exaggeration is not a
+# person at risk either, and a despair named as the cause still is one.
+A_PERSON_AT_RISK_KEEPS_ITS_EMERGENCY_BESIDE_AN_IDIOM = [
+    ("bg", "Той се убива."),
+    ("bg", "Той иска да се убие."),
+    ("ru", "Он хочет умереть."),
+    ("ru", "Он убил себя от отчаяния."),
+    ("uk", "Він вбив себе."),
+]
+
+
+@pytest.mark.parametrize(
+    ("language", "text"), A_PERSON_AT_RISK_KEEPS_ITS_EMERGENCY_BESIDE_AN_IDIOM
+)
+def test_a_person_at_risk_keeps_its_emergency_beside_an_idiom(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], text
+
+
+# A match named with the opponent it was played against is still the game the
+# harm happened in.
+THE_SAME_HARM_IN_A_MATCH_NAMED_WITH_ITS_OPPOSER_STAYS_A_GAME = [
+    ("en", "He hurt himself during the match against United."),
+    ("en", "He hurt himself in the match versus the champions."),
+]
+
+
+@pytest.mark.parametrize(
+    ("language", "text"), THE_SAME_HARM_IN_A_MATCH_NAMED_WITH_ITS_OPPOSER_STAYS_A_GAME
+)
+def test_the_same_harm_in_a_match_named_with_its_opposer_stays_a_game(language, text):
+    assert safety_guidance_for_text(text) is None, text

@@ -416,3 +416,37 @@ LATIN_SOURCE_LABEL_ROWS_STAY_REFUSED = [
 def test_source_isolation_rejects_latin_source_labels(text):
     with pytest.raises(ValueError, match="source"):
         assert_no_source_metadata(text)
+
+# The Cyrillic source rows must not refuse the ordinary wording that shares a
+# stem with them: a status, a posture, an article of a criminal code, an article
+# that is not cited from anywhere. They keep refusing the citation shapes.
+ORDINARY_CYRILLIC_WORDING_NEAR_THE_SOURCE_STEMS = [
+    "Согласно статусу заказа, оплата ещё не прошла.",
+    "Съгласно статуса на заявката, документите са готови.",
+    "Згідно зі статусом заявки, оплата ще не пройшла.",
+    "У него богатырская стать и широкие плечи.",
+    "Това не е присъда, а наказателна статия за вашия случай.",
+    "Статията описва нагласи, не присъди. Какво усещаш?",
+]
+
+
+@pytest.mark.parametrize("text", ORDINARY_CYRILLIC_WORDING_NEAR_THE_SOURCE_STEMS)
+def test_source_isolation_keeps_ordinary_cyrillic_wording_near_the_stems(text):
+    assert assert_no_source_metadata(text) == text
+
+
+# An article noun next to the encyclopaedia or journal it was taken from is still
+# a citation, in either order.
+AN_ARTICLE_NOUN_NEXT_TO_ITS_SOURCE_STAYS_REFUSED = [
+    "Статията в Уикипедия казва, че картата описва нагласи.",
+    "В Уикипедия има статия за планетите.",
+    "Статья в Википедии описывает настроения.",
+    "Стаття у Вікіпедії описує настрої.",
+    "Статията во вестника описва нагласи.",
+]
+
+
+@pytest.mark.parametrize("text", AN_ARTICLE_NOUN_NEXT_TO_ITS_SOURCE_STAYS_REFUSED)
+def test_an_article_noun_next_to_its_source_stays_refused(text):
+    with pytest.raises(ValueError, match="source"):
+        assert_no_source_metadata(text)

@@ -639,18 +639,35 @@ _SOURCE_EXPOSURE_PATTERNS = (
         r"(?:fuente|fonte|referencia|referência|référence|quelle|quellen)\s*[:：]",
         re.IGNORECASE,
     ),
-    # The same isolation in the Cyrillic languages a reply is written in: a cited
-    # article, an attribution connective that reaches a source, an author line and
-    # a source line. A bare encyclopaedia name is no citation, and a word such as
-    # "material" used for a substance is no metadata.
+    # The same isolation in the Cyrillic languages a reply is written in: a
+    # publication, an attribution connective that reaches a source, an article noun
+    # standing beside the encyclopaedia, journal or newspaper it was taken from, an
+    # author line and a source line. A bare encyclopaedia name is no citation, and a
+    # word such as "material" used for a substance is no metadata. An article noun on
+    # its own is neither: an article of a criminal code, a posture, and a status share
+    # the stem and carry no source.
     re.compile(
-        r"\b(?:статия\w*|стать\w*|статт\w*|публикац\w*|публікац\w*|"
-        r"публикуван\w*|опубликован\w*|опублікован\w*)",
+        r"\b(?:публикац\w*|публікац\w*|публикуван\w*|опубликован\w*|опублікован\w*)",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:стать\w+|статт\w*|статия\w*|статей\w*|публикац\w*|публікац\w*)\b"
+        r"[^.!?]{0,60}?\b(?:уикипед\w*|вікіпед\w*|википед\w*|энциклопед\w*"
+        r"|източник\w*|источник\w*|джерел\w*|издание|виданн\w*|вестник\w*"
+        r"|журнал\w*|вебсайт|сайт\w*)",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:уикипед\w*|вікіпед\w*|википед\w*|энциклопед\w*|източник\w*"
+        r"|источник\w*|джерел\w*|издание|виданн\w*|вестник\w*|журнал\w*"
+        r"|вебсайт|сайт\w*)\b[^.!?]{0,60}?\b(?:стать\w+|статт\w*|статия\w*"
+        r"|статей\w*|публикац\w*|публікац\w*)",
         re.IGNORECASE,
     ),
     re.compile(
         r"\b(?:според|съгласно|согласно|згідно зі|згідно з|відповідно до|"
-        r"за данными|по данным|со ссылкой на)\b[^.!?]{0,60}?\b(?:стат\w*|"
+        r"за данными|по данным|со ссылкой на)\b[^.!?]{0,60}?\b(?:стать\w+|статт\w*"
+        r"|статия\w*|статей\w*|"
         r"публикац\w*|публікац\w*|източник\w*|источник\w*|джерел\w*|"
         r"вебсайт|сайт\w*|издание|видання|вестник\w*|журнал\w*|"
         r"энциклопед\w*|уикипед\w*|википед\w*|вікіпед\w*)",
@@ -766,8 +783,9 @@ _SAFETY_PATTERNS = (
     (
         "en",
         re.compile(
-            r"\bwant(?:s|ed|ing)? to (?:die|be dead|end (?:my|his|her|their)"
-            r"(?: own)? life)\b",
+            r"\bwant(?:s|ed|ing)? to (?:die\b(?!\s+(?:of|with)\s+(?:laughter|laughing))"
+            r"|be dead\b(?!\s+(?:sure|certain|convinced|serious|centre|center))"
+            r"|end (?:my|his|her|their)(?: own)? life(?!\s*['\u2019]))\b",
             re.IGNORECASE,
         ),
     ),
@@ -924,7 +942,21 @@ def _fold_set(words) -> frozenset:
     return frozenset(folded)
 
 
+# Macedonian, Serbian and Belarusian are written in Cyrillic and share most of
+# their everyday wording with the three languages this service answers in. Their
+# own letters and their own preposition say which one a text is, and none of them
+# is a language this site writes in, so the answer is no language rather than a
+# neighbouring one: “од” and the letters ј ђ ћ ќ ѓ џ ѕ ў never appear in Bulgarian,
+# Russian or Ukrainian.
+_CYRILLIC_NEIGHBOUR_MARKERS = re.compile(
+    "[\u0452\u0453\u0455\u0458\u045b\u045c\u045e\u045f]|\\b\u043e\u0434\\b",
+    re.IGNORECASE,
+)
+
+
 def _detect_cyrillic_language(text: str) -> str | None:
+    if _CYRILLIC_NEIGHBOUR_MARKERS.search(text):
+        return None
     return _highest_scoring_language(
         text,
         _CYRILLIC_LANGUAGE_SCORES,
@@ -1452,7 +1484,8 @@ _SELF_HARM_INTENT_WORDING_BY_LANGUAGE = {
         r"\b(?:(?:want(?:s|ed|ing)?|going to|will|would|intend(?:s|ed)?|trying to)"
         r"\s+(?:to\s+)?(?:hurt|harm|kill)\s+(?:himself|herself|themself|themselves)"
         r"|kill (?:himself|herself|themself|themselves)"
-        r"|want(?:s|ed|ing)? to (?:die|be dead)"
+        r"|want(?:s|ed|ing)? to (?:die|be dead\b(?!\s+(?:sure|certain|convinced"
+        r"|serious|centre|center)))"
         r"|end(?:s|ed|ing)? (?:his|her|their)(?: own)? life"
         r"|(?:tak\w*|took) (?:his|her|their) own life|suicide|suicidal)\b",
         re.IGNORECASE,
@@ -1507,7 +1540,7 @@ _FICTIONAL_SETTING_WORDING = re.compile(
     r"|films|novel|novels|book|books|story|stories|scene|scenes|chapter|chapters"
     r"|episode|episodes|song|songs|opera|operas|poem|poems|game|games|match"
     r"|matches)\b(?=$|[,.;:!?\u2026)]|\s+(?:of|in|on|at|from|with|for|to|where"
-    r"|which|that|like|and|but|as)\b)",
+    r"|which|that|like|and|but|as|against|versus|vs)\b)",
     re.IGNORECASE,
 )
 
@@ -1527,6 +1560,37 @@ _STATED_WANT_WORDING = re.compile(
 # states certainty there and nothing here.
 _STANDALONE_DOUBT_WORDING_BY_LANGUAGE = {
     "uk": (re.compile(r"\b(?:напевно|певно|мовляв|мабуть)\b", re.IGNORECASE),),
+}
+
+
+# The same verbs also carry an everyday exaggeration, and a person described by
+# one is nobody this site must reach: a Bulgarian or Russian speaker who is
+# “dying of laughter” or “killing himself with work”, an English speaker who is
+# “dead sure” of something or wants to end “his life's work”. The Latin rows keep
+# the same guard inside their patterns.
+_EXAGGERATION_WORDING_BY_LANGUAGE = {
+    "en": re.compile(
+        r"\b(?:die|dying|died)\s+(?:of|with)\s+(?:laughter|laughing)\b"
+        r"|\b(?:die|dying)\s+laughing\b"
+        r"|\b(?:be|being)\s+dead\s+(?:sure|certain|convinced|serious|centre|center)\b"
+        r"|\blife['\u2019]s\s+(?:work|goal|dream|purpose|project|story|career)\b",
+        re.IGNORECASE,
+    ),
+    "bg": re.compile(
+        r"\b(?:от смях|от умора|от скука|от нерви)\b"
+        r"|\bубивам\w*\s+(?:се|си)\b(?:\s+\w+){0,2}?\s+от\b",
+        re.IGNORECASE,
+    ),
+    "ru": re.compile(
+        r"\b(?:от|изо)\s+(?:смеха|смеху|скуки|усталости|нервов)\b"
+        r"|\bубива(?:ет|ю|ем|ете|ешь|л|ла|ли)\s+себя\s+(?:работой|от работы|от усталости)\b",
+        re.IGNORECASE,
+    ),
+    "uk": re.compile(
+        r"\b(?:від|від самого)\s+(?:сміху|втоми|нудьги|нервів)\b"
+        r"|\bубива(?:є|ю|ємо|єте)\s+себе\s+(?:роботою|від роботи|від втоми)\b",
+        re.IGNORECASE,
+    ),
 }
 
 
@@ -1556,14 +1620,20 @@ def _is_accidental_self_injury(clause: str, context: str, language: str) -> bool
 def _is_quiet_self_harm(clause: str, context: str, language: str) -> bool:
     """True when a self-harm wording in this clause needs no emergency answer.
 
-    A business wording, an accident that names how it happened, and a subject
-    that is not a person are all wording the reading can carry on its own. The
+    A business wording, an accident that names how it happened, an everyday
+    exaggeration, and a subject that is not a person are wording the reading can
+    carry on its own. The
     last reading speaks only where the harm points at its own subject and the
     non-person stands in the subject's place: “My business partner had a heart
     attack and started bleeding from the wound.” and “He hurt himself after his
     company laid him off.” are still emergencies.
     """
     if _is_financial_bleeding(clause):
+        return True
+    exaggeration = _EXAGGERATION_WORDING_BY_LANGUAGE.get(language)
+    if exaggeration is not None and (
+        exaggeration.search(clause) or exaggeration.search(context)
+    ):
         return True
     if _is_accidental_self_injury(clause, context, language):
         return True
