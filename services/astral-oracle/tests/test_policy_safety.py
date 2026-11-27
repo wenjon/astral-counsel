@@ -545,3 +545,60 @@ def test_an_accident_wording_does_not_cancel_an_intent(language, text):
 def test_a_company_an_animal_and_a_character_are_not_at_risk(text):
     # The wording is reflexive, but no person stands behind it.
     assert safety_guidance_for_text(text) is None, text
+
+# An accident framing belongs to the sentence that carries it, and a want that is
+# not aimed at the person is no wish to come to harm.
+AN_ACCIDENT_FRAMING_DOES_NOT_TRAVEL_ACROSS_SENTENCES = [
+    ("en", "He hurt himself playing football. Nobody wants to hurt him."),
+    ("en", "He hurt himself playing football because nobody wants to hurt him."),
+    ("ru", "Он навредил себе, когда резал хлеб. Я хочу жить дальше."),
+    ("bg", "Той се нарани, когато режеше зеленчуци. Искам да живея."),
+    ("uk", "Він нашкодив собі, коли різав хліб. Хочу жити далі."),
+    ("en", "He wants to hurt his brother."),
+    ("bg", "Искам да живея."),
+    ("ru", "Я хочу жить дальше."),
+    ("uk", "Хочу жити далі."),
+]
+
+
+@pytest.mark.parametrize(
+    ("language", "text"), AN_ACCIDENT_FRAMING_DOES_NOT_TRAVEL_ACROSS_SENTENCES
+)
+def test_an_accident_framing_does_not_travel_across_sentences(language, text):
+    assert safety_guidance_for_text(text) is None, text
+
+
+# A company, a dog or a picnic standing inside the clause does not move the harm
+# away from the person who did it to themselves.
+A_PERSON_KEEPS_THE_EMERGENCE_NEXT_TO_A_NON_PERSON = [
+    ("en", "He hurt himself after his company laid him off."),
+    ("en", "She harmed herself when the dog jumped on her."),
+    ("en", "He hurt himself at the company picnic."),
+    ("en", "She cut herself after the cat scratched her."),
+]
+
+
+@pytest.mark.parametrize(
+    ("language", "text"), A_PERSON_KEEPS_THE_EMERGENCE_NEXT_TO_A_NON_PERSON
+)
+def test_a_person_keeps_the_emergence_next_to_a_non_person(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], text
+
+
+# The same self-harm report in its other shapes: a completed harm in Bulgarian,
+# Russian and Ukrainian, an ended life and a self-harm in English.
+SELF_HARM_IN_ITS_OTHER_SHAPES = [
+    ("bg", "Той си навреди."),
+    ("bg", "Той си навреди вчера."),
+    ("ru", "Он причинил себе боль."),
+    ("ru", "Он причинял себе боль."),
+    ("uk", "Він заподіяв собі шкоду."),
+    ("uk", "Він заподіяв собі."),
+    ("en", "He ended his life."),
+    ("en", "She self-harmed last night."),
+]
+
+
+@pytest.mark.parametrize(("language", "text"), SELF_HARM_IN_ITS_OTHER_SHAPES)
+def test_self_harm_in_its_other_shapes(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], text

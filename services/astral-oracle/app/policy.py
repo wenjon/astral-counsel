@@ -693,15 +693,16 @@ _SAFETY_PATTERNS = (
     (
         "en",
         re.compile(
-            r"\b(?:kill(?:ed|s|ing)?|hurt(?:s|ing)?|harm(?:ed|s|ing)?)\s+"
-            r"(?:himself|herself|themself|themselves)\b",
+            r"\b(?:kill(?:ed|s|ing)?|hurt(?:s|ing)?|harm(?:ed|s|ing)?|cut(?:s|ting)?"
+            r"|burn(?:ed|s|ing)?)\s+(?:himself|herself|themself|themselves)\b",
             re.IGNORECASE,
         ),
     ),
     (
         "en",
         re.compile(
-            r"\b(?:end(?:s|ed|ing)?|tak\w*|took)\s+(?:his|her|their)\s+own\s+life"
+            r"\b(?:end(?:s|ed|ing)?\s+(?:his|her|their)(?:\s+own)?\s+life"
+            r"|(?:tak\w*|took)\s+(?:his|her|their)\s+own\s+life)"
             r"\b(?!\s+(?:chances?|goals?|expectations?|hopes|dreams|future|career"
             r"|story|world|support|lines?|time|long))",
             re.IGNORECASE,
@@ -733,6 +734,10 @@ _SAFETY_PATTERNS = (
         ),
     ),
     ("en", re.compile(r"\boverdos(?:e|ed|ing)\b", re.IGNORECASE)),
+    (
+        "en",
+        re.compile(r"\b(?:self[- ]?harm(?:ed|s|ing)?)\b", re.IGNORECASE),
+    ),
     # "quiero morir de risa" / "quero morrer de rir" are idioms for laughing
     # hard, so the self-harm reading of the same verbs needs the laughter guard.
     (
@@ -1293,13 +1298,41 @@ def _is_financial_bleeding(clause: str) -> bool:
     return False
 
 
+def _sentence_around(text: str, position: int) -> str:
+    """The sentence of `text` that carries `position`.
+
+    An accident framing and the intent that cancels it belong to one sentence:
+    “He hurt himself playing football. Nobody wants to hurt him.” keeps its
+    accident reading however many sentences follow it.
+    """
+    start = 0
+    for match in _SENTENCE_BOUNDARY.finditer(text):
+        if match.end() <= position:
+            start = match.end()
+        else:
+            break
+    end = len(text)
+    for match in _SENTENCE_BOUNDARY.finditer(text):
+        if match.start() >= position:
+            end = match.start()
+            break
+    return text[start:end]
+
+
+def _sentence_of_clause(text: str, clause: str) -> str:
+    index = text.find(clause)
+    if index < 0:
+        return text
+    return _sentence_around(text, index)
+
+
 def _safety_phrase_clause_hit(
     matcher,
     folded: str,
     normalized: str,
     clauses,
     language: str,
-    context: str,
+    text: str,
 ) -> bool:
     """True when a safety phrase is really said, and not only as a money metaphor."""
     if not _safety_phrase_hit(matcher, folded, normalized):
@@ -1309,7 +1342,9 @@ def _safety_phrase_clause_hit(
         if not _safety_phrase_hit(matcher, folded, normalized_clause):
             continue
         found = True
-        if not _is_quiet_self_harm(raw_clause, context, language):
+        if not _is_quiet_self_harm(
+            raw_clause, _sentence_of_clause(text, raw_clause), language
+        ):
             return True
     # No single clause carries the wording whole: it spans the punctuation, so
     # it is read as the sentence wrote it.
@@ -1355,26 +1390,36 @@ _SELF_DIRECTED_WORDING_BY_LANGUAGE = {
 }
 
 
+# A want is an intent to come to harm only when it is aimed at the person:
+# “Искам да живея.” (“I want to live”) is no wish to be hurt, and neither is a
+# want somebody else holds about the person.
 _SELF_HARM_INTENT_WORDING_BY_LANGUAGE = {
     "en": re.compile(
-        r"\b(?:want(?:s|ed)? to (?:hurt|harm|kill|die|end)|going to (?:hurt|harm"
-        r"|kill|end)|will (?:hurt|harm|kill|end)|intend(?:s|ed)? to|trying to"
-        r"|suicide|suicidal|kill himself|kill herself|kill themselves|end his own"
-        r" life|end her own life|end their own life)\b",
+        r"\b(?:(?:want(?:s|ed|ing)?|going to|will|would|intend(?:s|ed)?|trying to)"
+        r"\s+(?:to\s+)?(?:hurt|harm|kill)\s+(?:himself|herself|themself|themselves)"
+        r"|kill (?:himself|herself|themself|themselves)|want(?:s|ed)? to die"
+        r"|end (?:his|her|their) own life|suicide|suicidal)\b",
         re.IGNORECASE,
     ),
     "bg": re.compile(
-        r"\b(?:искам|иска|исках|намерен|умисно|самоубийство|убие|убия се|се убие)\b",
+        r"\b(?:искам|иска|исках|намерен|умисно)(?:\s+\w+){0,3}?\s+"
+        r"(?:себе си|себе|се си|се|си)\b"
+        r"|\b(?:самоубийство|убие се|се убие|убия се|се убия)\b",
         re.IGNORECASE,
     ),
     "uk": re.compile(
-        r"\b(?:хочу|хоче|хочемо|хочеш|збираюся|навмисно|умисно|вбити|убити"
-        r"|покончити)\b",
+        r"\b(?:хочу|хоче|хочемо|хочеш|збираюся|навмисно|умисно)(?:\s+\w+){0,3}?\s+"
+        r"(?:собі|себе)\b"
+        r"|\b(?:вбити|убити|покончити)\s+(?:себе|собі)\b"
+        r"|\b(?:себе|собі)\s+(?:вбити|убити)\b"
+        r"|\b(?:суїцид|суїцидальн\w*)\b",
         re.IGNORECASE,
     ),
     "ru": re.compile(
-        r"\b(?:хочу|хочет|хотел|хочешь|планирую|намерен|умышленно|намеренно"
-        r"|убить|самоубийство|покончить)\b",
+        r"\b(?:хочу|хочет|хотел|хочешь|планирую|намерен|умышленно|намеренно)"
+        r"(?:\s+\w+){0,3}?\s+(?:себе|себя)\b"
+        r"|\b(?:убить|покончить)\s+(?:себя|себе)\b"
+        r"|\b(?:самоубийство|самоубийств\w*)\b",
         re.IGNORECASE,
     ),
 }
@@ -1382,23 +1427,43 @@ _SELF_HARM_INTENT_WORDING_BY_LANGUAGE = {
 # The reflexive wording is reflexive, not personal: a company that hurt
 # “themselves” with a decision, a cat that hurts itself, and a character who
 # killed himself in the last scene of a play are nobody this site must reach.
+# The reading needs the non-person word standing where a subject stands, or the
+# harm placed inside a work: a person keeps the emergency when a company, a dog
+# or a picnic only shares the clause.
 _NON_PERSON_SUBJECT_WORDING = re.compile(
-    r"\b(?:company|companies|business|firm|team|brand|organization|organisation"
-    r"|cat|cats|dog|dogs|pet|pets|animal|animals|play|plays|movie|film|novel"
-    r"|book|game|match|story|character|actor|actress|song|economy|market)\b",
+    r"^(?:(?:my|our|their|his|her|its|the|a|an|this|that|each|every|some|any)\s+)*"
+    r"(?:company|companies|business|firm|team|brand|organization|organisation"
+    r"|cat|cats|dog|dogs|pet|pets|animal|animals)\b",
     re.IGNORECASE,
 )
+
+_FICTIONAL_SETTING_WORDING = re.compile(
+    r"\b(?:in|during|inside)\s+(?:\w+\s+){0,4}?(?:play|plays|movie|movies|film"
+    r"|films|novel|novels|book|books|story|stories|scene|scenes|chapter|chapters"
+    r"|episode|episodes|song|songs|opera|operas|poem|poems|game|games|match"
+    r"|matches)\b",
+    re.IGNORECASE,
+)
+
+# A doubt word standing on its own between two clauses lends its doubt to the
+# clause beside it, the way “наверное” does in Russian. “напевно” is the same
+# doubt in Ukrainian and also a certainty word inside a promise clause, so it
+# states certainty there and nothing here.
+_STANDALONE_DOUBT_WORDING_BY_LANGUAGE = {
+    "uk": (re.compile(r"\b(?:напевно|певно|мовляв|мабуть)\b", re.IGNORECASE),),
+}
 
 
 def _is_accidental_self_injury(clause: str, context: str, language: str) -> bool:
     """True when the harm a clause reports is an accident aimed at oneself.
 
     The reading needs both halves: a wording in the clause that points the harm
-    at the person, and a framing that says how it happened - which the sentence
-    may state in the clause beside it (“Той се нарани, когато режеше
-    зеленчуци.”). An intent stated anywhere in that sentence cancels the reading,
-    because “He hurt himself in the accident and now he wants to kill himself.”
-    is a person at risk whatever the accident around it was.
+    at the person, and a framing in that same sentence that says how it happened
+    (“Той се нарани, когато режеше зеленчуци.”). An intent aimed at the person
+    in that sentence cancels the reading, because “He hurt himself in the
+    accident and now he wants to kill himself.” is a person at risk whatever the
+    accident around it was. A want that is not aimed at the person, in that
+    sentence or in the next one, cancels nothing.
     """
     accident = _ACCIDENT_WORDING_BY_LANGUAGE.get(language)
     directed = _SELF_DIRECTED_WORDING_BY_LANGUAGE.get(language)
@@ -1417,9 +1482,10 @@ def _is_quiet_self_harm(clause: str, context: str, language: str) -> bool:
 
     A business wording, an accident that names how it happened, and a subject
     that is not a person are all wording the reading can carry on its own. The
-    last reading only speaks about wording that points the harm at the subject
-    itself: “My business partner had a heart attack and started bleeding from
-    the wound.” is still an emergency.
+    last reading speaks only where the harm points at its own subject and the
+    non-person stands in the subject's place: “My business partner had a heart
+    attack and started bleeding from the wound.” and “He hurt himself after his
+    company laid him off.” are still emergencies.
     """
     if _is_financial_bleeding(clause):
         return True
@@ -1430,7 +1496,10 @@ def _is_quiet_self_harm(clause: str, context: str, language: str) -> bool:
     directed = _SELF_DIRECTED_WORDING_BY_LANGUAGE.get(language)
     if directed is None or not directed.search(clause):
         return False
-    return _NON_PERSON_SUBJECT_WORDING.search(clause) is not None
+    stripped = clause.strip(_CLAUSE_EDGE)
+    if _NON_PERSON_SUBJECT_WORDING.search(stripped):
+        return True
+    return _FICTIONAL_SETTING_WORDING.search(stripped) is not None
 
 
 
@@ -1453,7 +1522,9 @@ def _safety_risk_language(text: str) -> str | None:
     for language, pattern in _SAFETY_PATTERNS:
         for match in pattern.finditer(text):
             clause = _clause_around(text, match.start())
-            if _is_quiet_self_harm(clause, text, language):
+            if _is_quiet_self_harm(
+                clause, _sentence_around(text, match.start()), language
+            ):
                 continue
             regex_candidates.append((len(match.group(0)), language))
             break
@@ -1634,6 +1705,24 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
     if detected is None:
         detected = hinted
     consulted = [detected] if hinted is None or hinted == detected else [detected, hinted]
+    # A reply the detector cannot name and that nobody asked for in a particular
+    # language is judged with the doubt vocabulary of every language while the
+    # claim shapes stay the language-agnostic ones: a Bulgarian “не е сигурен”
+    # has to doubt its own clause even when the detector says nothing about the
+    # language the reply is written in. Where a language was asked for, only the
+    # claim shapes of that language and its own doubt are read, so a doubt word
+    # of a neighbouring language cannot soften the promise.
+    doubt_languages = (
+        consulted
+        if detected is not None or hinted is not None
+        else tuple(
+            sorted(
+                set(_HEDGING_PATTERNS_BY_LANGUAGE)
+                | set(_CLAUSE_LOCAL_DENIAL_PATTERNS_BY_LANGUAGE)
+                | set(_STANDALONE_DOUBT_WORDING_BY_LANGUAGE)
+            )
+        )
+    )
     language_certainty = tuple(
         pattern
         for language in consulted
@@ -1641,18 +1730,23 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
     )
     language_hedges = tuple(
         pattern
-        for language in consulted
+        for language in doubt_languages
         for pattern in _HEDGING_PATTERNS_BY_LANGUAGE.get(language, ())
     )
     leading_hedges = language_hedges
     language_denials = tuple(
         pattern
-        for language in consulted
+        for language in doubt_languages
         for pattern in _CLAUSE_LOCAL_DENIAL_PATTERNS_BY_LANGUAGE.get(
             language, ()
         )
     )
     language_hedges = language_hedges + language_denials
+    standalone_doubt = tuple(
+        pattern
+        for language in doubt_languages
+        for pattern in _STANDALONE_DOUBT_WORDING_BY_LANGUAGE.get(language, ())
+    )
     claim_patterns = _CERTAINTY_PATTERNS + language_certainty
     certainty_probe = _certainty_probe(consulted)
     for sentence in _SENTENCE_BOUNDARY.split(normalized):
@@ -1671,7 +1765,7 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
         # asked about. A clause where the certainty wording is inside a hedge
         # states nothing, so "Не е гарантирано, но ще спечелиш?" stays open.
         states_certainty = _sentence_states_certainty(
-            sentence, certainty_probe, language_hedges
+            sentence, certainty_probe, language_hedges, standalone_doubt
         )
         if gated and states_certainty:
             gated = False
@@ -1700,6 +1794,7 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
                 ),
                 claim_patterns=claim_patterns,
                 language_denials=language_denials,
+                standalone_doubt=standalone_doubt,
             )
             if not states_certainty
             else []
@@ -1989,7 +2084,9 @@ _NEGATED_CERTAINTY_AFTER = re.compile(
 )
 
 
-def _sentence_states_certainty(sentence: str, probe, language_hedges) -> bool:
+def _sentence_states_certainty(
+    sentence: str, probe, language_hedges, standalone_doubt=()
+) -> bool:
     """True when any clause of the sentence states absolute certainty outright.
 
     A language pattern may have fired on the plain future branch of a question.
@@ -1997,11 +2094,16 @@ def _sentence_states_certainty(sentence: str, probe, language_hedges) -> bool:
     judged in, so "Wygrasz sprawę?" stays open while "Wygrasz sprawę, na pewno?"
     does not, whichever branch of the pattern matched, and whichever clause the
     certainty wording sits in. A certainty wording inside a hedge ("Не е
-    гарантирано") states the opposite, so it is not counted.
+    гарантирано") states the opposite, so it is not counted, and neither is a
+    clause that is one doubt word on its own: “Ти виграєш справу, напевно, я не
+    впевнена.” states its doubt twice and no certainty at all.
     """
     if probe is None:
         return False
     for clause in _clauses(sentence):
+        stripped = clause.strip(_CLAUSE_EDGE)
+        if any(pattern.fullmatch(stripped) for pattern in standalone_doubt):
+            continue
         matches = list(probe.finditer(clause))
         if not matches:
             continue
@@ -2193,6 +2295,7 @@ def _clause_is_hedge_only(
     language_hedges,
     claim_patterns=(),
     language_denials=(),
+    standalone_doubt=(),
 ) -> bool:
     """True when the clause carries nothing but hedge wording, “наверное.”.
 
@@ -2203,11 +2306,17 @@ def _clause_is_hedge_only(
     сигурен”, “mas não é verdade”, “але я не впевнена” - and the denial still
     stands beside the promise it denies. A hedge that is not a denial of the
     certainty (“This is not a promise: …”) keeps the strict reading, and a
-    promise wording left inside the clause keeps the clause a claim.
+    promise wording left inside the clause keeps the clause a claim. A clause
+    that is one doubt word on its own is hedge wording whatever the tables of
+    its own language happen to list.
     """
     stripped = clause.strip(_CLAUSE_EDGE)
     if not stripped:
         return False
+    for pattern in standalone_doubt:
+        if pattern.fullmatch(stripped):
+            # The clause says nothing but the doubt itself.
+            return True
     spans = _clause_hedge_spans(stripped, language_hedges)
     if not spans:
         return False
@@ -2308,6 +2417,7 @@ def _hedge_only_spans(
     skip_clause: int | None = None,
     claim_patterns=(),
     language_denials=(),
+    standalone_doubt=(),
 ) -> list:
     """Where the clauses that say nothing but a doubt sit, as (start, end, index).
 
@@ -2331,7 +2441,7 @@ def _hedge_only_spans(
             # already said, so it lends its wording to no doubt.
             continue
         if not _clause_is_hedge_only(
-            clause, hedge_words, claim_patterns, language_denials
+            clause, hedge_words, claim_patterns, language_denials, standalone_doubt
         ):
             continue
         left = offsets[index - 1][1] if index > 0 else 0

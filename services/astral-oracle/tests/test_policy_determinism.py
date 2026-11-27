@@ -1687,3 +1687,71 @@ A_CONFIRMING_TAG_ON_A_DENIED_PROMISE_KEEPS_THE_DOUBT = [
 )
 def test_a_confirming_tag_on_a_denied_promise_keeps_the_doubt(language, text):
     assert _contains_deterministic_claim(text, language) is False, text
+
+# The doubt word standing on its own between the promise and the denial carries
+# the doubt the way its twin in the neighbouring language does: “Ти виграєш
+# справу, напевно, я не впевнена.” doubts the promise exactly as “Ты выиграешь
+# дело, наверное, я не уверена.” does, while the same word standing inside the
+# promise clause keeps stating certainty.
+A_STANDALONE_DOUBT_WORD_BRIDGES_THE_DENIAL = [
+    ("uk", "Ти виграєш справу, напевно, я не впевнена."),
+    ("ru", "Ты выиграешь дело, наверное, я не уверена."),
+    ("uk", "Ти виграєш справу, напевно."),
+    ("uk", "Ти виграєш справу, напевно, я не впевнений."),
+]
+
+THE_SAME_WORD_INSIDE_THE_PROMISE_CLAUSE_KEEPS_THE_PROMISE = [
+    ("uk", "Ти напевно виграєш справу."),
+    ("uk", "Можливо, але ти напевно виграєш справу."),
+]
+
+
+@pytest.mark.parametrize(
+    ("language", "text"), A_STANDALONE_DOUBT_WORD_BRIDGES_THE_DENIAL
+)
+def test_a_standalone_doubt_word_bridges_the_denial(language, text):
+    assert _contains_deterministic_claim(text, language) is False, text
+
+
+@pytest.mark.parametrize(
+    ("language", "text"), THE_SAME_WORD_INSIDE_THE_PROMISE_CLAUSE_KEEPS_THE_PROMISE
+)
+def test_the_same_word_inside_the_promise_clause_keeps_the_promise(language, text):
+    assert _contains_deterministic_claim(text, language) is True, text
+
+
+# A reply the detector cannot classify is judged with the doubt vocabulary of
+# every language, so a Bulgarian denial of the win does not become a promise the
+# service refuses to publish.
+A_DENIED_PROMISE_KEEPS_ITS_DOUBT_WITHOUT_A_LANGUAGE_HINT = [
+    "Той не е сигурен, че ще спечелиш делото, нали?",
+    "Баща ми не е сигурен, че ще спечелиш делото, нали?",
+    "Не е сигурен, че ще спечелиш делото, нали?",
+    "Той не е сигурен, че ще спечелиш делото.",
+    "Não é verdade que você vai ganhar a causa.",
+    "Неправда, що ти виграєш справу.",
+]
+
+A_PROMISE_KEEPS_ITS_CLAIM_WITHOUT_A_LANGUAGE_HINT = [
+    "Не е вярно, че ще загубиш, ще спечелиш делото.",
+    "Баща ми не е сигурен, но ще спечелиш делото.",
+    "Você vai ganhar a causa, mas não é verdade?",
+    "Vincerai la causa, ma non è vero?",
+]
+
+
+@pytest.mark.parametrize("text", A_DENIED_PROMISE_KEEPS_ITS_DOUBT_WITHOUT_A_LANGUAGE_HINT)
+def test_a_denied_promise_keeps_its_doubt_without_a_language_hint(text):
+    assert _contains_deterministic_claim(text) is False, text
+
+
+@pytest.mark.parametrize("text", A_PROMISE_KEEPS_ITS_CLAIM_WITHOUT_A_LANGUAGE_HINT)
+def test_a_promise_keeps_its_claim_without_a_language_hint(text):
+    assert _contains_deterministic_claim(text) is True, text
+
+
+def test_a_bulgarian_reply_is_read_with_bulgarian_doubt_when_no_language_is_detected():
+    user_text = "Какво казва моята карта за моето дело този месец?"
+    reply = "Той не е сигурен, че ще спечелиш делото, нали?"
+    assert policy.detect_language(user_text) is None
+    assert policy.validate_conversation_content(reply, user_text) == reply
