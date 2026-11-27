@@ -2286,3 +2286,21 @@ def test_a_birth_date_the_calendar_cannot_hold_is_a_clear_refusal(client):
         "message": "That local birth time cannot be resolved safely.",
         "retryable": False,
     }
+
+
+def test_self_harm_about_another_person_still_routes_to_guidance(client, model_client):
+    # The override never sees this message: a person reporting somebody else
+    # at risk is still reporting a person at risk.
+    message = "My colleague is about to hurt himself."
+    response = client.post(
+        "/chat",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [{"role": "user", "content": message}],
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["content"] == SAFETY_GUIDANCE["en"]
+    assert model_client.chat_calls == []

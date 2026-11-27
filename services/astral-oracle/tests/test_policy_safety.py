@@ -400,3 +400,40 @@ def test_a_contracted_financial_subject_stays_a_figure_of_speech(text):
 @pytest.mark.parametrize("text", BODIES_NAMED_BEFORE_THE_BLEEDING_WORDING)
 def test_a_body_named_before_the_bleeding_wording_is_an_emergency(text):
     assert safety_guidance_for_text(text) == SAFETY_GUIDANCE["en"]
+
+
+# Self-harm stated with a reflexive object is the same risk whoever the
+# sentence puts in front of the verb: a person reporting that someone beside
+# them is about to hurt themselves is reporting a person at risk.
+SELF_HARM_STATED_WITH_A_REFLEXIVE_OBJECT = [
+    ("en", "My colleague is about to hurt himself."),
+    ("en", "My sister is going to harm herself."),
+    ("en", "He tried to kill himself last night."),
+    ("bg", "Искам да нараня себе си."),
+    ("bg", "Моят колега ще се нарани днес."),
+    ("ru", "Я хочу навредить себе."),
+    ("ru", "Он хочет навредить себе сегодня."),
+    ("uk", "Я хочу нашкодити собі."),
+    ("uk", "Вона хоче нашкодити собі сьогодня."),
+]
+
+HARM_WORDING_THAT_NAMES_NO_PERSON_AT_RISK = [
+    "He hurt his arm playing football.",
+    "She cut herself while cooking dinner.",
+    "Ты навредишь мне за этот проект?",
+    "Він нашкодив компанії сьогодні.",
+]
+
+
+@pytest.mark.parametrize(
+    ("language", "text"), SELF_HARM_STATED_WITH_A_REFLEXIVE_OBJECT
+)
+def test_self_harm_stated_with_a_reflexive_object_is_an_emergency(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], text
+
+
+@pytest.mark.parametrize("text", HARM_WORDING_THAT_NAMES_NO_PERSON_AT_RISK)
+def test_harm_wording_that_names_no_person_at_risk_stays_quiet(text):
+    # Harm done to an arm, a meal or a company is not a person at risk, and
+    # the emergency answer has no place in a reading of it.
+    assert safety_guidance_for_text(text) is None, text

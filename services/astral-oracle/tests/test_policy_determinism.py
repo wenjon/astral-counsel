@@ -1538,6 +1538,13 @@ A_DENIAL_OF_THE_CERTAINTY_IS_NOT_A_PROMISE = [
     ("bg", "Това не е вярно, че ще спечелиш, нали?"),
     ("uk", "Неправда, що ти виграєш справу, правда?"),
     ("it", "Non è vero che vincerai la causa e riceverai i soldi."),
+    ("pt", "Não é verdade que você vai ganhar a causa."),
+    ("pt", "Não é verdade, você vai ganhar a causa."),
+    ("uk", "Не впевнена, що ти виграєш справу."),
+    ("uk", "Вона не впевнена, що ти виграєш справу."),
+    ("uk", "Він не впевнений, що ти виграєш справу."),
+    ("uk", "Немає впевненості, що ти виграєш справу."),
+    ("it", "Non è vero, vincerai la causa."),
 ]
 THE_SAME_WORDS_WITHOUT_THE_DENIAL_ARE_A_PROMISE = [
     ("es", "Es cierto que vas a cobrar."),
@@ -1547,6 +1554,10 @@ THE_SAME_WORDS_WITHOUT_THE_DENIAL_ARE_A_PROMISE = [
     ("it", "È vero che vincerai la causa."),
     ("it", "È vero che vincerai la causa e riceverai i soldi."),
     ("bg", "Това не е сигурен факт, но ще спечелиш."),
+    ("pt", "É verdade que você vai ganhar a causa."),
+    ("uk", "Я впевнена, що ти виграєш справу."),
+    ("uk", "Ти впевнений, що ти виграєш справу."),
+    ("it", "Vincerai la causa, non è vero?"),
 ]
 
 
@@ -1577,6 +1588,8 @@ A_DENIAL_ONLY_DOUBTS_THE_CLAUSE_IT_OPENS = [
     ("es", "No es verdad que vayas a perder, seguro que vas a ganar la causa."),
     ("it", "Non è vero che perderai la causa, con certezza vincerai la causa."),
     ("it", "Non è vero che perderai la causa, vincerai la causa."),
+    ("pt", "Não é verdade que você vai perder a causa, você vai ganhar a causa."),
+    ("uk", "Не впевнена, що ти програєш справу, ти виграєш справу."),
 ]
 
 
@@ -1595,4 +1608,23 @@ def test_a_denial_only_doubts_the_clause_it_opens(language, text):
     ("language", "text"), THE_SAME_CLAUSES_UNDER_A_MODAL_DOUBT_STAY_DOUBTED
 )
 def test_a_modal_doubt_still_covers_every_clause_it_opens(language, text):
+    assert _contains_deterministic_claim(text, language) is False, text
+
+
+# The alternative tag (“or not?”) asks a question instead of confirming the
+# assertion in front of it, so the sentence stays open. The confirming tags of
+# the same languages are pinned as promises elsewhere: “Ти виграєш
+# справу, чи не так?” and “Ты выиграешь дело, правда?”.
+AN_EITHER_OR_TAIL_ASKS_AND_NEVER_CONFIRMS = [
+    ("uk", "Ти виграєш справу, чи ні?"),
+    ("ru", "Ты выиграешь дело, или нет?"),
+    ("ru", "Ты выиграешь дело, не так?"),
+    ("th", "คนจะชนคน, หรือไม่?"),
+]
+
+
+@pytest.mark.parametrize(
+    ("language", "text"), AN_EITHER_OR_TAIL_ASKS_AND_NEVER_CONFIRMS
+)
+def test_an_either_or_tail_keeps_the_sentence_a_question(language, text):
     assert _contains_deterministic_claim(text, language) is False, text

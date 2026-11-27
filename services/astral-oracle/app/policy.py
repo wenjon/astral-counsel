@@ -693,6 +693,21 @@ _SAFETY_PATTERNS = (
     (
         "en",
         re.compile(
+            r"\b(?:kill(?:ing)?|hurt(?:ing)?|harm(?:ing)?)\s+"
+            r"(?:himself|herself|themself|themselves)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "en",
+        re.compile(
+            r"\b(?:end|tak\w*)\s+(?:his|her|their)\s+life\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "en",
+        re.compile(
             r"\b(?:going to|gonna|will|plan to|intend to)\s+end it all\b",
             re.IGNORECASE,
         ),
