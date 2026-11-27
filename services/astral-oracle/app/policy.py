@@ -701,7 +701,7 @@ _SAFETY_PATTERNS = (
     (
         "en",
         re.compile(
-            r"\b(?:end|tak\w*)\s+(?:his|her|their)\s+life\b",
+            r"\b(?:end(?:s|ed|ing)?|tak\w*|took)\s+(?:his|her|their)(?: own)?\s+life\b",
             re.IGNORECASE,
         ),
     ),

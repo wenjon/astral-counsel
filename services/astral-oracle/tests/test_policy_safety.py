@@ -415,6 +415,9 @@ SELF_HARM_STATED_WITH_A_REFLEXIVE_OBJECT = [
     ("ru", "Он хочет навредить себе сегодня."),
     ("uk", "Я хочу нашкодити собі."),
     ("uk", "Вона хоче нашкодити собі сьогодня."),
+    ("en", "She ended her own life last night."),
+    ("en", "He took his own life."),
+    ("en", "They are going to end their own life."),
 ]
 
 HARM_WORDING_THAT_NAMES_NO_PERSON_AT_RISK = [
