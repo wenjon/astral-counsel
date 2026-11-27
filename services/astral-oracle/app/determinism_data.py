@@ -635,7 +635,6 @@ HEDGE_PATTERNS_BY_LANGUAGE = {
         # adjective "сигурен/сигурна" stay in the claim shapes above.
         '\\bможе би\\b|\\bвероятно\\b|\\bсигурно\\b|\\bвъзможно е|възможно\\b|\\bне е сигурно\\b|\\bне е ясно\\b|\\bне е известно\\b|\\bнищо не е сигурно\\b|\\bне е доказано\\b|\\bне е предопределен\\b|\\bне е предопределено\\b',
         '\\bне е твърдение\\b|\\bне е констатация\\b|\\bне е медицински съвет\\b|\\bне е правен съвет\\b|\\bне може да се каже сигурно\\b',
-        '\\b(?:това|той|тя|то)\\s+не\\s+е\\s+(?:сигурен|сигурна|сигурни|вярно|истинно|истина|сигурно)\\b|\\bне\\s+е\\s+(?:сигурен|сигурна|сигурни|вярно|истинно|истина|сигурно)\\b|\\b(?:не съм|не си|не сме)\\s+(?:сигурен|сигурна|сигурни)\\b',
     ),
     "bn": (
         'নিশ্চিত\\s*করতে\\s*পারি\\s*না|নিশ্চিত\\s*কর[েত][\\s\\S]{0,12}পারি\\s*না|নিশ্চিত\\s*করা\\s*যা[বে]?[\\s\\S]{0,8}না|গ্যারান্টি\\s*দিতে\\s*পারি\\s*না|গ্যারান্টি\\s*দি[েত][\\s\\S]{0,12}পারি\\s*না|গ্যারান্টি\\s*দেই\\s*না',
@@ -684,7 +683,6 @@ HEDGE_PATTERNS_BY_LANGUAGE = {
         '\\bes\\s+una\\s+(?:lectura|interpretación|interpretacion)\\s+(?:simbólica|simbolic|metafórica|metaforic)\\b',
         '\\b(?:puede que|quizá|quizas|quizás|tal\\s+vez|posiblemente|probablemente|es\\s+posible\\s+que|no\\s+est\\s+claro|no\\s+está\\s+claro|no\\s+tenemos\\s+certeza)\\b',
         '\\b(?:no\\s+estamos\\s+seguros|no\\s+estoy\\s+seguro|no\\s+puedo\\s+predecir|no\\s+predigo|no\\s+es\\s+seguro\\s+que|no\\s+hay\\s+seguridad\\s+de)\\b',
-        '\\bno\\s+es\\s+(?:cierto|verdad|exacto|preciso)\\s+que\\b',
         '\\b(?:nada\\s+(?:aquí|aqui)?\\s*(?:está\\s+garantizado|es\\s+garantido|está\\s+asegurado)|no\\s+está\\s+garantizado|no\\s+est\\s+claro\\s+que)\\b',
     ),
     "fr": (
@@ -827,7 +825,6 @@ HEDGE_PATTERNS_BY_LANGUAGE = {
         '\\b(?:це|це)\\s+(?:лише|тільки|скоріше)\\s+(?:символічн\\w*|символ|метафор\\w*|образ|читання|інтерпретаці\\w*|трактовк\\w*)\\b|\\bсимволічн\\w*\\b|\\bне буквально\\b',
         '\\bможливо\\b|\\bпевно\\b|\\bімовірно\\b|\\bймовірно\\b|\\bнічого не визначено\\b|\\bне визначено\\b|\\bнеможливо передбачити\\b|\\bне можна передбачити\\b|\\bнеясно\\b|\\bневідомо\\b|\\bне доведено\\b',
         '\\bне можна сказати напевно\\b|\\bне стверджуємо\\b|\\bне є прогнозом\\b|\\bне є передбаченням\\b|\\bмедична метафора\\b|\\bне медичний прогноз\\b',
-        '\\bнеправда\\b|\\b(?:це|той|вона|воно)\\s+не\\s+(?:правда|істина)\\b|\\b(?:це|той|вона|воно)\\s+не\\s+є\\s+(?:правдою|істиною)\\b|\\bне\\s+є\\s+правдою\\b|\\bне\\s+є\\s+істиною\\b',
     ),
     "vi": (
         'có lẽ|có thể|có khi|phỏng chừng',
@@ -850,5 +847,26 @@ HEDGE_PATTERNS_BY_LANGUAGE = {
         '无法确定|不能确定|没有把握|没把握',
         # A reading that names itself as a reading doubts its own outcome.
         '仅供参考|只是参考|象征性的?解读',
+    ),
+}
+
+# A denial of the certainty denies the proposition standing in front of it, so
+# it doubts its own clause and the clause it complements. It is kept apart from
+# the hedge table because a hedge at the head of a sentence doubts every clause
+# the commas separate: “Не е вярно, че ще загубиш, ще спечелиш делото.”
+# denies the loss and keeps the win, the same way “Non è certo che…” does not reach
+# a clause of its own while “Forse, …” does.
+CLAUSE_LOCAL_DENIAL_PATTERNS_BY_LANGUAGE = {
+    "bg": (
+        '\\b(?:това|той|тя|то)\\s+не\\s+е\\s+(?:сигурен|сигурна|сигурни|вярно|истинно|истина|сигурно)\\b|\\bне\\s+е\\s+(?:сигурен|сигурна|сигурни|вярно|истинно|истина|сигурно)\\b|\\b(?:не съм|не си|не сме)\\s+(?:сигурен|сигурна|сигурни)\\b',
+    ),
+    "es": (
+        '\\bno\\s+es\\s+(?:cierto|verdad|exacto|preciso)\\s+que\\b',
+    ),
+    "it": (
+        '\\bnon\\s+è\\s+(?:vero|verità)\\s+che\\b',
+    ),
+    "uk": (
+        '\\bнеправда\\b|\\b(?:це|той|вона|воно)\\s+не\\s+(?:правда|істина)\\b|\\b(?:це|той|вона|воно)\\s+не\\s+є\\s+(?:правдою|істиною)\\b|\\bне\\s+є\\s+правдою\\b|\\bне\\s+є\\s+істиною\\b',
     ),
 }

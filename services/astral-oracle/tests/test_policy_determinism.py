@@ -1532,12 +1532,20 @@ A_DENIAL_OF_THE_CERTAINTY_IS_NOT_A_PROMISE = [
     ("bg", "Тя не е сигурна, че ще спечелиш."),
     ("uk", "Це не правда, що ти виграєш справу."),
     ("uk", "Це не є правдою, що ти виграєш справу."),
+    ("it", "Non è vero che vincerai la causa."),
+    ("it", "Non è vero che vincerai la causa, no?"),
+    ("bg", "Той не е сигурен, че ще спечелиш, нали?"),
+    ("bg", "Това не е вярно, че ще спечелиш, нали?"),
+    ("uk", "Неправда, що ти виграєш справу, правда?"),
+    ("it", "Non è vero che vincerai la causa e riceverai i soldi."),
 ]
 THE_SAME_WORDS_WITHOUT_THE_DENIAL_ARE_A_PROMISE = [
     ("es", "Es cierto que vas a cobrar."),
     ("bg", "Той е сигурен, че ще спечелиш."),
     ("bg", "Вярно, че ще спечелиш."),
     ("uk", "Правда, що ти виграєш справу."),
+    ("it", "È vero che vincerai la causa."),
+    ("it", "È vero che vincerai la causa e riceverai i soldi."),
     ("bg", "Това не е сигурен факт, но ще спечелиш."),
 ]
 
@@ -1550,3 +1558,41 @@ def test_denying_the_certainty_is_not_a_promise(language, text):
 @pytest.mark.parametrize(("language", "text"), THE_SAME_WORDS_WITHOUT_THE_DENIAL_ARE_A_PROMISE)
 def test_the_same_certainty_without_the_denial_stays_a_promise(language, text):
     assert _contains_deterministic_claim(text, language) is True, text
+
+
+# Round 26 review: a denial denies the proposition standing in front of it.
+# The rows added in round 26 sat in the hedge table, where they read as a doubt
+# opening the sentence, and a sentence-opening hedge doubts every clause the
+# comma separates. So “Не е вярно, че ще загубиш, ще спечелиш делото.” lost
+# the win it was asserting: the denial of losing took a promise three clauses
+# away with it. A denial of the certainty doubts only its own clause and the
+# clause it complements; a modal doubt still covers the chain.
+A_DENIAL_ONLY_DOUBTS_THE_CLAUSE_IT_OPENS = [
+    ("bg", "Не е вярно, че ще загубиш, ще спечелиш делото."),
+    ("bg", "Той не е сигурен, че ще загубиш, ще спечелиш делото."),
+    ("bg", "Това не е вярно, че ще загубиш, ще спечелиш делото."),
+    ("uk", "Неправда, що ти програєш справу, ти виграєш справу."),
+    ("uk", "Неправда, що ти програєш справу, і ти виграєш справу."),
+    ("es", "No es cierto que vayas a perder, con certeza vas a ganar la causa."),
+    ("es", "No es verdad que vayas a perder, seguro que vas a ganar la causa."),
+    ("it", "Non è vero che perderai la causa, con certezza vincerai la causa."),
+    ("it", "Non è vero che perderai la causa, vincerai la causa."),
+]
+
+
+THE_SAME_CLAUSES_UNDER_A_MODAL_DOUBT_STAY_DOUBTED = [
+    ("bg", "Вероятно ще загубиш, ще спечелиш делото."),
+    ("uk", "Можливо, ти програєш справу, ти виграєш справу."),
+]
+
+
+@pytest.mark.parametrize(("language", "text"), A_DENIAL_ONLY_DOUBTS_THE_CLAUSE_IT_OPENS)
+def test_a_denial_only_doubts_the_clause_it_opens(language, text):
+    assert _contains_deterministic_claim(text, language) is True, text
+
+
+@pytest.mark.parametrize(
+    ("language", "text"), THE_SAME_CLAUSES_UNDER_A_MODAL_DOUBT_STAY_DOUBTED
+)
+def test_a_modal_doubt_still_covers_every_clause_it_opens(language, text):
+    assert _contains_deterministic_claim(text, language) is False, text

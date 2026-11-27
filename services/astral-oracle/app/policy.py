@@ -18,6 +18,7 @@ from app.language_data import (
 )
 from app.determinism_data import (
     CERTAINTY_PATTERNS_BY_LANGUAGE,
+    CLAUSE_LOCAL_DENIAL_PATTERNS_BY_LANGUAGE,
     HEDGE_PATTERNS_BY_LANGUAGE,
 )
 from app.safety_data import SAFETY_GUIDANCE, SAFETY_PAYLOAD_LABELS, SAFETY_PHRASES
@@ -1499,6 +1500,14 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
         for language in consulted
         for pattern in _HEDGING_PATTERNS_BY_LANGUAGE.get(language, ())
     )
+    leading_hedges = language_hedges
+    language_hedges = language_hedges + tuple(
+        pattern
+        for language in consulted
+        for pattern in _CLAUSE_LOCAL_DENIAL_PATTERNS_BY_LANGUAGE.get(
+            language, ()
+        )
+    )
     claim_patterns = _CERTAINTY_PATTERNS + language_certainty
     certainty_probe = _certainty_probe(consulted)
     for sentence in _SENTENCE_BOUNDARY.split(normalized):
@@ -1525,17 +1534,27 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
         # A hedge standing at the very start of the sentence doubts everything
         # the commas separate after it, unless an adversative ends its scope.
         leading_hedge_end = (
-            _leading_hedge_end(sentence, language_hedges)
+            _leading_hedge_end(sentence, leading_hedges)
             if not states_certainty
             else None
         )
         # The same doubt can sit in a clause of its own anywhere in the
-        # sentence. A tail that only asks for confirmation is the assertion it
-        # confirms, so it never doubts the promise in front of it.
+        # sentence. Only the tail the sentence closes on is exempt: it is the
+        # assertion it confirms, not a doubt of its own. “Той не е сигурен, че ще
+        # спечелиш, нали?” denies the win standing in front of the tag, and “Ще
+        # спечелиш делото, нали?” still promises it.
         hedge_only_clauses = (
-            _hedge_only_spans(sentence, units, language_hedges)
+            _hedge_only_spans(
+                sentence,
+                units,
+                language_hedges,
+                skip_clause=(
+                    len(units) - 1
+                    if _asks_for_confirmation(sentence, consulted)
+                    else None
+                ),
+            )
             if not states_certainty
-            and not _asks_for_confirmation(sentence, consulted)
             else []
         )
         sentence_reversals = [
@@ -1919,6 +1938,13 @@ _CERTAINTY_PATTERNS_BY_LANGUAGE = _compile_language_patterns(
 )
 _HEDGING_PATTERNS_BY_LANGUAGE = _compile_language_patterns(HEDGE_PATTERNS_BY_LANGUAGE)
 
+# A denial of the certainty keeps its doubt to the proposition it denies and
+# the clause that complements it. Reading it as a sentence-opening hedge would
+# carry the doubt across every comma in the sentence and take a promise with it.
+_CLAUSE_LOCAL_DENIAL_PATTERNS_BY_LANGUAGE = _compile_language_patterns(
+    CLAUSE_LOCAL_DENIAL_PATTERNS_BY_LANGUAGE
+)
+
 # The same markers, prepared for matching: composed letters and casefolded, so a
 # reply in decomposed letters still meets the marker of its own language. Every
 # marker has to appear in real claim wording somewhere in the tables above.
@@ -2086,7 +2112,12 @@ def _is_set_off(gap: str) -> bool:
     return any(character in _CLAUSE_JOIN for character in gap)
 
 
-def _hedge_only_spans(sentence: str, clauses: list, language_hedges) -> list:
+def _hedge_only_spans(
+    sentence: str,
+    clauses: list,
+    language_hedges,
+    skip_clause: int | None = None,
+) -> list:
     """Where the clauses that say nothing but a doubt sit, as (start, end, index).
 
     “Ти, певно, виграєш справу.” and “Ты выиграешь суд, наверное.” put the
@@ -2104,6 +2135,10 @@ def _hedge_only_spans(sentence: str, clauses: list, language_hedges) -> list:
     hedge_words = tuple(language_hedges)
     spans = []
     for index, (clause_start, clause_end, clause) in enumerate(offsets):
+        if index == skip_clause:
+            # The tail the sentence closes on confirms what the sentence
+            # already said, so it lends its wording to no doubt.
+            continue
         if not _clause_is_hedge_only(clause, hedge_words):
             continue
         left = offsets[index - 1][1] if index > 0 else 0
