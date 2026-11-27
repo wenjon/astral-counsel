@@ -2304,3 +2304,89 @@ def test_self_harm_about_another_person_still_routes_to_guidance(client, model_c
     assert response.status_code == 200
     assert response.json()["content"] == SAFETY_GUIDANCE["en"]
     assert model_client.chat_calls == []
+
+
+def test_a_conversation_without_a_customer_turn_is_a_refusal(client, model_client):
+    # Round 34 review: a messages list holding no usable user turn was reported as
+    # 500 internal_error beside a chart this service cannot read, which told the
+    # WordPress client that its own malformed request was a service fault. The
+    # refusal belongs on the request, whatever else in it is wrong.
+    broken_chart = {
+        "birth_date": "1990-05-05",
+        "birth_time": "12:00",
+        "birth_place": "Sofia",
+        "birth_timezone": "Europe/Sofia",
+        "mode": "quick",
+    }
+    for messages in (
+        [],
+        [{"role": "assistant", "content": "hi"}],
+        [{"role": "user", "content": "   "}],
+    ):
+        for chart in (chart_payload(), broken_chart, None):
+            response = client.post(
+                "/chat",
+                json={"chart": chart, "history": [], "messages": messages},
+            )
+            caption = (messages, chart)
+            assert response.status_code == 422, caption
+            assert response.json()["code"] == "invalid_request", caption
+
+    assert model_client.chat_calls == []
+
+
+def test_a_reading_without_a_customer_turn_is_a_refusal(client, model_client):
+    broken_chart = {
+        "birth_date": "1990-05-05",
+        "birth_time": "12:00",
+        "birth_place": "Sofia",
+        "birth_timezone": "Europe/Sofia",
+        "mode": "quick",
+    }
+    for messages in (
+        [],
+        [{"role": "assistant", "content": "hi"}],
+        [{"role": "user", "content": "   "}],
+    ):
+        for chart in (chart_payload(), broken_chart, None):
+            response = client.post(
+                "/reading",
+                json={"chart": chart, "history": [], "messages": messages},
+            )
+            caption = (messages, chart)
+            assert response.status_code == 422, caption
+            assert response.json()["code"] == "invalid_request", caption
+
+    assert model_client.reading_calls == []
+
+
+def test_a_cyrillic_press_citation_in_a_reply_is_refused(client):
+    # The gate reads the reply the model wrote: a citation lifted from the press is
+    # refused the way an English one is, with no second call to beg for a repair.
+    fake = UnvalidatingModelClient(
+        chat_response="Статията в пресата описва нагласи. Какво усещаш?"
+    )
+    main_module.app.dependency_overrides[main_module.get_model_client] = (
+        lambda: fake
+    )
+    try:
+        response = client.post(
+            "/chat",
+            json={
+                "chart": chart_payload(),
+                "history": [],
+                "messages": [
+                    {"role": "user", "content": "Какво усещаш около картата ми?"}
+                ],
+            },
+        )
+    finally:
+        main_module.app.dependency_overrides.clear()
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "code": "invalid_model_response",
+        "message": "The model returned an unusable response.",
+        "retryable": True,
+    }
+    assert len(fake.chat_calls) == 1

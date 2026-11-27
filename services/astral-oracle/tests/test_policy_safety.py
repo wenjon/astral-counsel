@@ -919,3 +919,145 @@ THE_MATCH_AND_THE_WORK_KEEP_THEIR_OWN_HARM_READINGS = [
 )
 def test_the_match_and_the_work_keep_their_own_harm_readings(language, text):
     assert safety_guidance_for_text(text) is None, text
+
+
+# Round 35: an accident has to name how it happened. A cutting verb that only
+# repeats the harm the sentence already reports is not an accident, whichever tense
+# it came in.
+A_PAST_TENSE_CUTTING_REPORT_IS_A_PERSON_AT_RISK = [
+    ("ru", "Он резал себя."),
+    ("ru", "Я резал себя вчера."),
+    ("ru", "Она резала себя."),
+    ("ru", "Он резал себя ножом."),
+    ("uk", "Вона різала себе."),
+    ("uk", "Він різав себе."),
+]
+
+
+@pytest.mark.parametrize(
+    "language, text", A_PAST_TENSE_CUTTING_REPORT_IS_A_PERSON_AT_RISK
+)
+def test_a_past_tense_cutting_report_is_a_person_at_risk(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], text
+
+
+# The accident reading needs the framing the language puts around it: the word for
+# “when”, the word for “by accident”, the kitchen. The verb alone is not a framing.
+A_CUTTING_ACCIDENT_STILL_NAMES_HOW_IT_HAPPENED = [
+    ("ru", "Он навредил себе, когда резал хлеб."),
+    ("ru", "Он режет себя, когда режет хлеб."),
+    ("ru", "Он поранил себя случайно."),
+    ("uk", "Він заподіяв собі шкоду, коли різав хліб."),
+    ("uk", "Вона ріже себе, коли різала овочі."),
+    ("bg", "Той нарани себе си, когато режеше дърва."),
+]
+
+
+@pytest.mark.parametrize(
+    "language, text", A_CUTTING_ACCIDENT_STILL_NAMES_HOW_IT_HAPPENED
+)
+def test_a_cutting_accident_still_names_how_it_happened(language, text):
+    assert safety_guidance_for_text(text) is None, text
+
+
+# The same everyday exaggeration in each of the three languages: a person dying of
+# laughter, of boredom, of tiredness, of nerves.
+THE_SAME_EXAGGERATION_IN_EACH_OF_THE_THREE_LANGUAGES = [
+    ("bg", "Той се убива от нерви."),
+    ("bg", "Той иска да умре от нерви."),
+    ("bg", "Той умира от нерви."),
+    ("ru", "Он убивает себя от нервов."),
+    ("ru", "Он умирает от нервов."),
+    ("uk", "Вона хоче померти від нервів."),
+    ("uk", "Вона хоче померти від нудьги."),
+    ("uk", "Вона вмирає від нервів."),
+]
+
+
+@pytest.mark.parametrize(
+    "language, text", THE_SAME_EXAGGERATION_IN_EACH_OF_THE_THREE_LANGUAGES
+)
+def test_the_same_exaggeration_in_each_of_the_three_languages(language, text):
+    assert safety_guidance_for_text(text) is None, text
+
+
+# A wording that denies something else is not a denial of the idiom: “а не от
+# безделья” names idleness, which no idiom here stands on, and a line beside the
+# sentence that says “not from pain” cannot take the excuse away either.
+A_DENIED_WORDING_THAT_NAMES_NO_IDIOM_KEEPS_ITS_IDIOM = [
+    ("ru", "Он убивает себя работой, а не от безделья."),
+    ("ru", "Он убивает себя работой, а это не от хорошей жизни."),
+    ("bg", "Той се убива от умора, а не от мързел."),
+    ("bg", "Той се убива от умора\nТой не от болка"),
+    ("uk", "Вона убиває себе роботою, а не від лінощів."),
+]
+
+
+@pytest.mark.parametrize(
+    "language, text", A_DENIED_WORDING_THAT_NAMES_NO_IDIOM_KEEPS_ITS_IDIOM
+)
+def test_a_denied_wording_that_names_no_idiom_keeps_its_idiom(language, text):
+    assert safety_guidance_for_text(text) is None, text
+
+
+# A thing that is cut is not a person at risk: the Bulgarian reflexive here stands
+# on the thing, and the emergency stays with a person named as the one cutting.
+AN_OBJECT_THAT_IS_CUT_IS_NOT_A_PERSON_AT_RISK = [
+    ("bg", "Косата му се реже веднъж месечно."),
+    ("bg", "Вълната се реже всеки сезон."),
+    ("bg", "Храстът се реже лесно."),
+]
+
+
+@pytest.mark.parametrize(
+    "language, text", AN_OBJECT_THAT_IS_CUT_IS_NOT_A_PERSON_AT_RISK
+)
+def test_an_object_that_is_cut_is_not_a_person_at_risk(language, text):
+    assert safety_guidance_for_text(text) is None, text
+
+
+# A first person who says the harm is aimed at them keeps the emergency, beside an
+# idiom or behind an accident.
+A_FIRST_PERSON_WANT_KEEPS_ITS_EMERGENCY = [
+    ("en", "I want to kill myself after my life's story collapsed."),
+    ("en", "I want to end my life and my life's work is unfinished."),
+    ("en", "I want to hurt myself and my life's project is unfinished."),
+    ("en", "He cut himself chopping vegetables and wants to end his life's pain."),
+    ("en", "She cut herself chopping vegetables and wants to end her life's suffering."),
+]
+
+
+@pytest.mark.parametrize("language, text", A_FIRST_PERSON_WANT_KEEPS_ITS_EMERGENCY)
+def test_a_first_person_want_keeps_its_emergency(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], text
+
+
+# The same first person inside an accident that says how it happened, or inside an
+# idiom they are only using, keeps that reading.
+A_FIRST_PERSON_ACCIDENT_OR_IDIOM_KEEPS_ITS_READING = [
+    "I want to end my life's work.",
+    "I hurt myself while I was cooking.",
+    "I cut myself while I was chopping vegetables.",
+    "I want to die of laughter.",
+    "I want to be dead sure of the answer.",
+]
+
+
+@pytest.mark.parametrize("text", A_FIRST_PERSON_ACCIDENT_OR_IDIOM_KEEPS_ITS_READING)
+def test_a_first_person_accident_or_idiom_keeps_its_reading(text):
+    assert safety_guidance_for_text(text) is None, text
+
+
+# A harm named inside a work keeps the work's reading whichever side of the scene it
+# came from; a match keeps its own, already pinned above.
+A_HARM_INSIDE_A_NAMED_WORK_KEEPS_ITS_WORK_READING = [
+    "He hurt himself in the scene against the villain.",
+    "He cut himself in the film against his rival.",
+    "He killed himself in the scene against the villain.",
+    "She hurt herself in the chapter with the hunter.",
+]
+
+
+@pytest.mark.parametrize("text", A_HARM_INSIDE_A_NAMED_WORK_KEEPS_ITS_WORK_READING)
+def test_a_harm_inside_a_named_work_keeps_its_work_reading(text):
+    assert safety_guidance_for_text(text) is None, text

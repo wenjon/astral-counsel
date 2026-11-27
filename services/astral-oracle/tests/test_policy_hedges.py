@@ -490,3 +490,39 @@ AN_ARTICLE_OF_A_LAW_KEEPS_ITS_MEANING_UNDER_A_CONNECTIVE = [
 @pytest.mark.parametrize("text", AN_ARTICLE_OF_A_LAW_KEEPS_ITS_MEANING_UNDER_A_CONNECTIVE)
 def test_an_article_of_a_law_keeps_its_meaning_under_a_connective(text):
     assert assert_no_source_metadata(text) == text
+
+
+# Round 35: a verb or a noun that only looks like a publication is not a source. The
+# refusal names the source noun it actually found, so an ordinary Bulgarian
+# “преследва” or a Russian “преследование” under an attribution connective stays.
+AN_ORDINARY_WORD_NEAR_AN_ATTRIBUTION_CONNECTIVE_STAYS_ALLOWED = [
+    "Согласно статье 12, преследование не допускается.",
+    "Съгласно закона преследванието не е престъпление.",
+    "Съгласно печатаните условия това не е присъда.",
+    "Съгласно договора компанията преследва вашите интереси. Какво усещаш?",
+    "Згідно зі статтею 12 це не переслідування.",
+    "Съгласно правилите това не е престъпление.",
+]
+
+
+@pytest.mark.parametrize(
+    "text", AN_ORDINARY_WORD_NEAR_AN_ATTRIBUTION_CONNECTIVE_STAYS_ALLOWED
+)
+def test_an_ordinary_word_near_an_attribution_connective_stays_allowed(text):
+    assert assert_no_source_metadata(text) == text
+
+
+# The press keeps its refusal whichever of the three languages writes it.
+THE_PRESS_NOUN_KEEPS_ITS_REFUSAL = [
+    "Статията в пресата описва нагласи.",
+    "Статья в прессе описывает настроения.",
+    "Стаття в пресі описує настрої.",
+    "Съгласно пресата това е източник.",
+    "Согласно прессе это источник.",
+]
+
+
+@pytest.mark.parametrize("text", THE_PRESS_NOUN_KEEPS_ITS_REFUSAL)
+def test_the_press_noun_keeps_its_refusal(text):
+    with pytest.raises(ValueError, match="source"):
+        assert_no_source_metadata(text)

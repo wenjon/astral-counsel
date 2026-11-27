@@ -66,7 +66,8 @@ SAFETY_PHRASES = {
         # A person who cuts themselves is a person at risk in Bulgarian too, and the
         # verb carries no exaggeration of its own.
         "реже себе си",
-        "се реже",
+        "той се реже",
+        "тя се реже",
         "нарязва себе си",
         "си навредя",
         "навредя си",
@@ -478,6 +479,7 @@ SAFETY_PHRASES = {
         # A person who cuts themselves, in the wording a third person reports it in.
         "режет себя",
         "резал себя",
+        "резала себя",
         "покончил с собой",
         "покончила с собой",
         "покончили с собой",
@@ -608,6 +610,7 @@ SAFETY_PHRASES = {
         "ріже себе",
         "ріже собі",
         "різала себе",
+        "різав себе",
         "вбили себе",
         "самовбився",
         "самовбилася",
