@@ -80,8 +80,15 @@ def _julian_day(request: ChartRequest) -> float:
     local_dt = datetime.combine(request.birth_date, local_time)
     aware_fold_zero = local_dt.replace(tzinfo=zone, fold=0)
     aware_fold_one = local_dt.replace(tzinfo=zone, fold=1)
-    utc = aware_fold_zero.astimezone(timezone.utc)
-    utc_fold_one = aware_fold_one.astimezone(timezone.utc)
+    try:
+        utc = aware_fold_zero.astimezone(timezone.utc)
+        utc_fold_one = aware_fold_one.astimezone(timezone.utc)
+    except (OverflowError, ValueError) as exc:
+        # The zone database carries offsets from before the calendar this
+        # service can name: a year-1 wall time in Europe/Berlin or Asia/Shanghai
+        # lands in year 0 UTC, which is no date at all. A birth time the zone
+        # cannot place is the birth field it is, not a server failure.
+        raise ChartError("unsupported_birth_time") from exc
 
     # ZoneInfo can attach an offset to a wall time that did not exist locally.
     if utc.astimezone(zone).replace(tzinfo=None) != local_dt:

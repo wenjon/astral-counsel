@@ -2261,3 +2261,28 @@ def test_a_house_cusp_written_as_a_full_turn_is_refused(client, model_client):
     assert response.status_code == 422
     assert response.json()["code"] == "invalid_request"
     assert model_client.chat_calls == []
+
+
+def test_a_birth_date_the_calendar_cannot_hold_is_a_clear_refusal(client):
+    # Round 25: this request looked well formed and answered 500 internal_error,
+    # because turning the wall time into UTC overflowed the calendar. A birth
+    # record the service cannot place is a refusal on the field it is, never a
+    # server failure the client was not told about.
+    response = client.post(
+        "/chart",
+        json={
+            "mode": "full",
+            "birth_date": "0001-01-01",
+            "birth_time": "00:00",
+            "latitude": 52.0,
+            "longitude": 13.0,
+            "timezone": "Europe/Berlin",
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json() == {
+        "code": "unsupported_birth_time",
+        "message": "That local birth time cannot be resolved safely.",
+        "retryable": False,
+    }

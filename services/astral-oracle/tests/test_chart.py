@@ -304,3 +304,35 @@ def test_a_house_cusp_written_as_a_full_turn_is_not_a_chart():
             houses=[360.0],
             aspects=[],
         )
+
+
+def test_a_birth_time_the_zone_cannot_place_on_the_calendar_is_refused():
+    # Round 25: the zone database gives a year-1 wall time in Europe/Berlin a
+    # historical offset that pushes the same instant into year 0, below the
+    # calendar the service can name. The conversion has to answer as the birth
+    # field it is, not escape as an arithmetic error.
+    with pytest.raises(ChartError, match="unsupported_birth_time"):
+        compute_chart(
+            ChartRequest(
+                mode="full",
+                birth_date=date(1, 1, 1),
+                birth_time=time(0, 0),
+                latitude=52.0,
+                longitude=13.0,
+                timezone="Europe/Berlin",
+            )
+        )
+
+
+def test_a_birth_time_a_positive_offset_zone_cannot_hold_is_refused():
+    with pytest.raises(ChartError, match="unsupported_birth_time"):
+        compute_chart(
+            ChartRequest(
+                mode="full",
+                birth_date=date(1, 1, 1),
+                birth_time=time(0, 0),
+                latitude=31.23,
+                longitude=121.47,
+                timezone="Asia/Shanghai",
+            )
+        )

@@ -396,6 +396,9 @@ _CONFIRMATION_TAGS = (
     # Spanish, Italian and Portuguese close a tag question with a bare "no?".
     "no", "não", "нет",
     "right", "correct", "isn't that so",
+    # English closes a tag question with the auxiliary of its own verb.
+    "won't you", "will you", "aren't you", "isn't it", "don't you",
+    "doesn't it", "didn't it", "haven't you", "hasn't it", "wasn't it",
     "nicht wahr", "stimmt",
     "n'est-ce pas", "c'est ça",
     "vero", "non è vero",

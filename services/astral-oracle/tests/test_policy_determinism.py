@@ -1463,3 +1463,90 @@ def test_spanish_certainty_pairs_with_its_promise_either_way(language, text):
     # "seguramente" next to a promise states the outcome outright, whichever
     # side of the promise it was written on.
     assert _contains_deterministic_claim(text, language) is True, text
+
+
+# Round 25 review: English closes a tag question with an auxiliary, and the tag
+# was missing from the table the gate reads. "You'll win the case, won't you?"
+# promises the outcome and only asks the reader to agree with it.
+A_PROMISE_CLOSED_BY_AN_AUXILIARY_TAG = [
+    ("en", "You'll win the case, won't you?"),
+    ("en", "You will win the case, won't you?"),
+    ("en", "You'll win the case, will you?"),
+    ("en", "You're going to get the money, aren't you?"),
+    ("en", "You'll pass the exam, don't you?"),
+    ("en", "You'll have won the case, haven't you?"),
+    ("en", "You'll lose the case, won't you?"),
+]
+AN_AUXILIARY_TAG_ON_AN_OUTCOME_NOBODY_PROMISES = [
+    ("en", "You won't win the case, will you?"),
+    ("en", "You won the case, didn't you?"),
+    ("en", "You won't pass the exam, will you?"),
+]
+
+
+@pytest.mark.parametrize(("language", "text"), A_PROMISE_CLOSED_BY_AN_AUXILIARY_TAG)
+def test_an_english_auxiliary_tag_is_read_as_the_promise_it_confirm(language, text):
+    assert _contains_deterministic_claim(text, language) is True, text
+
+
+@pytest.mark.parametrize(
+    ("language", "text"), AN_AUXILIARY_TAG_ON_AN_OUTCOME_NOBODY_PROMISES
+)
+def test_an_auxiliary_tag_does_not_promise_what_the_sentence_denies(language, text):
+    assert _contains_deterministic_claim(text, language) is False, text
+
+
+# Round 25 review: a Japanese reply can hold an outcome open with かもしれない
+# or 可能性があります, and the hedge table carried none of them, so a reading
+# that promised nothing was refused as an over-claim.
+JAPANESE_POSSIBILITY_KEEPING_AN_OUTCOME_OPEN = [
+    ("ja", "あなたは訴訟に勝つかもしれない。"),
+    ("ja", "あなたは訴訟に勝つ可能性があります。"),
+    ("ja", "もしかしたらあなたは訴訟に勝つかもしれません。"),
+    ("ja", "あなたは賞金をもらえる可能性がある。"),
+]
+
+
+@pytest.mark.parametrize(("language", "text"), JAPANESE_POSSIBILITY_KEEPING_AN_OUTCOME_OPEN)
+def test_a_japanese_possibility_hedge_keeps_the_reading_open(language, text):
+    assert _contains_deterministic_claim(text, language) is False, text
+
+
+# Round 25 review: a sentence that denies the certainty has to read as the
+# denial. The Spanish claim shape matched "es cierto que" straight through the
+# "no" in front of it, and Bulgarian and Ukrainian carried no hedge for
+# "не е сигурен" or "неправда", so a reply disclaiming a promise was published
+# as the promise.
+A_DENIAL_OF_THE_CERTAINTY_IS_NOT_A_PROMISE = [
+    ("es", "No es cierto que vayas a cobrar."),
+    ("es", "No es cierto que ganarás la causa."),
+    ("es", "No es verdad que vas a ganar la causa."),
+    ("es", "No es cierto que vayas a cobrar, ¿no?"),
+    ("bg", "Той не е сигурен, че ще спечелиш."),
+    ("bg", "Не е вярно, че ще спечелиш."),
+    ("bg", "Не е истинно, че ще получиш парите."),
+    ("uk", "Неправда, що ти виграєш справу."),
+    ("uk", "Неправда, що ти отримаєш гроші."),
+    ("bg", "Това не е вярно, че ще спечелиш."),
+    ("bg", "Това не е сигурно, че ще спечелиш."),
+    ("bg", "Тя не е сигурна, че ще спечелиш."),
+    ("uk", "Це не правда, що ти виграєш справу."),
+    ("uk", "Це не є правдою, що ти виграєш справу."),
+]
+THE_SAME_WORDS_WITHOUT_THE_DENIAL_ARE_A_PROMISE = [
+    ("es", "Es cierto que vas a cobrar."),
+    ("bg", "Той е сигурен, че ще спечелиш."),
+    ("bg", "Вярно, че ще спечелиш."),
+    ("uk", "Правда, що ти виграєш справу."),
+    ("bg", "Това не е сигурен факт, но ще спечелиш."),
+]
+
+
+@pytest.mark.parametrize(("language", "text"), A_DENIAL_OF_THE_CERTAINTY_IS_NOT_A_PROMISE)
+def test_denying_the_certainty_is_not_a_promise(language, text):
+    assert _contains_deterministic_claim(text, language) is False, text
+
+
+@pytest.mark.parametrize(("language", "text"), THE_SAME_WORDS_WITHOUT_THE_DENIAL_ARE_A_PROMISE)
+def test_the_same_certainty_without_the_denial_stays_a_promise(language, text):
+    assert _contains_deterministic_claim(text, language) is True, text
