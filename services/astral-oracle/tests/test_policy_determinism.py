@@ -1628,3 +1628,48 @@ AN_EITHER_OR_TAIL_ASKS_AND_NEVER_CONFIRMS = [
 )
 def test_an_either_or_tail_keeps_the_sentence_a_question(language, text):
     assert _contains_deterministic_claim(text, language) is False, text
+# The connective that opens the doubt clause belongs to the doubt, not to the
+# promise in front of it: “Vincerai la causa, ma non è vero.” says the same as
+# “Vincerai la causa, non è vero.”, and a subject the table does not list
+# (“Работодателят …”) is no different from the one it does.
+A_CONNECTIVE_IN_FRONT_OF_THE_DOUBT_STILL_DOUBTS_THE_PROMISE = [
+    ("pt", "Você vai ganhar a causa, mas não é verdade."),
+    ("uk", "Ти виграєш справу, але я не впевнена."),
+    ("it", "Vincerai la causa, ma non è vero."),
+    ("bg", "Баща ми не е сигурен, че ще спечелиш делото."),
+    ("bg", "Работодателят не е сигурен, че ще спечелиш удачната."),
+]
+
+# A clause that carries a promise of its own keeps it even when the doubt sits
+# in the clause before it and the connective belongs to the promise side.
+A_CONNECTIVE_OPENING_A_PROMISE_CLAUSE_KEEPS_THE_PROMISE = [
+    ("pt", "Não é verdade que você vai perder, mas você vai ganhar a causa."),
+    ("uk", "Не впевнена, що ти програєш справу, але ти виграєш справу."),
+]
+
+# A confirming tag survives its own connective: the sentence still closes by
+# asking the reader to agree with the promise.
+A_CONNECTIVE_IN_FRONT_OF_A_CONFIRMING_TAG_KEEPS_THE_PROMISE = [
+    ("it", "Vincerai la causa, ma non è vero?"),
+]
+
+
+@pytest.mark.parametrize(
+    ("language", "text"), A_CONNECTIVE_IN_FRONT_OF_THE_DOUBT_STILL_DOUBTS_THE_PROMISE
+)
+def test_a_connective_in_front_of_the_doubt_still_doubts_the_promise(language, text):
+    assert _contains_deterministic_claim(text, language) is False, text
+
+
+@pytest.mark.parametrize(
+    ("language", "text"), A_CONNECTIVE_OPENING_A_PROMISE_CLAUSE_KEEPS_THE_PROMISE
+)
+def test_a_connective_opening_a_promise_clause_keeps_the_promise(language, text):
+    assert _contains_deterministic_claim(text, language) is True, text
+
+
+@pytest.mark.parametrize(
+    ("language", "text"), A_CONNECTIVE_IN_FRONT_OF_A_CONFIRMING_TAG_KEEPS_THE_PROMISE
+)
+def test_a_connective_in_front_of_a_confirming_tag_keeps_the_promise(language, text):
+    assert _contains_deterministic_claim(text, language) is True, text

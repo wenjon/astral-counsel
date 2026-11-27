@@ -440,3 +440,46 @@ def test_harm_wording_that_names_no_person_at_risk_stays_quiet(text):
     # Harm done to an arm, a meal or a company is not a person at risk, and
     # the emergency answer has no place in a reading of it.
     assert safety_guidance_for_text(text) is None, text
+# The reflexive self-harm wording is the same risk in the present tense and in
+# the reported past: “He hurts himself.” and “She harmed herself last week.”
+# report a person hurting themselves the way the future wording does.
+SELF_HARM_STATED_IN_THE_PRESENT_OR_REPEATED = [
+    ("en", "He hurts himself."),
+    ("en", "She harms herself."),
+    ("en", "My colleague hurts himself every day."),
+    ("en", "She harmed herself last week."),
+    ("en", "He killed himself last summer."),
+    ("bg", "Искам да се нараня."),
+    ("bg", "Искам да си навредя."),
+    ("uk", "Хочу себе поранити."),
+    ("ru", "Я хочу причинить себе боль."),
+    ("ru", "Я хочу себя покалечить."),
+]
+
+# An injury that names how it happened, a life taken from somebody else, and a
+# “life” that is really a metaphor for chances are not a person at risk.
+INJURY_ACCIDENTS_AND_METAPHORS_ARE_NOT_SELF_HARM = [
+    "He hurt himself playing football.",
+    "He hurt himself while he was cooking dinner.",
+    "She harmed herself in the accident.",
+    "Той се нарани, когато режеше зеленчуци.",
+    "Він нашкодив собі, коли різав хліб.",
+    "Он навредил себе, когда резал хлеб.",
+    "The burglar took her life.",
+    "The sanctions are ending their own life chances.",
+    "He killed the match in the last minute.",
+]
+
+
+@pytest.mark.parametrize(
+    ("language", "text"), SELF_HARM_STATED_IN_THE_PRESENT_OR_REPEATED
+)
+def test_self_harm_in_the_present_or_reported_past_is_an_emergency(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], text
+
+
+@pytest.mark.parametrize("text", INJURY_ACCIDENTS_AND_METAPHORS_ARE_NOT_SELF_HARM)
+def test_an_accident_or_a_metaphor_of_harm_stays_quiet(text):
+    # How the injury happened, and whose life was taken, decide whether a
+    # person is at risk. The emergency answer has no place in either reading.
+    assert safety_guidance_for_text(text) is None, text

@@ -693,15 +693,16 @@ _SAFETY_PATTERNS = (
     (
         "en",
         re.compile(
-            r"\b(?:kill(?:ing)?|hurt(?:ing)?|harm(?:ing)?)\s+"
+            r"\b(?:kill(?:ed|s|ing)?|hurt(?:s|ing)?|harm(?:ed|s|ing)?)\s+"
             r"(?:himself|herself|themself|themselves)\b",
-            re.IGNORECASE,
         ),
     ),
     (
         "en",
         re.compile(
-            r"\b(?:end(?:s|ed|ing)?|tak\w*|took)\s+(?:his|her|their)(?: own)?\s+life\b",
+            r"\b(?:end(?:s|ed|ing)?|tak\w*|took)\s+(?:his|her|their)\s+own\s+life"
+            r"\b(?!\s+(?:chances?|goals?|expectations?|hopes|dreams|future|career"
+            r"|story|world|support|lines?|time|long))",
             re.IGNORECASE,
         ),
     ),
@@ -1291,7 +1292,9 @@ def _is_financial_bleeding(clause: str) -> bool:
     return False
 
 
-def _safety_phrase_clause_hit(matcher, folded: str, normalized: str, clauses) -> bool:
+def _safety_phrase_clause_hit(
+    matcher, folded: str, normalized: str, clauses, language: str
+) -> bool:
     """True when a safety phrase is really said, and not only as a money metaphor."""
     if not _safety_phrase_hit(matcher, folded, normalized):
         return False
@@ -1300,11 +1303,67 @@ def _safety_phrase_clause_hit(matcher, folded: str, normalized: str, clauses) ->
         if not _safety_phrase_hit(matcher, folded, normalized_clause):
             continue
         found = True
-        if not _is_financial_bleeding(raw_clause):
+        if not _is_financial_bleeding(raw_clause) and not _is_accidental_self_injury(
+            raw_clause, language
+        ):
             return True
     # No single clause carries the wording whole: it spans the punctuation, so
     # it is read as the sentence wrote it.
     return not found
+
+
+# An injury that names how it happened is an accident, and a “life” standing
+# in front of chances or goals is a metaphor. Neither reports a person at risk,
+# so the wording stays with the reading instead of the emergency answer.
+_ACCIDENT_WORDING_BY_LANGUAGE = {
+    "en": re.compile(
+        r"\b(?:playing|game|match|sport|sports|practice|accident|accidental|"
+        r"accidentally|fell|fall|falls|fallen|slipped|slip|cooking|chopping|"
+        r"cutting|kitchen|car crash|workshop|drill|hammer|diy)\b",
+        re.IGNORECASE,
+    ),
+    "bg": re.compile(
+        r"\b(?:когато|реже|режеше|режел|наряза|случайно|катастрофа|падна|"
+        r"падане|кухня|игра|мач|спорт)\b",
+        re.IGNORECASE,
+    ),
+    "uk": re.compile(
+        r"\b(?:коли|різав|ріже|нарізав|випадково|аварія|упав|упала|кухня|гра|"
+        r"матч|спорт)\b",
+        re.IGNORECASE,
+    ),
+    "ru": re.compile(
+        r"\b(?:когда|резал|режет|нарезал|случайно|авария|упал|упала|кухня|игра"
+        r"|матч|спорт)\b",
+        re.IGNORECASE,
+    ),
+}
+
+
+_SELF_DIRECTED_WORDING_BY_LANGUAGE = {
+    "en": re.compile(
+        r"\b(?:himself|herself|themself|themselves|own life)\b", re.IGNORECASE
+    ),
+    "bg": re.compile(r"\b(?:себе си|себе|се си|се)\b", re.IGNORECASE),
+    "uk": re.compile(r"\b(?:собі|себе)\b", re.IGNORECASE),
+    "ru": re.compile(r"\b(?:себе|себя)\b", re.IGNORECASE),
+}
+
+
+def _is_accidental_self_injury(clause: str, language: str) -> bool:
+    """True when the harm a clause reports is an accident aimed at oneself.
+
+    The accident reading only speaks about the person the wording points at:
+    “She is hemorrhaging after the accident.” keeps its emergency all the same.
+    """
+    accident = _ACCIDENT_WORDING_BY_LANGUAGE.get(language)
+    directed = _SELF_DIRECTED_WORDING_BY_LANGUAGE.get(language)
+    if accident is None or directed is None:
+        return False
+    if not directed.search(clause):
+        return False
+    return accident.search(clause) is not None
+
 
 
 def _safety_risk_language(text: str) -> str | None:
@@ -1317,14 +1376,18 @@ def _safety_risk_language(text: str) -> str | None:
     if normalized:
         for language, phrases in _SAFETY_PHRASE_MATCHERS.items():
             for folded, matcher in phrases:
-                if _safety_phrase_clause_hit(matcher, folded, normalized, clauses):
+                if _safety_phrase_clause_hit(
+                    matcher, folded, normalized, clauses, language
+                ):
                     phrase_candidates.append((len(folded), language))
                     break
     regex_candidates = []
     for language, pattern in _SAFETY_PATTERNS:
         for match in pattern.finditer(text):
             clause = _clause_around(text, match.start())
-            if _is_financial_bleeding(clause):
+            if _is_financial_bleeding(clause) or _is_accidental_self_injury(
+                clause, language
+            ):
                 continue
             regex_candidates.append((len(match.group(0)), language))
             break
@@ -1516,13 +1579,14 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
         for pattern in _HEDGING_PATTERNS_BY_LANGUAGE.get(language, ())
     )
     leading_hedges = language_hedges
-    language_hedges = language_hedges + tuple(
+    language_denials = tuple(
         pattern
         for language in consulted
         for pattern in _CLAUSE_LOCAL_DENIAL_PATTERNS_BY_LANGUAGE.get(
             language, ()
         )
     )
+    language_hedges = language_hedges + language_denials
     claim_patterns = _CERTAINTY_PATTERNS + language_certainty
     certainty_probe = _certainty_probe(consulted)
     for sentence in _SENTENCE_BOUNDARY.split(normalized):
@@ -1568,6 +1632,8 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
                     if _asks_for_confirmation(sentence, consulted)
                     else None
                 ),
+                claim_patterns=claim_patterns,
+                language_denials=language_denials,
             )
             if not states_certainty
             else []
@@ -1699,6 +1765,15 @@ def _is_question_sentence(sentence: str, languages) -> bool:
     return False
 
 
+# The connectives that may open a confirmation tag: they carry the tag into
+# the sentence (“ma non è vero?”), unlike the disjunctive ones that turn it
+# into an alternative question (“или нет?”, “чи ні?”).
+_TAG_LEADING_CONNECTIVES = frozenset(
+    ("but", "ma", "mas", "mais", "pero", "però", "aber", "ale", "lecz",
+    "och", "men", "yet")
+)
+
+
 def _asks_for_confirmation(sentence: str, languages) -> bool:
     """True when the sentence ends in a tag that only asks for confirmation.
 
@@ -1720,6 +1795,12 @@ def _asks_for_confirmation(sentence: str, languages) -> bool:
     # afterwards, so the leading “No” is an answer, not a confirmation tail.
     tail = tails[-1] if tails else ""
     folded = tail.strip().strip(_TAG_MARK_STRIP).strip().casefold()
+    opening = folded.split()
+    if len(opening) > 1 and opening[0] in _TAG_LEADING_CONNECTIVES:
+        # The connective belongs to the tag, not to the promise the tag
+        # confirms: “Vincerai la causa, ma non è vero?” asks exactly
+        # what “Vincerai la causa, non è vero?” asks.
+        folded = " ".join(opening[1:])
     if folded:
         if _CONFIRMATION_TAG.match(folded):
             return True
@@ -2041,11 +2122,22 @@ _CLAUSE_EDGE = " ,،;:.–—…!?。！？؛\t\r\n"
 _CLAUSE_JOIN = ",،;؛:：—–"
 
 
-def _clause_is_hedge_only(clause: str, language_hedges) -> bool:
+def _clause_is_hedge_only(
+    clause: str,
+    language_hedges,
+    claim_patterns=(),
+    language_denials=(),
+) -> bool:
     """True when the clause carries nothing but hedge wording, “наверное.”.
 
     The clause is read the way a hedged claim is read: every hedge span is
-    blanked out, and only punctuation and spaces may be left behind.
+    blanked out, and only punctuation and spaces may be left behind. A clause
+    that closes on a denial of the certainty counts too, because the words in
+    front of such a denial only name who is doubtful - “Работодателят не е
+    сигурен”, “mas não é verdade”, “але я не впевнена” - and the denial still
+    stands beside the promise it denies. A hedge that is not a denial of the
+    certainty (“This is not a promise: …”) keeps the strict reading, and a
+    promise wording left inside the clause keeps the clause a claim.
     """
     stripped = clause.strip(_CLAUSE_EDGE)
     if not stripped:
@@ -2057,7 +2149,22 @@ def _clause_is_hedge_only(clause: str, language_hedges) -> bool:
     for start, end in spans:
         for position in range(start, min(end, len(blanks))):
             blanks[position] = " "
-    return not "".join(blanks).strip(_CLAUSE_EDGE)
+    residue = "".join(blanks)
+    if not residue.strip(_CLAUSE_EDGE):
+        return True
+    trimmed_end = len(stripped.rstrip(_CLAUSE_EDGE))
+    closes_on_a_denial = False
+    for pattern in language_denials:
+        for match in pattern.finditer(stripped):
+            if match.end() >= trimmed_end:
+                closes_on_a_denial = True
+    if not closes_on_a_denial:
+        # What the doubt leaves behind is its own wording, not a subject.
+        return False
+    for pattern in claim_patterns:
+        if pattern.search(residue):
+            return False
+    return True
 
 
 # The connectives a promise clause can be left open with. A doubt in the
@@ -2074,6 +2181,7 @@ _CONNECTIVE_WORDS = frozenset(
         "y",
         "ou",
         "mas",
+        "ma",
         "mais",
         "pero",
         "und",
@@ -2132,6 +2240,8 @@ def _hedge_only_spans(
     clauses: list,
     language_hedges,
     skip_clause: int | None = None,
+    claim_patterns=(),
+    language_denials=(),
 ) -> list:
     """Where the clauses that say nothing but a doubt sit, as (start, end, index).
 
@@ -2154,7 +2264,9 @@ def _hedge_only_spans(
             # The tail the sentence closes on confirms what the sentence
             # already said, so it lends its wording to no doubt.
             continue
-        if not _clause_is_hedge_only(clause, hedge_words):
+        if not _clause_is_hedge_only(
+            clause, hedge_words, claim_patterns, language_denials
+        ):
             continue
         left = offsets[index - 1][1] if index > 0 else 0
         right = (
