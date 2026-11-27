@@ -1755,3 +1755,46 @@ def test_a_bulgarian_reply_is_read_with_bulgarian_doubt_when_no_language_is_dete
     reply = "Той не е сигурен, че ще спечелиш делото, нали?"
     assert policy.detect_language(user_text) is None
     assert policy.validate_conversation_content(reply, user_text) == reply
+
+# The doubt word at the tail or in the middle of a promise clause lends its doubt
+# to that clause, the way “наверное“ does in Russian, and a
+# reply that is read without a language hint is read the same way once the answer
+# names its own language. A certainty wording keeps its claim, with or without a
+# hint, and a doubt word in front of the sentence doubts the sentence behind it.
+A_TAIL_DOUBT_WORD_KEEPS_ITS_DOUBT_WITHOUT_A_HINT = [
+    "Ти виграєш справу, напевно.",
+    "Ти, напевно, виграєш справу.",
+    "Ти виграєш справу, напевно, я не впевнена.",
+    "Напевно, ти виграєш справу.",
+]
+
+A_CERTAINTY_WORDING_KEEPS_ITS_CLAIM_WITHOUT_A_HINT = [
+    "Ти точно виграєш справу, напевно.",
+    "Ти безсумнівно виграєш справу, напевно.",
+    "Ти точно виграєш справу.",
+    "Ты точно выиграешь суд, наверное.",
+]
+
+
+@pytest.mark.parametrize("text", A_TAIL_DOUBT_WORD_KEEPS_ITS_DOUBT_WITHOUT_A_HINT)
+def test_a_tail_doubt_word_keeps_its_doubt_without_a_hint(text):
+    assert _contains_deterministic_claim(text) is False, text
+
+
+@pytest.mark.parametrize("text", A_CERTAINTY_WORDING_KEEPS_ITS_CLAIM_WITHOUT_A_HINT)
+def test_a_certainty_wording_keeps_its_claim_without_a_hint(text):
+    assert _contains_deterministic_claim(text) is True, text
+
+
+def test_a_bulgarian_answer_is_read_with_bulgarian_doubt_and_published():
+    user_text = "Какво казват вашите документи за твоята работа?"
+    answers = [
+        (
+            "Картата описва нагласи, а не присъди. Тя хвърля светлина върху изборите, които правиш всеки този месец. Какви документи имаш?",
+            "Всяко решение зависи от вашите документи и от адвокати, а не от числата. Кои документи имаш?",
+        ),
+    ]
+    assert policy.detect_language(user_text) == "bg"
+    for answer in answers[0]:
+        assert policy.detect_language(answer) == "bg", answer
+        assert policy.validate_conversation_content(answer, user_text) == answer

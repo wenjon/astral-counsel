@@ -364,3 +364,55 @@ def test_chinese_claim_in_its_own_clause_is_rejected(text):
 
     with pytest.raises(ValueError, match="non-deterministic"):
         normalize_reading_payload(report, user_text)
+
+
+# The same source isolation in the Cyrillic languages the reply is written in:
+# a cited article, an attribution connective, an author line and a source line
+# are all metadata the service must not publish. A bare name of an encyclopaedia
+# and a word such as "material" used for a substance stay allowed, the way a
+# bare "Wikipedia" and the English "material" do.
+CYRILLIC_SOURCE_EXPOSURE = [
+    "Според статия в Уикипедия картата описва нагласи.",
+    "Статията в Уикипедия казва, че картата описва нагласи.",
+    "Согласно статье на Википедии, карта описывает настроения.",
+    "Згідно зі статтею у Вікіпедії, карта описує настрої.",
+    "Това е от статия с автор Иванов, публикувана миналата седмица.",
+    "Автор статті — Олена Коваль, опублікована у виданні.",
+    "Источник: астрологический ежегодник 2026.",
+    "Източник: вестник със статия за планетите.",
+]
+
+CYRILLIC_BENIGN_SAMPLES = [
+    "Картата описва нагласи, не присъди. Какво усещаш?",
+    "Уикипедия не е целта тук. Какво усещаш?",
+    "Это материал вашего знака, а не предсказание. Что вы замечаете?",
+    "Ця тема обговорюється часто. Що ви відчуваєте?",
+]
+
+
+@pytest.mark.parametrize("text", CYRILLIC_SOURCE_EXPOSURE)
+def test_source_isolation_rejects_cyrillic_source_exposure(text):
+    with pytest.raises(ValueError, match="source"):
+        assert_no_source_metadata(text)
+
+
+@pytest.mark.parametrize("text", CYRILLIC_BENIGN_SAMPLES)
+def test_source_isolation_keeps_ordinary_cyrillic_wording(text):
+    assert assert_no_source_metadata(text) == text
+
+# A label, a colon and a name is metadata in every language a reply can be written
+# in. The Romance and Germanic rows were already here; they have to survive the
+# Cyrillic rows being added beside them.
+LATIN_SOURCE_LABEL_ROWS_STAY_REFUSED = [
+    "Fuente: Wikipedia.",
+    "Fuente: el diario local.",
+    "Referência: IBGE.",
+    "Référence : l’encyclopédie locale.",
+    "Quelle: der Wetterbericht.",
+]
+
+
+@pytest.mark.parametrize("text", LATIN_SOURCE_LABEL_ROWS_STAY_REFUSED)
+def test_source_isolation_rejects_latin_source_labels(text):
+    with pytest.raises(ValueError, match="source"):
+        assert_no_source_metadata(text)

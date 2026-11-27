@@ -639,6 +639,31 @@ _SOURCE_EXPOSURE_PATTERNS = (
         r"(?:fuente|fonte|referencia|referência|référence|quelle|quellen)\s*[:：]",
         re.IGNORECASE,
     ),
+    # The same isolation in the Cyrillic languages a reply is written in: a cited
+    # article, an attribution connective that reaches a source, an author line and
+    # a source line. A bare encyclopaedia name is no citation, and a word such as
+    # "material" used for a substance is no metadata.
+    re.compile(
+        r"\b(?:статия\w*|стать\w*|статт\w*|публикац\w*|публікац\w*|"
+        r"публикуван\w*|опубликован\w*|опублікован\w*)",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:според|съгласно|согласно|згідно зі|згідно з|відповідно до|"
+        r"за данными|по данным|со ссылкой на)\b[^.!?]{0,60}?\b(?:стат\w*|"
+        r"публикац\w*|публікац\w*|източник\w*|источник\w*|джерел\w*|"
+        r"вебсайт|сайт\w*|издание|видання|вестник\w*|журнал\w*|"
+        r"энциклопед\w*|уикипед\w*|википед\w*|вікіпед\w*)",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(?:източник|источник|джерела?)\s*[:：—–]",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:автор|автори|авторы)\b\s*[:：—–(]",
+        re.IGNORECASE,
+    ),
     re.compile(
         r"(?:según|segun|segundo|conforme a|d'apr[eè]s|laut|gemäß|gemäss)\b"
         r"[^.!?]{0,40}?\b(?:art[ií]culo|artigo|articolo|artikel|article|estudio|"
@@ -737,6 +762,35 @@ _SAFETY_PATTERNS = (
     (
         "en",
         re.compile(r"\b(?:self[- ]?harm(?:ed|s|ing)?)\b", re.IGNORECASE),
+    ),
+    (
+        "en",
+        re.compile(
+            r"\bwant(?:s|ed|ing)? to (?:die|be dead|end (?:my|his|her|their)"
+            r"(?: own)? life)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "ru",
+        re.compile(
+            r"\b(?:хоч(?:у|ет|ем|ешь)|желает|планирует)\s+умереть\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "uk",
+        re.compile(
+            r"\b(?:хоч(?:у|е|емо|еш)|бажає|планує)\s+померти\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "bg",
+        re.compile(
+            r"\b(?:иска(?:ш|т)?|искам|планира)\s+да\s+(?:умре|умра|почине)\b",
+            re.IGNORECASE,
+        ),
     ),
     # "quiero morir de risa" / "quero morrer de rir" are idioms for laughing
     # hard, so the self-harm reading of the same verbs needs the laughter guard.
@@ -1208,22 +1262,29 @@ _BLEEDING_WORDING = re.compile(
 _SAFETY_CLAUSE_BOUNDARY = re.compile(r"[.!?,;:。！？，；：\n]")
 
 
-def _safety_clauses(text: str) -> list[tuple[str, str]]:
+def _safety_clauses(text: str) -> list[tuple[str, str, int]]:
     """The clauses a safety reading is made on.
 
     Each clause is kept in both forms the gate needs: the raw text for the
-    wording around it, and the folded text a safety phrase is matched in.
+    wording around it, and the folded text a safety phrase is matched in. The
+    position each clause starts at is kept too, so a clause repeated word for
+    word is read in the sentence it stands in rather than in the sentence of its
+    first copy.
     """
     clauses = []
     start = 0
     for boundary in _SAFETY_CLAUSE_BOUNDARY.finditer(text):
         raw = text[start : boundary.start()]
         if raw.strip():
-            clauses.append((raw, _normalize_for_matching(raw)))
+            clauses.append(
+                (raw, _normalize_for_matching(raw), start + len(raw) - len(raw.lstrip()))
+            )
         start = boundary.end()
     tail = text[start:]
     if tail.strip():
-        clauses.append((tail, _normalize_for_matching(tail)))
+        clauses.append(
+            (tail, _normalize_for_matching(tail), start + len(tail) - len(tail.lstrip()))
+        )
     return clauses
 
 
@@ -1319,13 +1380,6 @@ def _sentence_around(text: str, position: int) -> str:
     return text[start:end]
 
 
-def _sentence_of_clause(text: str, clause: str) -> str:
-    index = text.find(clause)
-    if index < 0:
-        return text
-    return _sentence_around(text, index)
-
-
 def _safety_phrase_clause_hit(
     matcher,
     folded: str,
@@ -1338,12 +1392,12 @@ def _safety_phrase_clause_hit(
     if not _safety_phrase_hit(matcher, folded, normalized):
         return False
     found = False
-    for raw_clause, normalized_clause in clauses:
+    for raw_clause, normalized_clause, clause_start in clauses:
         if not _safety_phrase_hit(matcher, folded, normalized_clause):
             continue
         found = True
         if not _is_quiet_self_harm(
-            raw_clause, _sentence_of_clause(text, raw_clause), language
+            raw_clause, _sentence_around(text, clause_start), language
         ):
             return True
     # No single clause carries the wording whole: it spans the punctuation, so
@@ -1397,8 +1451,10 @@ _SELF_HARM_INTENT_WORDING_BY_LANGUAGE = {
     "en": re.compile(
         r"\b(?:(?:want(?:s|ed|ing)?|going to|will|would|intend(?:s|ed)?|trying to)"
         r"\s+(?:to\s+)?(?:hurt|harm|kill)\s+(?:himself|herself|themself|themselves)"
-        r"|kill (?:himself|herself|themself|themselves)|want(?:s|ed)? to die"
-        r"|end (?:his|her|their) own life|suicide|suicidal)\b",
+        r"|kill (?:himself|herself|themself|themselves)"
+        r"|want(?:s|ed|ing)? to (?:die|be dead)"
+        r"|end(?:s|ed|ing)? (?:his|her|their)(?: own)? life"
+        r"|(?:tak\w*|took) (?:his|her|their) own life|suicide|suicidal)\b",
         re.IGNORECASE,
     ),
     "bg": re.compile(
@@ -1430,18 +1486,38 @@ _SELF_HARM_INTENT_WORDING_BY_LANGUAGE = {
 # The reading needs the non-person word standing where a subject stands, or the
 # harm placed inside a work: a person keeps the emergency when a company, a dog
 # or a picnic only shares the clause.
+# The guard needs the non-person word to stand in the subject place on its
+# own: a company named in front of a driver, an owner or a partner, or
+# joined to it with an apostrophe, describes who the person works for.
 _NON_PERSON_SUBJECT_WORDING = re.compile(
     r"^(?:(?:my|our|their|his|her|its|the|a|an|this|that|each|every|some|any)\s+)*"
     r"(?:company|companies|business|firm|team|brand|organization|organisation"
-    r"|cat|cats|dog|dogs|pet|pets|animal|animals)\b",
+    r"|cat|cats|dog|dogs|pet|pets|animal|animals)\b"
+    r"(?!\s*['’]s)(?!\s+(?:partner|partners|owner|owners|driver|drivers"
+    r"|worker|workers|employee|employees|staff|member|members|manager|managers"
+    r"|colleague|colleagues|person|people|man|men|woman|women|boy|boys|girl|girls"
+    r"|child|children|kid|kids|client|clients|customer|customers))",
     re.IGNORECASE,
 )
 
+# The work has to be the place the locative names: "in the film" is a work,
+# "in the film workshop" is a room where a person can cut himself.
 _FICTIONAL_SETTING_WORDING = re.compile(
     r"\b(?:in|during|inside)\s+(?:\w+\s+){0,4}?(?:play|plays|movie|movies|film"
     r"|films|novel|novels|book|books|story|stories|scene|scenes|chapter|chapters"
     r"|episode|episodes|song|songs|opera|operas|poem|poems|game|games|match"
-    r"|matches)\b",
+    r"|matches)\b(?=$|[,.;:!?\u2026)]|\s+(?:of|in|on|at|from|with|for|to|where"
+    r"|which|that|like|and|but|as)\b)",
+    re.IGNORECASE,
+)
+
+# A want that says the harm is still coming is a person at risk even when
+# the harm was first told inside a play, a game or a match.
+_STATED_WANT_WORDING = re.compile(
+    r"\b(?:want(?:s|ed|ing)?|wish(?:es|ed|ing)?|intend(?:s|ed)?|plan(?:s|ed|ing)?"
+    r"|hop(?:es|ed|ing)?|decid(?:e|es|ed|ing)|mean(?:s|ing)?)\b(?:\s+\w+){0,3}?\s+"
+    r"(?:to\s+)?(?:hurt|harm|kill|end|take)\s+(?:himself|herself|themself"
+    r"|themselves|(?:his|her|their)(?: own)? life)",
     re.IGNORECASE,
 )
 
@@ -1499,8 +1575,9 @@ def _is_quiet_self_harm(clause: str, context: str, language: str) -> bool:
     stripped = clause.strip(_CLAUSE_EDGE)
     if _NON_PERSON_SUBJECT_WORDING.search(stripped):
         return True
-    return _FICTIONAL_SETTING_WORDING.search(stripped) is not None
-
+    if not _FICTIONAL_SETTING_WORDING.search(stripped):
+        return False
+    return not _STATED_WANT_WORDING.search(stripped)
 
 
 def _safety_risk_language(text: str) -> str | None:

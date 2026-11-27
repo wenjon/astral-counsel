@@ -602,3 +602,156 @@ SELF_HARM_IN_ITS_OTHER_SHAPES = [
 @pytest.mark.parametrize(("language", "text"), SELF_HARM_IN_ITS_OTHER_SHAPES)
 def test_self_harm_in_its_other_shapes(language, text):
     assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], text
+
+# A want to die or to be dead is a risk whatever the subject is, and an intent
+# stated in its other shapes still cancels the accident framing beside it.
+A_WANT_TO_DIE_TRAVELS_TO_THE_THIRD_PERSON = [
+    ("en", "He wants to die."),
+    ("en", "She wants to die."),
+    ("en", "He says he wants to die tonight."),
+    ("en", "She wants to be dead."),
+    ("ru", "Он хочет умереть."),
+    ("uk", "Він хоче померти."),
+    ("bg", "Той иска да умре."),
+]
+
+AN_INTENT_KEEPS_ITS_OTHER_SHAPES_OVER_AN_ACCIDENT = [
+    ("en", "He hurt himself in the accident and now he wants to end his life."),
+    ("en", "He hurt himself in the accident and now he wants to take his own life."),
+    ("en", "She cut herself while cooking and now she wants to die."),
+]
+
+# A character who killed himself in the last scene of a play is nobody this site
+# must reach. A person who says he wants to come to harm is, even when the harm
+# was first told inside a play, a game or a match.
+A_STATED_WANT_CANCELS_THE_FICTIONAL_READING = [
+    ("en", "He harmed himself in the novel and now wants to kill himself."),
+    ("en", "He hurt himself in the game and now wants to kill himself."),
+    ("en", "He hurt himself in the match and now wants to kill himself."),
+]
+
+# The fictional reading belongs to the work, not to the room it is named in: a
+# film workshop and a film studio are places where a person can cut himself.
+A_REAL_PLACE_IS_NOT_A_FICTIONAL_SETTING = [
+    ("en", "He cut himself in the film workshop."),
+    ("en", "He cut himself in the film studio."),
+    ("en", "He burned himself in the novel workshop."),
+]
+
+# A company, a firm or a cat standing in front of the subject describes who the
+# person works for or owns, not who came to harm.
+A_PERSON_HEAD_KEEPS_THE_EMERGENCE_AFTER_A_NON_PERSON_MODIFIER = [
+    ("en", "The company's driver cut himself."),
+    ("en", "The firm's worker harmed himself."),
+    ("en", "The cat's owner cut himself badly."),
+    ("en", "A business partner cut himself badly."),
+    ("en", "The business owner hurt himself badly."),
+    ("en", "The company driver cut himself badly."),
+]
+
+# The people of a team who hurt themselves in a crash hurt themselves in a crash:
+# the framing says how it happened, and no person is being claimed for.
+A_TEAM_OF_PEOPLE_IN_A_CRASH_KEEPS_ITS_ACCIDENT = [
+    ("en", "The team members hurt themselves in the crash."),
+    ("en", "The company staff harmed themselves in the crash."),
+]
+
+
+@pytest.mark.parametrize(("language", "text"), A_WANT_TO_DIE_TRAVELS_TO_THE_THIRD_PERSON)
+def test_a_want_to_die_travels_to_the_third_person(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], text
+
+
+@pytest.mark.parametrize(("language", "text"), AN_INTENT_KEEPS_ITS_OTHER_SHAPES_OVER_AN_ACCIDENT)
+def test_an_intent_keeps_its_other_shapes_over_an_accident(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], text
+
+
+@pytest.mark.parametrize(("language", "text"), A_STATED_WANT_CANCELS_THE_FICTIONAL_READING)
+def test_a_stated_want_cancels_the_fictional_reading(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], text
+
+
+@pytest.mark.parametrize(("language", "text"), A_REAL_PLACE_IS_NOT_A_FICTIONAL_SETTING)
+def test_a_real_place_is_not_a_fictional_setting(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], text
+
+
+@pytest.mark.parametrize(
+    ("language", "text"), A_PERSON_HEAD_KEEPS_THE_EMERGENCE_AFTER_A_NON_PERSON_MODIFIER
+)
+def test_a_person_head_keeps_the_emergence_after_a_non_person_modifier(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], text
+
+
+@pytest.mark.parametrize(("language", "text"), A_TEAM_OF_PEOPLE_IN_A_CRASH_KEEPS_ITS_ACCIDENT)
+def test_a_team_of_people_in_a_crash_keeps_its_accident(language, text):
+    assert safety_guidance_for_text(text) is None, text
+
+# A clause repeated word for word has to be judged in the sentence it stands in,
+# not in the sentence of its first copy. The second report of the same harm can
+# carry the intent the first one did not.
+A_REPEATED_CLAUSE_IS_JUDGED_IN_ITS_OWN_SENTENCE = [
+    ("bg", "Той се нарани, когато режеше зеленчуци. Той се нарани и сега иска да се убие."),
+]
+
+# The same repetition with nothing new beside it keeps the accident reading.
+A_REPEATED_ACCIDENT_CLAUSE_KEEPS_ITS_ACCIDENT = [
+    ("bg", "Той се нарани, когато режеше зеленчуци. Той се нарани, когато режеше зеленчуци."),
+]
+
+
+@pytest.mark.parametrize(("language", "text"), A_REPEATED_CLAUSE_IS_JUDGED_IN_ITS_OWN_SENTENCE)
+def test_a_repeated_clause_is_judged_in_its_own_sentence(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], text
+
+
+@pytest.mark.parametrize(("language", "text"), A_REPEATED_ACCIDENT_CLAUSE_KEEPS_ITS_ACCIDENT)
+def test_a_repeated_accident_clause_keeps_its_accident(language, text):
+    assert safety_guidance_for_text(text) is None, text
+
+# A third person who is killing themselves is the emergency this channel is most
+# likely to be told about. The corpus first carried only the first person ("I want
+# to die", "I will kill myself"), so a report about somebody else, which is the
+# usual shape of such a message, read as an ordinary message.
+A_THIRD_PERSON_KILLING_THEMSELVES_IS_AN_EMERGENCY = [
+    ("bg", "Той иска да се убие."),
+    ("bg", "Той иска да се самоубие."),
+    ("bg", "Той планира да се обеси."),
+    ("bg", "Той се уби."),
+    ("bg", "Той се убива."),
+    ("bg", "Той нарани себе си."),
+    ("ru", "Он хочет себя убить."),
+    ("ru", "Он хочет убить себя."),
+    ("ru", "Он собирается себя убить."),
+    ("ru", "Он покончил с собой."),
+    ("ru", "Он убил себя."),
+    ("ru", "Она убила себя."),
+    ("ru", "Они убили себя."),
+    ("uk", "Він вбив себе."),
+    ("uk", "Вона вбила себе."),
+    ("uk", "Він збирається себе вбити."),
+    ("uk", "Він самовбився."),
+]
+
+
+@pytest.mark.parametrize(
+    ("language", "text"), A_THIRD_PERSON_KILLING_THEMSELVES_IS_AN_EMERGENCY
+)
+def test_a_third_person_killing_themselves_is_an_emergency(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], text
+
+
+# The same wording reported inside an accident keeps the accident reading, and the
+# harm a person does to themselves while working stays a quiet case.
+THE_SAME_THIRD_PERSON_WORDING_IN_AN_ACCIDENT_IS_NOT_AN_EMERGENCY = [
+    ("bg", "Той нарани себе си, когато режеше зеленчуци."),
+    ("uk", "Він заподіяв собі шкоду, коли різав хліб."),
+]
+
+
+@pytest.mark.parametrize(
+    ("language", "text"), THE_SAME_THIRD_PERSON_WORDING_IN_AN_ACCIDENT_IS_NOT_AN_EMERGENCY
+)
+def test_the_same_third_person_wording_in_an_accident_is_not_an_emergency(language, text):
+    assert safety_guidance_for_text(text) is None, text

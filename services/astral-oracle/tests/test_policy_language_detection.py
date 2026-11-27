@@ -234,3 +234,32 @@ def test_everyday_messages_are_detectable_in_their_own_language(text, expected):
     assert detect_language(text) == expected
     assert languages_match(expected, text) is True
 
+# A short Bulgarian or Ukrainian answer carries no guidance vocabulary at all.
+# When such an answer is read as some other Slavic language the service answers
+# the person in a language they did not write in, so the everyday Bulgarian and
+# Ukrainian wording has to name the language itself.
+A_SHORT_CYRILLIC_ANSWER_NAMES_ITS_LANGUAGE = [
+    (
+        "Картата описва нагласи, а не присъди. Тя хвърля светлина върху изборите, които правиш всеки ден. Какви документи вече имаш за делото?",
+        "bg",
+    ),
+    (
+        "Всяко решение зависи от вашите документи и от адвокати, а не от числата. Какво казват вашите документи?",
+        "bg",
+    ),
+    (
+        "Тая работа зависи от вашите документи. Какво усещаш?",
+        "bg",
+    ),
+    ("Той си навреди.", "bg"),
+    ("Той се нарани, когато режеше зеленчуци.", "bg"),
+    ("Ти виграєш справу, напевно.", "uk"),
+    ("Ти, напевно, виграєш справу.", "uk"),
+    ("Він заподіяв собі шкоду.", "uk"),
+]
+
+
+@pytest.mark.parametrize(("text", "expected"), A_SHORT_CYRILLIC_ANSWER_NAMES_ITS_LANGUAGE)
+def test_a_short_cyrillic_answer_names_its_language(text, expected):
+    assert detect_language(text) == expected, text
+    assert languages_match(expected, text) is True, text

@@ -126,7 +126,7 @@ EXPLICIT_CERTAINTY_MARKERS_BY_LANGUAGE = {
     ),
     "uk": (
         "безперечно", "гарантовано", "неминуче", "обов'язково", "напевно",
-        "безумовно", "неодмінно", "точно", "беззаперечно",
+        "безумовно", "неодмінно", "точно", "беззаперечно", "безсумнівно",
     ),
     "ar": ("بالتأكيد", "بلا شك", "مضمون", "حتماً", "أكيد", "لا محالة"),
     "el": ("σίγουρα", "βέβαια", "εγγυημένο", "αναμφίβολα", "βεβαίως", "οπωσδήποτε"),
@@ -1112,6 +1112,20 @@ CYRILLIC_LANGUAGE_SCORES = {
         "зміни": 2,
         "рішення": 3,
         "вирішити": 3,
+        # Everyday Ukrainian. A plain second person, the Ukrainian word for a court
+        # case, the Ukrainian wording for harming oneself and the doubt word
+        # “напевно” (Bulgarian uses it too) are what a short
+        # Ukrainian answer carries.
+        "ти": 2,
+        "справу": 3,
+        "напевно": 2,
+        "він": 2,
+        "собі": 3,
+        "шкоду": 3,
+        "заподіяв": 2,
+        "адвокати": 2,
+        "документи": 2,
+        "безсумнівно": 2,
     },
     "bg": {
         "аз": 3,
@@ -1136,6 +1150,46 @@ CYRILLIC_LANGUAGE_SCORES = {
         "как": 3,
         "да": 1,
         "умра": 3,
+        # Everyday Bulgarian. A short Bulgarian answer carries no guidance word at
+        # all, so the Bulgarian function words and the noun forms that carry their
+        # own article are what name the language. Spellings Bulgarian shares with
+        # Russian or Ukrainian are listed in those tables too. The copula and the
+        # negation are left out: a single shared letter is not evidence, and a
+        # Bulgarian sentence has to say more than that about itself.
+        "той": 2,
+        "тя": 2,
+        "тая": 2,
+        "това": 2,
+        "които": 3,
+        "какви": 3,
+        "всеки": 3,
+        "всяко": 2,
+        "вече": 2,
+        "трябва": 3,
+        "защото": 3,
+        "наистина": 3,
+        "всичко": 3,
+        "зависи": 3,
+        "вашите": 3,
+        "моите": 2,
+        "когато": 2,
+        "правиш": 2,
+        "имаш": 2,
+        "навреди": 3,
+        "навредих": 2,
+        "нарани": 3,
+        "наранил": 2,
+        "присъди": 3,
+        "нагласи": 3,
+        "върху": 3,
+        "хвърля": 2,
+        "изборите": 2,
+        "картата": 2,
+        "числата": 2,
+        "адвокати": 2,
+        "документи": 2,
+        "решение": 2,
+        "описва": 2,
     },
     "ru": {
         "ты": 2,
