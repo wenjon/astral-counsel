@@ -14,7 +14,7 @@ import { test, expect } from '@playwright/test';
  */
 
 test('anonymous visitors never see a local password form', async ({ page }) => {
-  await page.goto('/oracle/');
+  await page.goto('/astralcounsel/');
   await expect(page.locator('input[type="password"]')).toHaveCount(0);
   await expect(page.getByText('Continue with Google')).toHaveCount(0); // gate inert without config
 });
@@ -22,7 +22,7 @@ test('anonymous visitors never see a local password form', async ({ page }) => {
 test('guest checkout stays available when Google is not configured', async ({ page }) => {
   // WooCommerce coming-soon mode still wraps the shop, so we assert the
   // configuration-backed contract rather than a rendered checkout page.
-  await page.goto('/oracle/');
+  await page.goto('/astralcounsel/');
   const comingSoon = await page.content();
   expect(comingSoon).toContain('lpo-oracle');
   // The shop itself is not locked by the oracle plugin: no password wall.

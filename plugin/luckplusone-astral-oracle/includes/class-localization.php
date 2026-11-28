@@ -83,9 +83,9 @@ final class LPO_Localization {
     /** A link to the other language's oracle page. */
     public static function language_switch(string $ui): string {
         if ($ui === 'zh') {
-            return '<a class="lpo-lang-switch" href="/oracle/">English</a>';
+            return '<a class="lpo-lang-switch" href="/astralcounsel/">English</a>';
         }
-        return '<a class="lpo-lang-switch" href="/zh/oracle/">中文</a>';
+        return '<a class="lpo-lang-switch" href="/zh/astralcounsel/">中文</a>';
     }
 
     /**

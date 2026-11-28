@@ -60,7 +60,7 @@ async function mockRest(page: any) {
 
 test('full intake computes a chart and opens the dialogue', async ({ page }) => {
   await mockRest(page);
-  await page.goto('/oracle/');
+  await page.goto('/astralcounsel/');
   await page.getByTestId('birth-date').fill('1990-05-14');
   await page.getByTestId('birth-time').fill('14:30');
   await page.getByTestId('birth-city').fill('Austin, Texas');
@@ -78,7 +78,7 @@ test('city input offers geocoder candidates', async ({ page }) => {
       body: JSON.stringify([{ display_name: 'Austin, Texas, USA', latitude: 30.2672, longitude: -97.7431 }])
     });
   });
-  await page.goto('/oracle/');
+  await page.goto('/astralcounsel/');
   await page.getByTestId('birth-city').fill('Aus');
   await expect(page.getByTestId('city-candidates')).toHaveCount(1);
   await expect(page.locator('#lpo-city-options option').first()).toHaveAttribute('value', 'Austin, Texas, USA');
@@ -86,7 +86,7 @@ test('city input offers geocoder candidates', async ({ page }) => {
 
 test('quick reading sends no birth time and still charts', async ({ page }) => {
   await mockRest(page);
-  await page.goto('/oracle/');
+  await page.goto('/astralcounsel/');
   await page.getByTestId('birth-date').fill('1990-05-14');
   await page.getByTestId('birth-city').fill('Austin, Texas');
   await page.getByLabel('Quick reading').check();
@@ -96,7 +96,7 @@ test('quick reading sends no birth time and still charts', async ({ page }) => {
 
 test('chat and six-block report render', async ({ page }) => {
   await mockRest(page);
-  await page.goto('/oracle/');
+  await page.goto('/astralcounsel/');
   await page.getByTestId('birth-date').fill('1990-05-14');
   await page.getByTestId('birth-city').fill('Austin, Texas');
   await page.getByTestId('calculate-chart').click();
@@ -112,7 +112,7 @@ test('chat and six-block report render', async ({ page }) => {
 
 test('a reload resumes the stored conversation', async ({ page }) => {
   await mockRest(page);
-  await page.goto('/oracle/');
+  await page.goto('/astralcounsel/');
   await page.evaluate(() => sessionStorage.setItem('lpoAstralToken', 'a'.repeat(64)));
   await page.reload();
   await expect(page.getByTestId('oracle-message-item').filter({ hasText: 'Restored' })).toHaveCount(1);

@@ -11,7 +11,7 @@ import { test, expect } from '@playwright/test';
  */
 
 test('anonymous visitor gets the intake form without a registration wall', async ({ page }) => {
-  await page.goto('/oracle/');
+  await page.goto('/astralcounsel/');
   await expect(page.getByTestId('birth-date')).toBeVisible();
   await expect(page.getByTestId('birth-time')).toBeVisible();
   await expect(page.getByTestId('birth-city')).toBeVisible();
@@ -21,7 +21,7 @@ test('anonymous visitor gets the intake form without a registration wall', async
 });
 
 test('default page leaks no knowledge sources', async ({ page }) => {
-  await page.goto('/oracle/');
+  await page.goto('/astralcounsel/');
   await expect(page.getByTestId('knowledge-notes')).toHaveCount(0);
   const html = await page.content();
   expect(html).not.toContain('https://www.vogue.com');

@@ -68,9 +68,9 @@ try {
 
     echo "== language switch ==\n";
     $switch = LPO_Localization::language_switch('en');
-    lpo_check(str_contains($switch, '/zh/oracle/'), 'en shell links to zh oracle page');
+    lpo_check(str_contains($switch, '/zh/astralcounsel/'), 'en shell links to zh oracle page');
     $switch_zh = LPO_Localization::language_switch('zh');
-    lpo_check(str_contains($switch_zh, '/oracle/'), 'zh shell links to en oracle page');
+    lpo_check(str_contains($switch_zh, '/astralcounsel/'), 'zh shell links to en oracle page');
 } catch (Throwable $e) {
     echo '  FAIL - unexpected exception: ' . $e->getMessage() . "\n";
     $GLOBALS['lpo_failures']++;

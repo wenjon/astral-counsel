@@ -4,7 +4,8 @@
  *
  * Run: wp eval-file deploy/scripts/setup-pages.php --path=/srv/www/luckplusone
  *
- * Creates /oracle/ (English) and /zh/oracle/ (Chinese), each containing the
+ * Creates /astralcounsel/ (English) and /zh/astralcounsel/ (Chinese), each
+ * containing the
  * [lpo_astral_oracle] shortcode. Re-running updates existing pages instead of
  * duplicating them. Prints the two page IDs for verification.
  */
@@ -15,8 +16,8 @@ if (!defined('ABSPATH')) {
 }
 
 $pages = [
-    ['slug' => 'oracle', 'title' => 'Astral Counsel', 'locale' => 'en'],
-    ['slug' => 'zh/oracle', 'title' => '星象顾问', 'locale' => 'zh'],
+    ['slug' => 'astralcounsel', 'title' => 'Astral Counsel', 'locale' => 'en'],
+    ['slug' => 'zh/astralcounsel', 'title' => '星象顾问', 'locale' => 'zh'],
 ];
 
 foreach ($pages as $spec) {
