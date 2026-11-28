@@ -10,6 +10,8 @@
 
 defined('ABSPATH') || exit;
 
+define('LPO_PLUGIN_FILE', __FILE__);
+
 require_once __DIR__ . '/includes/class-plugin.php';
 
 register_activation_hook(__FILE__, ['LPO_Astral_Plugin', 'activate']);

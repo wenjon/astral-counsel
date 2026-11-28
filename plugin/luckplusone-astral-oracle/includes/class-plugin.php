@@ -6,6 +6,8 @@ require_once __DIR__ . '/class-session-repository.php';
 require_once __DIR__ . '/class-rest-controller.php';
 require_once __DIR__ . '/class-google-auth.php';
 require_once __DIR__ . '/class-admin-entry.php';
+require_once __DIR__ . '/class-knowledge-notes.php';
+require_once __DIR__ . '/class-knowledge-panel.php';
 
 final class LPO_Astral_Plugin {
 
@@ -55,6 +57,23 @@ final class LPO_Astral_Plugin {
         add_action('rest_api_init', [$controller, 'register_routes']);
 
         $this->boot_identity();
+
+        // Register the private knowledge post type so the 6 imported notes are
+        // addressable by the panel. Bodies never appear in public responses.
+        add_action('init', [LPO_Knowledge_Notes::class, 'register_post_type']);
+        add_action('wp_enqueue_scripts', [$this, 'enqueue_knowledge_script']);
+    }
+
+    /** Load the browser-side session state helper on the front end. */
+    public function enqueue_knowledge_script(): void {
+        wp_register_script(
+            'lpo-knowledge-mode',
+            plugins_url('assets/js/knowledge-mode.js', LPO_PLUGIN_FILE),
+            [],
+            '0.1.0',
+            true
+        );
+        wp_enqueue_script('lpo-knowledge-mode');
     }
 
     /**

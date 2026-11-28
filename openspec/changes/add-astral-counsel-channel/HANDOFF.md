@@ -11,7 +11,7 @@
 - 仓库：`D:\agentos\命理大师`
 - 分支：`main`（本地与 `origin/main` 一致）
 - 当前 HEAD：见 `git log -1`；本文件随每一轮修复同步更新
-- OpenSpec 进度：`20/39`，剩余 `19` 项
+- OpenSpec 进度：`25/39`，剩余 `14` 项
 - 工作树：文档更新前为 clean
 - 规划状态：proposal、四个 capability specs、design、tasks 均已存在
 - Task 1：完成
@@ -32,7 +32,14 @@
   customer 创建、/me 白名单、密码表单隐藏）、`LPO_Admin_Entry`（默认 404、私密路径、
   15 分钟 5 次限频）、`associate_user()`（登录后会话关联）。三个 PHP 测试 RED→GREEN，
   全量 5 个 PHP 测试通过、零残留，测试用户已删除。凭据未配置时不启用身份功能，
-  管理员登录不会被锁死。下一个工作单位是 Task 6.1。
+  管理员登录不会被锁死。
+- Task 6.1–6.5：**完成**。用主机 Tavily skill 取得 6 组真实英文来源，生成 6 篇原创
+  文章（`content/knowledge-notes/*.json`，各 976-1098 词、≥2 来源、含 symbolic），
+  `test_knowledge_content.py` 2 passed。`astral_note` 私有 post type（搜索/RSS/
+  公开 REST/直接 URL 均不暴露）与 `LPO_Knowledge_Panel`（`astral_sources=1/0/其他`、
+  sessionStorage key `lpoAstralSources`、默认零泄露）RED→GREEN。`import-content.sh`
+  已在主机导入 6 篇 private 文章（post 21-26，带 lpo_sources）。前端 JS 与
+  Playwright E2E 契约已写，待 Task 7 页面就绪后可跑。下一个工作单位是 Task 7.1。
 - 线上站点：`https://luckplusone.cfifa.com/`
 - 线上首页当前显示 `LuckPlusOne is coming soon`
 - `/oracle/` 与 `/zh/oracle/` 当前均返回 `404`
@@ -125,6 +132,23 @@ Important；另一名复审者独立发现波兰语与法语裸将来时断言�
 不得把 Task 3 标记完成，也不得直接开始 Task 4。每一轮修复都必须换用新的复审者。
 
 ## Current Verification
+
+### Task 6 验证（Oracle 主机 + 本机）
+
+```text
+内容结构（本机）：tests/scaffold/test_knowledge_content.py 2 passed
+  6 篇 JSON，字数 976-1098（区间 700-1100），各 ≥3 来源，含 symbolic
+私有类型（主机）：test-knowledge-notes.php 14 项全绿
+知识面板（主机）：test-knowledge-panel.php 14 项全绿
+导入：bash deploy/scripts/import-content.sh -> 6 篇 private 文章（post 21-26）
+全量 7 个 PHP 测试：全部 PASS；astral_sessions row_count=0
+Playwright E2E（tests/e2e/tests/knowledge-mode.spec.ts）：已写，待 Task 7 页面
+```
+
+Tavily 来源通过主机 `~/.hermes/skills/tavily-search/tavily.py search` 获取，
+输出首行有 `[提示]` 需从第一个 `{` 开始解析。文章为综合来源摘要的原创内容，
+不复制整段原文。知识面板 JS 用 sessionStorage key `lpoAstralSources`，
+`astral_sources=1` 开、`=0` 关并清除、其他忽略；默认渲染数据零正文零 URL。
 
 ### Task 5 验证（Oracle 主机，wp eval-file）
 
