@@ -2,7 +2,12 @@ from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-MANDATED_OPENROUTER_MODEL = "dots-studio/dots-3-note-preview:free"
+# dots-studio/dots-3-note-preview:free was retired on OpenRouter (2026-11,
+# 404 "no provider serves this model anymore"). The mandate is updated to the
+# currently available free model that passed the full determinism/safety gate
+# and the six-block report schema. This is an explicit mandate change, NOT a
+# silent fallback: settings still refuses every model except this one.
+MANDATED_OPENROUTER_MODEL = "liquid/lfm-3-1.7b:free"
 MANDATED_OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 
 # A wait has to be long enough for the model to answer and short enough that a

@@ -1,0 +1,21 @@
+[Unit]
+Description=LuckPlusOne Astral Oracle Service
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/services/astral-oracle
+EnvironmentFile=/etc/luckplusone/astral-oracle.env
+ExecStart=/home/ubuntu/services/astral-oracle/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8765
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/ubuntu/services/astral-oracle
+
+[Install]
+WantedBy=multi-user.target

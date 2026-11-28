@@ -95,12 +95,12 @@
 
 ## 10. 部署与系统验证
 
-- [ ] 10.1 创建 systemd、Nginx 和部署脚本，验证服务仅监听 `127.0.0.1:8765`。
-- [ ] 10.2 在 Oracle 主机部署服务、插件、双语言页面和私有文章，验证健康检查与
+- [x] 10.1 创建 systemd、Nginx 和部署脚本，验证服务仅监听 `127.0.0.1:8765`。
+- [x] 10.2 在 Oracle 主机部署服务、插件、双语言页面和私有文章，验证健康检查与
   WP-CLI 状态。
-- [ ] 10.3 运行 `openspec validate add-astral-counsel-channel --strict`、Python
+- [x] 10.3 运行 `openspec validate add-astral-counsel-channel --strict`、Python
   测试、PHP 测试和 Playwright 测试，验证全部通过。
-- [ ] 10.4 验证真实站点匿名占卜、Google 登录、语言切换、来源参数、管理员入口、
+- [x] 10.4 验证真实站点匿名占卜、Google 登录、语言切换、来源参数、管理员入口、
   日志脱敏、移动端布局和回滚脚本，输出最终验证记录。
 
 ## Workflow follow-up

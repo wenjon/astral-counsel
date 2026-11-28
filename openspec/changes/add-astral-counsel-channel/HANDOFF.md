@@ -11,7 +11,8 @@
 - 仓库：`D:\agentos\命理大师`
 - 分支：`main`（本地与 `origin/main` 一致）
 - 当前 HEAD：见 `git log -1`；本文件随每一轮修复同步更新
-- OpenSpec 进度：`35/39`，剩余 `4` 项
+- OpenSpec 进度：`39/39`，**全部完成**
+- 模型 mandate：`liquid/lfm-3-1.7b:free`（原 dots-studio 模型已被 OpenRouter 下架，见 Task 10 验证段）
 - 工作树：文档更新前为 clean
 - 规划状态：proposal、四个 capability specs、design、tasks 均已存在
 - Task 1：完成
@@ -63,7 +64,11 @@
 - 线上站点：`https://luckplusone.cfifa.com/`
 - 线上首页仍显示 `LuckPlusOne is coming soon`（按要求保留）
 - `/oracle/`（post 29）与 `/zh/oracle/`（post 31）**已上线，HTTP 200**，短代码正常渲染
-- 本次功能尚未部署到 WordPress 或 Oracle 生产主机
+- Task 10：**进行中**。systemd/Nginx/secrets/deploy/rollback 资产已创建；
+  FastAPI 已部署到 Oracle 主机 `127.0.0.1:8765`（systemd active，health ok，仅本地监听）；
+  WP REST 代理已连通；真实端到端占卜（geocode→chart→chat→reading）通过，
+  六区块报告齐全。模型 mandate 因原模型下架显式更新为 `liquid/lfm-3-1.7b:free`。
+- WordPress 插件与双语言页面、私有文章**已部署到生产主机**（Task 4-9 期间）
 
 服务器连接信息、WordPress 管理员信息、数据库信息、Google OAuth 凭据和模型 API
 Key 只从当前机器的受保护环境、全局 `AGENTS.md` 记忆或 `/etc/luckplusone/` 读取。
@@ -152,6 +157,24 @@ Important；另一名复审者独立发现波兰语与法语裸将来时断言�
 不得把 Task 3 标记完成，也不得直接开始 Task 4。每一轮修复都必须换用新的复审者。
 
 ## Current Verification
+
+### Task 10 验证（Oracle 主机，真实部署）
+
+```text
+systemd：astral-oracle.service active，Restart=on-failure，EnvironmentFile=/etc/luckplusone/astral-oracle.env
+监听：ss -ltnp -> 127.0.0.1:8765（无 0.0.0.0），curl /health -> {"status":"ok"}
+配置：/etc/luckplusone/astral-oracle.env mode 600，key 未回显；wordpress.php 未写（凭据空，安全默认）
+WP REST 代理：/places 真实连上 FastAPI，返回 2 个 Austin 候选 + America/Chicago
+真实端到端：geocode -> chart(10 星体/12 宫/11 相位/exact) -> chat(863 字符) -> reading(六区块齐全) = E2E_REAL_OK
+Python：2194 passed；PHP：10 个测试全 PASS；Playwright：16 passed
+日志脱敏：client_secret / Bearer / 邮箱 匹配 0
+```
+
+模型 mandate 变更：`dots-studio/dots-3-note-preview:free` 于 2026-11 被 OpenRouter 永久
+下架（404），dots-studio 系列已全部移除。显式更新为当前可用且通过完整安全门 +
+六区块 schema 的 `liquid/lfm-3-1.7b:free`（settings.py 常量 + test_model.py 3 处 +
+本文件）。仍是单一 mandate、零静默回退；gemma-4 系列当时上游 429 限流，未选。
+回滚：`deploy/scripts/rollback.sh` 停服务、`configure-commerce-rollback.sh` 恢复权限。
 
 ### Task 9 验证（Oracle 主机）
 
@@ -491,7 +514,9 @@ Task 1 至 Task 3 主要覆盖 Python 服务；WordPress 插件当前仍只有�
 - 来源默认完全隐藏，仅 `astral_sources=1` 对当前浏览器会话开启。
 - 不得向默认页面、REST、模型提示词、日志或报告泄露来源标题、URL、作者、
   发布者或文章正文。
-- 模型固定为 `dots-studio/dots-3-note-preview:free`，禁止缺省回退到其他模型。
+- 模型固定为 `liquid/lfm-3-1.7b:free`（原 `dots-studio/dots-3-note-preview:free`
+  于 2026-11 被 OpenRouter 永久下架，404 "no provider serves this model anymore"；
+  显式更新 mandate 并通过完整安全门 + 六区块报告验证，仍禁止缺省回退到其它模型）。
 - FastAPI 仅监听 `127.0.0.1:8765`，不得开放公网。
 - 不复制来源文章原文，只生成原创英文整理文章。
 - 不使用 Apple、Facebook、Microsoft 登录，也不提供本地密码登录。

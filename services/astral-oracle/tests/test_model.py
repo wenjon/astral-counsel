@@ -29,7 +29,7 @@ def make_settings(**overrides):
     values = {
         "openrouter_api_key": "test-key",
         "openrouter_base_url": "https://openrouter.ai/api/v1",
-        "openrouter_model": "dots-studio/dots-3-note-preview:free",
+        "openrouter_model": "liquid/lfm-3-1.7b:free",
         "request_timeout_seconds": 45.0,
     }
     values.update(overrides)
@@ -46,7 +46,7 @@ def test_settings_require_api_key_and_use_fixed_defaults(monkeypatch):
     settings = Settings()
     assert settings.openrouter_api_key == "environment-key"
     assert settings.openrouter_base_url == "https://openrouter.ai/api/v1"
-    assert settings.openrouter_model == "dots-studio/dots-3-note-preview:free"
+    assert settings.openrouter_model == "liquid/lfm-3-1.7b:free"
     assert settings.request_timeout_seconds == 45.0
 
 
@@ -86,7 +86,7 @@ async def test_chat_sends_fixed_model_and_server_side_auth():
     assert result == "What part of this decision feels least reversible?"
     request = route.calls[0].request
     body = json.loads(request.content)
-    assert body["model"] == "dots-studio/dots-3-note-preview:free"
+    assert body["model"] == "liquid/lfm-3-1.7b:free"
     assert body["temperature"] == 0.65
     assert "response_format" not in body
     assert request.headers["Authorization"] == "Bearer test-key"
