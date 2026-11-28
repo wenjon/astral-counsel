@@ -42,6 +42,11 @@ final class LPO_REST_Controller {
             'callback' => [$this, 'create_session'],
             'permission_callback' => [$this, 'verify_nonce'],
         ]);
+        register_rest_route(self::NS, '/sessions/(?P<token>[a-f0-9]{64})', [
+            'methods' => WP_REST_Server::READABLE,
+            'callback' => [$this, 'resume_session'],
+            'permission_callback' => [$this, 'verify_nonce'],
+        ]);
         register_rest_route(self::NS, '/sessions/(?P<token>[a-f0-9]{64})/messages', [
             'methods' => WP_REST_Server::CREATABLE,
             'callback' => [$this, 'post_message_route'],
@@ -111,7 +116,12 @@ final class LPO_REST_Controller {
         if ($geo['status'] !== 200 || !is_array($geo['body']) || count($geo['body']) === 0) {
             return new WP_Error('city_not_found', 'That city could not be resolved.', ['status' => 422]);
         }
-        $place = $geo['body'][0];
+        // A geocode response is a list of candidates; take the first one by
+        // value so a keyed body cannot produce an undefined-offset warning.
+        $place = reset($geo['body']);
+        if (!is_array($place)) {
+            return new WP_Error('city_not_found', 'That city could not be resolved.', ['status' => 422]);
+        }
         $chart_payload = [
             'mode' => $mode,
             'birth_date' => $birth_date,
@@ -150,6 +160,26 @@ final class LPO_REST_Controller {
             'session_token' => $created['token'],
             'chart' => $chart,
             'opening_message' => $opening_text,
+        ], 200);
+    }
+
+    /**
+     * Rebuild a session after a page reload: the browser keeps only the token,
+     * so return the stored chart, history and turn count without any model or
+     * network call. An unknown token is reported as expired.
+     */
+    public function resume_session(WP_REST_Request $request) {
+        $token = (string) $request->get_param('token');
+        $session = $this->repository->find_by_token($token);
+        if ($session === null) {
+            return new WP_Error('session_expired', 'This session has expired.', ['status' => 410]);
+        }
+        $chart = json_decode((string) $session->chart_json, true);
+        $history = json_decode((string) $session->history_json, true);
+        return new WP_REST_Response([
+            'chart' => is_array($chart) ? $chart : [],
+            'messages' => is_array($history) ? $history : [],
+            'turn_count' => (int) $session->turn_count,
         ], 200);
     }
 

@@ -11,7 +11,7 @@
 - 仓库：`D:\agentos\命理大师`
 - 分支：`main`（本地与 `origin/main` 一致）
 - 当前 HEAD：见 `git log -1`；本文件随每一轮修复同步更新
-- OpenSpec 进度：`28/39`，剩余 `11` 项
+- OpenSpec 进度：`32/39`，剩余 `7` 项
 - 工作树：文档更新前为 clean
 - 规划状态：proposal、四个 capability specs、design、tasks 均已存在
 - Task 1：完成
@@ -47,6 +47,12 @@
   站点其余部分仍保持 coming soon。视觉资产 `astral-counsel.webp`（1600×900，PIL 生成）。
   E2E 9 项全绿（Playwright + 系统 Chromium 158）。FIX: 知识面板改为 `?astral_sources=1`
   时服务端渲染，JS 缓存到 sessionStorage，刷新/语言切换重建，`=0` 移除。
+- Task 8.1–8.4：**完成**。`astral-counsel.webp`（1600×900 WebP，非空白验证通过）。
+  `oracle.js` 状态机补会话恢复（新增 GET `/sessions/{token}` 端点 + `resume_session()`，
+  `test-session-resume.php` 7 项全绿）、城市候选（`/places` debounced datalist）、
+  错误重试、双栏网格结构（`.lpo-grid`/`.lpo-conversation`）。`oracle.css` 补焦点可见、
+  reduced-motion、320px 断点。全量 E2E **14 项全绿**（含 oracle-ui 5 项：完整/快速录入、
+  城市候选、聊天六区块报告、刷新恢复）。下一个工作单位是 Task 9。
 - 线上站点：`https://luckplusone.cfifa.com/`
 - 线上首页仍显示 `LuckPlusOne is coming soon`（按要求保留）
 - `/oracle/`（post 29）与 `/zh/oracle/`（post 31）**已上线，HTTP 200**，短代码正常渲染
@@ -139,6 +145,21 @@ Important；另一名复审者独立发现波兰语与法语裸将来时断言�
 不得把 Task 3 标记完成，也不得直接开始 Task 4。每一轮修复都必须换用新的复审者。
 
 ## Current Verification
+
+### Task 8 验证（Oracle 主机，Playwright + 系统 Chromium）
+
+```text
+视觉资产：astral-counsel.webp 1600×900 WEBP，mean RGB (14.6,35.1,54.6) stddev>9 非空白
+test-session-resume.php：7 项全绿（恢复 chart/history/turn_count，未知 token→session_expired）
+全量 9 个 PHP 测试：全部 PASS；astral_sessions row_count=0
+Playwright E2E：14 passed in 19.4s
+  oracle-ui 5 项（完整录入/城市候选/快速录入/六区块报告/刷新恢复）
+  + Task 7 的 9 项
+```
+
+会话恢复新增 GET `/sessions/{token}`（nonce 保护，只读 repository，零模型调用）。
+FIX：消息项 testid 从 `oracle-message` 改为 `oracle-message-item`，避免与容器同名导致
+E2E filter 匹配两个元素。城市输入 300ms 防抖调用 `/places` 填充 datalist。
 
 ### Task 7 验证（Oracle 主机，Playwright + 系统 Chromium）
 

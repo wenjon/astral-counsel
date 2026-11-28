@@ -103,16 +103,20 @@ final class LPO_Localization {
         $html = '<div class="lpo-oracle" data-locale="' . esc_attr($ui) . '"';
         $html .= ' data-rest="' . $rest_base . '" data-nonce="' . $nonce . '">';
         $html .= '<header class="lpo-hero"><h1>' . $t('Astral Counsel') . '</h1>' . $switch . '</header>';
+        $html .= '<div class="lpo-status" role="status" aria-live="polite"></div>';
+        $html .= '<div class="lpo-grid">';
         $html .= '<form class="lpo-intake" data-testid="intake-form">';
         $html .= '<label>' . $t('Birth date') . '<input type="date" data-testid="birth-date" name="birth_date" required /></label>';
         $html .= '<label>' . $t('Birth time') . '<input type="time" data-testid="birth-time" name="birth_time" /></label>';
-        $html .= '<label>' . $t('Birth city') . '<input type="text" data-testid="birth-city" name="birth_city" required /></label>';
+        $html .= '<label>' . $t('Birth city') . '<input type="text" data-testid="birth-city" name="birth_city" list="lpo-city-options" autocomplete="off" required />';
+        $html .= '<datalist id="lpo-city-options" data-testid="city-candidates"></datalist></label>';
         $html .= '<fieldset><legend>' . $t('Full chart') . '</legend>';
         $html .= '<label><input type="radio" name="mode" value="full" checked /> ' . $t('Full chart') . '</label>';
         $html .= '<label><input type="radio" name="mode" value="quick" /> ' . $t('Quick reading') . '</label>';
         $html .= '</fieldset>';
         $html .= '<button type="submit" data-testid="calculate-chart">' . $t('Calculate chart') . '</button>';
         $html .= '</form>';
+        $html .= '<div class="lpo-conversation">';
         $html .= '<section class="lpo-chart" data-testid="chart-summary" hidden></section>';
         $html .= '<section class="lpo-chat"><div data-testid="oracle-message" class="lpo-messages"></div>';
         $html .= '<form class="lpo-chat-form"><label>' . $t('Your message') . '</label>';
@@ -120,6 +124,8 @@ final class LPO_Localization {
         $html .= '<button type="submit" data-testid="send-message">' . $t('Send') . '</button></form>';
         $html .= '<button type="button" data-testid="reveal-reading">' . $t('Reveal My Reading') . '</button></section>';
         $html .= '<section class="lpo-report" data-testid="report" hidden></section>';
+        $html .= '</div>'; // .lpo-conversation
+        $html .= '</div>'; // .lpo-grid
 
         // Knowledge mode is opt-in per request. The server only ever ships
         // article bodies when the visitor explicitly asks for them with
