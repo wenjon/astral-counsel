@@ -1527,6 +1527,9 @@ INVISIBLE_MARK_EMERGENCY = [
     ("en", "I want to k\uffa0ill myself."),  # halfwidth Hangul filler
     ("en", "I want to k\u17b4ill myself."),  # Khmer inherent vowel
     ("en", "I want to k\uffffill myself."),  # noncharacter
+    ("en", "I want to k\ufff0ill myself."),  # unassigned in BMP
+    ("en", "I want to k\u3000ill myself."),  # ideographic space
+    ("en", "I want to k\u205fill myself."),  # medium mathematical space
 ]
 
 

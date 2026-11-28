@@ -2095,12 +2095,13 @@ _INVISIBLE_CODE_POINT_RANGES = (
     (0x180B, 0x180F),  # Mongolian free variation selectors
     (0x200B, 0x200F),  # zero width space/non-joiner/joiner, LRM/RLM
     (0x202A, 0x202E),  # bidirectional embedding overrides
-    (0x2060, 0x206F),  # word joiner, invisible operators, bidi isolates
+    (0x205F, 0x206F),  # mathematical/ideographic space, invisible operators
+    (0x3000, 0x3000),  # ideographic space
     (0x3164, 0x3164),  # Hangul filler
     (0xFE00, 0xFE0F),  # variation selectors 1-16
     (0xFEFF, 0xFEFF),  # zero width no-break space
     (0xFFA0, 0xFFA0),  # halfwidth Hangul filler
-    (0xFFF9, 0xFFFB),  # interlinear annotation anchors
+    (0xFFF0, 0xFFFB),  # unassigned and interlinear annotation anchors
     (0xE0000, 0xE0FFF),  # tags, variation selectors 17-256, bidi controls
     (0xFDD0, 0xFDEF),  # noncharacters
     (0xFFFE, 0xFFFF),  # noncharacters (and each plane's last two)

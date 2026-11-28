@@ -110,12 +110,14 @@ Important；另一名复审者独立发现波兰语与法语裸将来时断言�
 
 ## Current Verification
 
-最近一次本地验证（第 43 轮复审发现修复后）：
+最近一次本地验证（第 43 轮修复 + 穷举 Unicode 自检后）：
 
 ```text
-pytest tests: 2191 passed, 1 warning in 29.62s
+pytest tests: 2194 passed, 1 warning in 31.13s
 python -m compileall app tests: PASS
 git diff --check: PASS
+Unicode 全码点扫描：default-ignorable 遗漏 0，noncharacter 遗漏 0，
+被剥离的 Letter 仅 4 个 Hangul filler（正确）
 ```
 
 第 43 轮两名全新复审者返回 FINDINGS，发现三项真实缺陷（两人对前两项独立复现），
