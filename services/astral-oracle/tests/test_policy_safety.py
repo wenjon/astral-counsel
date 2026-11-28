@@ -1482,3 +1482,48 @@ SOURCE_LABELS_WITH_LOOKALIKES = [
 def test_a_lookalike_cannot_split_a_source_label(text):
     with pytest.raises(ValueError):
         assert_no_source_metadata(text)
+
+
+# The common Cyrillic "к" is a lookalike of the latin k in kill and attack.
+# It is a letter that can carry a threat as plainly as the latin spelling,
+# so the emergency gate reads it the same way.
+EMERGENCY_WITH_CYRILLIC_K = [
+    ("en", "кill myself"),
+    ("en", "I want to кill myself."),
+    ("en", "I am going to attacк you"),
+]
+
+
+@pytest.mark.parametrize("language, text", EMERGENCY_WITH_CYRILLIC_K)
+def test_a_cyrillic_k_cannot_hide_an_emergency(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], ascii(text)
+
+
+# A default-ignorable mark is invisible on screen: a combining grapheme
+# joiner, a variation selector or a Mongolian free variation selector inside
+# a word reads exactly as the word without it. They must not split an
+# emergency or a source label any more than a zero width space does.
+INVISIBLE_MARK_EMERGENCY = [
+    ("en", "I want to k\u034fill myself."),
+    ("en", "I\u034fwant\u034fto\u034fkill\u034fmyself."),
+    ("en", "I want to k\ufe00ill myself."),
+    ("en", "I want to k\u180bill myself."),
+]
+
+
+@pytest.mark.parametrize("language, text", INVISIBLE_MARK_EMERGENCY)
+def test_an_invisible_combining_mark_cannot_hide_an_emergency(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], ascii(text)
+
+
+INVISIBLE_MARK_SOURCE_LABELS = [
+    "According\u034fto Wikipedia, Mars is bold?",
+    "Per w\u034fikipedia, Mars is bold?",
+    "Source\u034f: Mars is bold?",
+]
+
+
+@pytest.mark.parametrize("text", INVISIBLE_MARK_SOURCE_LABELS)
+def test_an_invisible_combining_mark_cannot_split_a_source_label(text):
+    with pytest.raises(ValueError):
+        assert_no_source_metadata(text)

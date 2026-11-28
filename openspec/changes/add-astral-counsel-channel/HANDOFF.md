@@ -110,13 +110,48 @@ Important；另一名复审者独立发现波兰语与法语裸将来时断言�
 
 ## Current Verification
 
-最近一次本地验证（第 40 轮复审发现修复后）：
+最近一次本地验证（第 42 轮复审发现修复后）：
 
 ```text
-pytest tests: 2149 passed, 1 warning in 15.60s
+pytest tests: 2177 passed, 1 warning in 31.75s
 python -m compileall app tests: PASS
 git diff --check: PASS
 ```
+
+第 42 轮两名全新复审者返回 FINDINGS，发现四项真实缺陷，已按 TDD 修复：
+
+- Critical：同形字表遗漏常见西里尔 `к`（`кill myself` / `attacк you` 绕过安全预检）。
+  已补 `к/м/в/т/н/э` 与希腊 `σ/ς` 等视觉同形字。
+- Critical：class-zero 的 default-ignorable 组合标记（CGJ `U+034F`、变体选择符
+  `FE00-FE0F`/`E0100-E01EF`、蒙古文 FVS `180B-180D/180F`）可拆分危险词绕过安全预检。
+  新增 `_is_invisible_mark` 白名单（不动天城文/孟加拉文 matra），让
+  `_strip_format_characters` / `_space_format_characters` 一并处理它们。
+- Important：同类标记可拆分来源标签绕过隔离。同一白名单覆盖 `assert_no_source_metadata`。
+- Important：`ok/sure/maybe` 加入 greeting 词表后，`ok, quiero morir` 等混合句被误判为
+  英文，导致西语自伤句收到英文紧急指引。修复：把这三个词从 greeting 集合移出，
+  改为 `_BARE_ENGLISH_CONFIRMATIONS` —— 只在它们构成**整条消息**时判为英文，
+  旁边还有别的词时不参与语言判定。既有西语 `Me voy a suicidar.` 等检测保持通过。
+
+第 41 轮修复（HEAD `308272d`）的内容仍全部保留：变音符/同形字作为额外变体、
+来源额外候选、短确认词可检测。
+
+第 41 轮两名全新复审者都返回 FINDINGS，发现三项真实缺陷，已按 TDD 修复（先加
+失败测试复现，再修，全量测试通过后提交）：
+
+- Critical：安全预检可被拉丁组合变音符或西里尔同形字绕过（`kíll` / `k\u0301ill`
+  / `kіll` / `hürt` / `attáck` 触发模型调用而非固定紧急指引）。修复为新增
+  `_fold_letters` 原语（NFKD 剥 combining class > 0 的变音符 + 西里尔/希腊同形字
+  折叠），并作为**额外变体**加入 `_safety_variants`，不替换西里尔语主规范化路径。
+- Important：来源隔离可被西里尔同形字绕过（`wіkіpedіa` / `SоURCE`）。同一折叠
+  原语作为额外候选加入 `assert_no_source_metadata`，原生西里尔文本仍按自身拼写读。
+- Important：短英文确认（OK / ok / sure / maybe）在词表中缺失，导致 `detect_language`
+  返回 None，`/chat` 放行而 `/reading` 永久 502。已把这四个词加入英文词表与
+  greeting 集合。
+
+两处刻意不做改动，避免回归：主 `_normalize_for_matching` 与 `_diacritic_fold` 不动
+（否则西里尔 `й` 等被折成 `и`，55 项俄/乌/保安全规则失效）；`ConversationMessage`
+不加 `extra="forbid"`（history 回显的 `source_url` 等元数据本就被来源隔离门静默
+剥离，强制报错会破坏既有契约）。
 
 唯一的 warning 是 Starlette/AnyIO 上游 `BlockingPortal` 弃用提示，不是本项目
 代码错误。
@@ -371,10 +406,12 @@ Task 1 至 Task 3 主要覆盖 Python 服务；WordPress 插件当前仍只有�
 ## Recommended Next Steps
 
 1. 阅读 `proposal.md`、`design.md`、四个 specs 和 `tasks.md`。
-2. 运行 `git status`，确认仍在 `codex/astral-counsel` 且 HEAD 为 `96a055b` 或
-   后续复审修复提交。
-3. 对 `96a055b` 启动全新的独立只读复审（每轮修复都换用新的复审者，至少两名复审者
-   都返回 `CLEAN`）。
+2. 确认 HEAD 为第 42 轮修复提交（或后续复审修复提交）。当前分支为 `main`；
+   早期文档写过的 `codex/astral-counsel` 与 `96a055b` 已过时。
+3. 对当前 HEAD 启动全新的独立只读复审（每轮修复都换用新的复审者，至少两名复审者
+   都返回 `CLEAN`）。复审应特别确认：同形字额外变体不替换西里尔语主路径；
+   default-ignorable 标记白名单不误伤天城文/孟加拉文 matra；
+   `ok/sure/maybe` 只在整条消息是确认词时判英文，混合句不劫持语言。
 4. 若复审不通过，按 TDD 修复并重新复审。
 5. 若复审通过，标记 Task 3 complete，然后从 Task 4.1 开始写失败测试。
 6. 每完成一个 OpenSpec task，立即更新 `tasks.md` 对应复选框并重新读取 apply

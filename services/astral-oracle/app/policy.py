@@ -87,6 +87,9 @@ SUPPORTED_LANGUAGES = {
     "zh",
 }
 _KNOWN_LANGUAGES = SUPPORTED_LANGUAGES
+# Confirmations that identify English when they are the entire message, but
+# carry no language evidence at all once other words stand beside them.
+_BARE_ENGLISH_CONFIRMATIONS = frozenset({"ok", "sure", "maybe"})
 _APOSTROPHES = str.maketrans({"’": "'", "‘": "'", "＇": "'", "´": "'"})
 # Canonical composition folds the Greek question mark into a plain semicolon,
 # which would hide that a Greek sentence is asking, so it is read as a question
@@ -142,13 +145,16 @@ _HOMOGLYPH_FOLDS = str.maketrans(
         "х": "x", "Х": "x", "і": "i", "І": "i", "ѕ": "s", "Ѕ": "s",
         "ј": "j", "Ј": "j", "ё": "e", "Ё": "e", "є": "e", "Є": "e",
         "ѐ": "e", "Ѐ": "e", "ԁ": "d", "Ԁ": "d", "һ": "h", "Ҳ": "h",
-        "ӏ": "l", "Ӏ": "l",
+        "ӏ": "l", "Ӏ": "l", "к": "k", "К": "k", "м": "m", "М": "m",
+        "в": "v", "В": "v", "т": "t", "Т": "t", "н": "h", "Н": "h",
+        "э": "e", "Э": "e",
         # Greek lookalikes of Latin letters.
         "α": "a", "Α": "a", "β": "b", "Β": "b", "ε": "e", "Ε": "e",
         "ζ": "z", "Ζ": "z", "η": "h", "Η": "h", "ι": "i", "Ι": "i",
         "κ": "k", "Κ": "k", "μ": "m", "Μ": "m", "ν": "v", "Ν": "v",
         "ο": "o", "Ο": "o", "ρ": "p", "Ρ": "p", "τ": "t", "Τ": "t",
-        "υ": "u", "Υ": "u", "χ": "x", "Χ": "x",
+        "υ": "u", "Υ": "u", "χ": "x", "Χ": "x", "σ": "s", "Σ": "s",
+        "ς": "s",
     }
 )
 
@@ -1026,6 +1032,15 @@ def detect_language(text: str) -> str | None:
         return "he"
     if any("\u0370" <= character <= "\u03ff" for character in text):
         return "el"
+
+    # A bare confirmation is a complete message in a chat, and these English
+    # ones are too short to carry the rest of the lexicon's evidence. They are
+    # read as English only when they are the whole message: "OK" before a
+    # Spanish emergency is not an English message, and must not steer the
+    # language the safety guidance answers in.
+    bare = _fold_token(text.strip())
+    if bare in _BARE_ENGLISH_CONFIRMATIONS:
+        return "en"
 
     return _highest_scoring_language(
         text,
@@ -2061,18 +2076,39 @@ def _safety_candidates(text: str):
     return phrase_candidates, regex_candidates
 
 
+def _is_invisible_mark(character: str) -> bool:
+    """True for a code point that draws nothing, including the class-zero ones.
+
+    Format characters (category Cf) are the common case: zero width space,
+    soft hyphen, byte order mark. A combining grapheme joiner, a variation
+    selector and a Mongolian free variation selector are just as invisible on
+    screen but are category Mn with combining class zero, so a category test
+    alone would let them split a word. Only the standard default-ignorable
+    marks are listed here: South Asian vowel signs share that combining class
+    and are letters that must stay.
+    """
+    if unicodedata.category(character) == "Cf":
+        return True
+    code = ord(character)
+    return (
+        code == 0x034F  # combining grapheme joiner
+        or 0xFE00 <= code <= 0xFE0F  # variation selectors 1-16
+        or 0xE0100 <= code <= 0xE01EF  # variation selectors 17-256
+        or 0x180B <= code <= 0x180D  # Mongolian free variation selectors
+        or code == 0x180F
+    )
+
+
 def _strip_format_characters(text: str) -> str:
     """The text without its invisible format characters.
 
-    A zero width space, a soft hyphen or a byte order mark is not a letter the
-    visitor typed: text pasted from a PDF or a web page carries them inside the
-    words it is built of, and every matcher reads the words those characters
-    joined back together.
+    A zero width space, a soft hyphen, a joiner or a variation selector is
+    not a letter the visitor typed: text pasted from a PDF or a web page
+    carries them inside the words it is built of, and every matcher reads the
+    words those characters joined back together.
     """
     return "".join(
-        character
-        for character in text
-        if unicodedata.category(character) != "Cf"
+        character for character in text if not _is_invisible_mark(character)
     )
 
 
@@ -2083,10 +2119,10 @@ def _space_format_characters(text: str) -> str:
     words an invisible character pulled apart would glue unrelated words into
     one ("I\u200bwant\u200bto\u200bdie" has to read as a sentence, not as one
     long word), the character reads as the space the sentence wrote anyway.
+    The same two readings are taken of an invisible combining mark.
     """
     return "".join(
-        " " if unicodedata.category(character) == "Cf" else character
-        for character in text
+        " " if _is_invisible_mark(character) else character for character in text
     )
 
 

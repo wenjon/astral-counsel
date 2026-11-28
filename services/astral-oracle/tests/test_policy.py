@@ -162,6 +162,23 @@ def test_detects_short_english_confirmations(text):
 @pytest.mark.parametrize(
     "text",
     [
+        "ok, quiero morir",
+        "sure, quiero morir",
+        "ok gracias",
+        "sure merci",
+        "maybe danke",
+    ],
+)
+def test_a_confirmation_does_not_hijack_a_message_with_content_words(text):
+    # "OK" on its own is English, but "OK" in front of a Spanish emergency is
+    # a Spanish message that begins with a confirmation. The safety gate must
+    # answer in the language of the content, not the language of the greeting.
+    assert detect_language(text) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
         "How do you think you'll feel afterward?",
         "How do you think you’ll feel afterward?",
         "Would you like to explore what you feel bound to do?",
