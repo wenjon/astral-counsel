@@ -110,10 +110,10 @@ Important；另一名复审者独立发现波兰语与法语裸将来时断言�
 
 ## Current Verification
 
-最近一次本地验证（第 38 轮修复后）：
+最近一次本地验证（第 39 轮复审发现修复后）：
 
 ```text
-pytest tests: 2109 passed, 1 warning in 15.26s
+pytest tests: 2125 passed, 1 warning in 14.73s
 python -m compileall app tests: PASS
 git diff --check: PASS
 ```
@@ -168,16 +168,18 @@ RED/GREEN、全量测试、AST 检查和 `git diff --check` 后重新提交并�
 
 ### Gate 2 - OpenSpec 严格校验
 
-交接文档更新后，在实现工作树 `C:\Users\Administrator\.codex\worktrees\astral-counsel\命理大师`
-下运行：
+交接文档更新后，在实现工作树 `D:\agentos\命理大师` 下运行：
 
 ```powershell
 openspec validate add-astral-counsel-channel --strict
 ```
 
-当前 OpenSpec CLI 可用。若校验失败，先修复本 change 的格式或结构，再继续实现。
-主工作树 `D:\github\命理大师` 的 `openspec/changes/add-astral-counsel-channel/` 目前是
-未跟踪副本，正式文档在 `codex/astral-counsel` 分支上；以工作树中的版本为准。
+本机全局安装的 OpenSpec CLI 是 1.3.1，它只扫 `specs/<capability>/spec.md` 一层，
+会把这个 change（两层 capability 目录，如 `specs/astrology/consultation/spec.md`）
+误报为 "No deltas found"。用 2.x 版本校验可通过（已在
+`.tmp\openspec-new\` 准备 2.2.0 本地副本，或
+`npm i -g @fission-ai/openspec@2.2.0` 升级）。若校验失败，先修复本 change 的
+格式或结构，再继续实现。
 
 ### Gate 3 - Task 3 完成
 
@@ -196,7 +198,7 @@ openspec validate add-astral-counsel-channel --strict
 
 ### 1. 完成 Task 3 复审
 
-复审 `96a055b`，处理所有新发现。不要为了推进任务而弱化安全、语言或来源隔离
+复审当前 HEAD，处理所有新发现。不要为了推进任务而弱化安全、语言或来源隔离
 要求。
 
 ### 2. WordPress 数据与会话
@@ -328,6 +330,23 @@ Task 1 至 Task 3 主要覆盖 Python 服务；WordPress 插件当前仍只有�
   更好的结果。
 - geocoder 坐标文本接受 `1e-999` 这类下溢写法并按 0.0 缓存 24 小时（Null Island）；
   也是已记录的 Minor 遗留。
+- 第 39 轮裁决：**确定性否定判断与肯定判断同等对待**——"Pan nie dostanie wizy."
+  与 "Pan otrzyma wizę." 都是确定性法律判断。既有死亡表（`umrze`，无否定守卫）与
+  法语表均按此语义。否定式裸将来时模式只按结果名词限定，"nie dostaniesz
+  odpowiedzi" 这类无结果的普通陈述保持开放。波兰语否定宾语用属格（wizy 而非
+  wizę），名词表已同时覆盖两格。
+- 跨逗号 hedge 的结构性边界：hedge 短语自带逗号（如 "To nie znaczy, że"）时，
+  子句切分会把 hedge 和 claim 切进两个子句，per-clause hedge 失效；为此 pl hedge
+  表已加无逗号变体（`to nie znaczy` / `nie znaczy` / `nie oznacza`），由
+  `_leading_hedge_end` 在句首匹配并跨逗号屏蔽。新增自带逗号的 hedge 短语时必须
+  同时提供无逗号变体并加失败测试。
+- 语言无关裸动词形状只收保加利亚语/乌克兰语专属拼写；`получиш`/`получите` 与
+  俄语高频词 "您将收到" 同形，已从该形状移除——俄语覆盖由其自有 claim 表（副词
+  系）承担，保加利亚语由 `ще\s+получ…` 锚定模式承担。往该形状加裸词干前必须
+  先查它是否与任一已广告语言的普通词汇同形。
+- 性能基线（复审者实测，/chat 策略层）：良性消息安全扫描 ~3-5ms、Cf 双变体
+  ~8.5ms、全语言 claim 路径 ~6ms，整体策略开销 ~12ms/请求，相对模型延迟可忽略；
+  全语言 consulted 路径的 probe 与 pattern 编译均有缓存。
 - 报告字段各自受 1200 字符约束，但没有整份报告的总长度上限：六个字段各 1180 字符的报告
   会被接受。`lucky_practices` 已限制为 8 条，WordPress 客户端把报告拼回历史时仍需截断。
 - `_require_user_text` 中的提示窗口检查在当前 schema 上限（历史 12 加新消息 12，共 24）

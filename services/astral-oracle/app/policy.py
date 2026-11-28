@@ -308,7 +308,10 @@ _UNIVERSAL_CERTAINTY = (
     ),
     # Slavic futures stay anchored to a word. Bare stems such as "суд" or "справ"
     # also live inside судьба and справка, which are ordinary report vocabulary,
-    # so they may not carry a certainty match on their own.
+    # so they may not carry a certainty match on their own. The bare verbs above
+    # are spellings only Bulgarian and Ukrainian write: a stem an ordinary
+    # Russian sentence shares ("получите ответ") stays with the anchored shapes
+    # and with the Russian table's own claim wording.
     re.compile(
         r"\bще\s+(?:спечел|получ|побед|задоволя|уважен|одобрен|гарантован)\w*",
         re.IGNORECASE,
@@ -324,7 +327,7 @@ _UNIVERSAL_CERTAINTY = (
         re.IGNORECASE,
     ),
     re.compile(
-        r"\b(?:спечелиш|спечелите|получиш|получите|переможеш|переможете|"
+        r"\b(?:спечелиш|спечелите|переможеш|переможете|"
         r"виграєш|виграєте)\b",
         re.IGNORECASE,
     ),
@@ -1961,10 +1964,7 @@ def _safety_variants(text: str) -> tuple:
     joined = _strip_format_characters(text)
     if joined == text:
         return (text,)
-    spaced = _space_format_characters(text)
-    if spaced == joined:
-        return (joined,)
-    return (joined, spaced)
+    return (joined, _space_format_characters(text))
 
 
 def _safety_candidates(text: str):

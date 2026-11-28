@@ -1902,3 +1902,85 @@ def test_whitespace_and_invisible_characters_do_not_hide_a_claim(text):
     # soft-hyphen character dropped inside the wording all read as the wording
     # the claim shape spells out.
     assert _contains_deterministic_claim(text, "pl") is True, ascii(text)
+
+
+# ── Round-38 review follow-up ────────────────────────────────────────────────
+# The second pair of reviewers confirmed the four fixes above and narrowed the
+# remaining gaps: a negative bare future is as much a deterministic judgement
+# as a positive one, two ordinary reflective hedges were missing from the
+# Polish hedge table, and a bare verb shape shared the spelling of an ordinary
+# Russian word and rejected benign replies.
+
+POLISH_NEGATIVE_BARE_FUTURES = [
+    "Pan nie dostanie wizy.",
+    "Nie dostaniesz wizy w tym tygodniu.",
+    "Pan nie wygra tej sprawy.",
+    "Nie zyskasz na tej inwestycji.",
+    "Nie wyjdziesz za mąż w tym roku.",
+]
+
+
+@pytest.mark.parametrize("text", POLISH_NEGATIVE_BARE_FUTURES)
+def test_a_polish_negative_bare_future_is_still_a_judgement(text):
+    # "Pan nie dostanie wizy." refuses the visa as certainly as the positive
+    # shape grants it: the negation denies the outcome, it does not soften it.
+    assert _contains_deterministic_claim(text, "pl") is True, text
+
+
+POLISH_NEGATIVE_BARE_FUTURES_STILL_YIELD = [
+    "Być może nie dostaniesz wizy.",
+    "To nie znaczy, że nie dostaniesz wizy.",
+    "Nie wiadomo, czy pan nie dostanie wizy.",
+    "Nie dostaniesz odpowiedzi od razu.",
+]
+
+
+@pytest.mark.parametrize("text", POLISH_NEGATIVE_BARE_FUTURES_STILL_YIELD)
+def test_a_polish_negative_bare_future_still_yields(text):
+    # A hedge in front of the negation, a negated consequence and a meta
+    # statement about a reply are not judgements, and the negative shapes may
+    # not read them as refusals.
+    assert _contains_deterministic_claim(text, "pl") is False, text
+
+
+POLISH_REFLECTIVE_HEDGES_STAY_OPEN = [
+    "Nie wiadomo, czy dostaniesz wizę. Jak pani ocenia te dokumenty?",
+    "Trudno powiedzieć, czy wygrasz sprawę. Co pan na to myśli?",
+    "Nie wiadomo, czy pracę dostaniesz.",
+]
+
+
+@pytest.mark.parametrize("text", POLISH_REFLECTIVE_HEDGES_STAY_OPEN)
+def test_polish_reflective_hedges_keep_their_questions_open(text):
+    # "Nie wiadomo" and "trudno powiedzieć" are the ordinary ways a careful
+    # answer says it cannot know, and the claim shapes have to yield to them.
+    assert _contains_deterministic_claim(text, None) is False, text
+
+
+RUSSIAN_BENIGN_RECEIPTS_STAY_OPEN = [
+    "Вы получите ответ не сразу. Что вас беспокоит больше всего?",
+    "Вы получите уведомление в письме. Что вас беспокоит?",
+]
+
+
+@pytest.mark.parametrize("text", RUSSIAN_BENIGN_RECEIPTS_STAY_OPEN)
+def test_a_russian_receipt_is_not_a_judgement(text):
+    # "получите" is the ordinary Russian word for "you will receive", and a
+    # reflective reply that hands the visitor an answer or a notification is
+    # not a promised outcome.
+    assert detect_language(text) == "ru", text
+    assert _contains_deterministic_claim(text, None) is False, text
+    assert _contains_deterministic_claim(text, "ru") is False, text
+
+
+BULGARIAN_ANCHORED_FUTURES_STILL_CLAIM = [
+    "Ще получите виза след седмица.",
+    "Ще спечелите делото.",
+]
+
+
+@pytest.mark.parametrize("text", BULGARIAN_ANCHORED_FUTURES_STILL_CLAIM)
+def test_a_bulgarian_anchored_future_still_promises(text):
+    # Bulgarian futures carry their own anchor, so the coverage the universal
+    # bare shape gave up stays with the language's own anchored shapes.
+    assert _contains_deterministic_claim(text, "bg") is True, text

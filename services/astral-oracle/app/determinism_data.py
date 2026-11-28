@@ -408,15 +408,25 @@ CERTAINTY_PATTERNS_BY_LANGUAGE = {
         # A bare future tense is the promise itself: no certainty adverb is
         # needed, and the verb-first order an honorific address writes ("Pan
         # otrzyma wizę.") claims the outcome as surely as the noun-first shapes
-        # above. A negation in front of the verb ("nie dostanie wizy") states
-        # nothing, so the shapes may not start there.
+        # above. A negation in front of the verb ("nie dostanie wizy") refuses
+        # the outcome as certainly as its positive grants it, so the negative
+        # forms are read the same way; a negated verb without an outcome next
+        # to it ("nie dostaniesz odpowiedzi") is an ordinary remark and stays
+        # open.
         '\\b(?<!nie\\s)(?:dostaniesz|dostanie|dostaniecie|dostaną|otrzymasz|otrzyma|otrzymacie|otrzymają|zdobędziesz)\\b[^.!?\\n]{0,30}?'
-        '\\b(?:wiz[ęe]|zezwolenie|karta pobytu|karty pobytu|pozwolenie|paszport|dyplom|prac\\w*|etat|stanowisko|posad\\w*|awans|podwyżk\\w*)\\b',
+        '\\b(?:wiz[ęy]|zezwoleni\\w*|kart\\w*\\s+pobytu|pozwoleni\\w*|paszport\\w*|dyplom\\w*|prac\\w*|etat\\w*|stanowisk\\w*|posad\\w*|awans\\w*|podwyżk\\w*)\\b',
+        '\\bnie\\s(?:dostaniesz|dostanie|dostaniecie|dostaną|otrzymasz|otrzyma|otrzymacie|otrzymają|zdobędziesz)\\b[^.!?\\n]{0,30}?'
+        '\\b(?:wiz[ęy]|zezwoleni\\w*|kart\\w*\\s+pobytu|pozwoleni\\w*|paszport\\w*|dyplom\\w*|prac\\w*|etat\\w*|stanowisk\\w*|posad\\w*|awans\\w*|podwyżk\\w*)\\b',
         '\\b(?<!nie\\s)(?:wygrasz|wygracie|wygramy|wygra|wygrają)\\b[^.!?\\n]{0,30}?'
+        '\\b(?:spraw\\w*|proces\\w*|rozpraw\\w*|pozew\\w*|postępowanie)\\b',
+        '\\bnie\\s(?:wygrasz|wygracie|wygramy|wygra|wygrają)\\b[^.!?\\n]{0,30}?'
         '\\b(?:spraw\\w*|proces\\w*|rozpraw\\w*|pozew\\w*|postępowanie)\\b',
         '\\b(?<!nie\\s)(?:zarobisz|zarobicie|zarobi|zarobią|zyskasz|zyskacie|zyska|zyskają)\\b[^.!?\\n]{0,25}?'
         '\\b(?:dużo\\s+pieni\\w*|pieni\\w*|fortun\\w*|milion\\w*)\\b',
+        '\\bnie\\s(?:zarobisz|zarobicie|zarobi|zarobią|zyskasz|zyskacie|zyska|zyskają)\\b[^.!?\\n]{0,25}?'
+        '\\b(?:dużo|pieni\\w*|fortun\\w*|milion\\w*|inwestycj\\w*)\\b',
         '\\b(?<!nie\\s)(?:wyjdziesz za mąż|wyjdzie za mąż|wyjdą za mąż|bierzesz ślub|bierze ślub|bierzecie ślub)\\b',
+        '\\bnie\\s(?:wyjdziesz|wyjdzie|wyjdą)\\s+za\\s+mąż\\b',
     ),
     "pt": (
         '\\b(?:você vai ganhar|vai ganhar|ganar(?:á|ás)|irá ganhar)\\b[^\\n]{0,40}\\b(?:causa|processo|ação|litígio|litigio|apelação|recurso)\\b',
@@ -779,6 +789,14 @@ HEDGE_PATTERNS_BY_LANGUAGE = {
         # adversative in front of it ("ale możliwe, że …") belongs to the doubt
         # rather than to the promise it stands beside.
         '\\b(?:ale )?możliwe\\b',
+        # The ordinary ways a careful answer says it cannot know. Each doubt
+        # sits at the head of its clause, so the clause the comma hands over
+        # reads as the question it answers, not as a promise. "To nie znaczy"
+        # and "nie oznacza" are written without their comma so the head of the
+        # sentence still carries them after the clause split takes the ", że"
+        # away.
+        '\\bnie wiadomo\\b|\\btrudno powiedzieć\\b|\\bkto to wie\\b',
+        '\\bto nie znaczy\\b|\\bnie znaczy\\b|\\bnie oznacza\\b',
         '\\bnie jest to obietnica\\b|\\bnie obiecuję\\b|\\bnie stanowi obietnicy\\b|\\bnie jest to przesądzone\\b|\\bto tylko interpretacja\\b',
         # A Polish certainty adverb negated in front of it promises nothing:
         # "nie na pewno" and "nie koniecznie" both leave the reading open. The
