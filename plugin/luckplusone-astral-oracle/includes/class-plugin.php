@@ -4,6 +4,8 @@ defined('ABSPATH') || exit;
 
 require_once __DIR__ . '/class-session-repository.php';
 require_once __DIR__ . '/class-rest-controller.php';
+require_once __DIR__ . '/class-google-auth.php';
+require_once __DIR__ . '/class-admin-entry.php';
 
 final class LPO_Astral_Plugin {
 
@@ -51,6 +53,44 @@ final class LPO_Astral_Plugin {
         $repository = new LPO_Session_Repository($GLOBALS['wpdb']);
         $controller = new LPO_REST_Controller($repository);
         add_action('rest_api_init', [$controller, 'register_routes']);
+
+        $this->boot_identity();
+    }
+
+    /**
+     * Wire identity features only when their protected config is present.
+     * With no admin token the default login stays visible, so a half-configured
+     * deploy can never lock the site administrator out.
+     */
+    private function boot_identity(): void {
+        $client_id = $this->config('google_client_id');
+        $client_secret = $this->config('google_client_secret');
+        if ($client_id !== '' && $client_secret !== '') {
+            $auth = new LPO_Google_Auth([
+                'client_id' => $client_id,
+                'client_secret' => $client_secret,
+                'redirect_uri' => home_url('/wp-json/luckplusone/auth/v1/google/callback'),
+            ]);
+            $auth->remove_password_forms();
+        }
+
+        $admin_token = $this->config('admin_entry_token');
+        if ($admin_token !== '') {
+            $entry = new LPO_Admin_Entry($admin_token);
+            add_action('login_init', [$entry, 'intercept_default_login']);
+            add_filter('robots_txt', [$entry, 'filter_robots']);
+        }
+    }
+
+    /** Read a protected setting: a defined constant wins over a WP option. */
+    private function config(string $key): string {
+        $const = 'LPO_' . strtoupper($key);
+        if (defined($const)) {
+            $value = constant($const);
+            return is_string($value) ? $value : '';
+        }
+        $value = get_option($key, '');
+        return is_string($value) ? $value : '';
     }
 
     private static function schedule_purge(): void {

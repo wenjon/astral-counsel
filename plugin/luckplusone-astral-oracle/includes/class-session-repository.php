@@ -197,6 +197,26 @@ final class LPO_Session_Repository {
         }
     }
 
+    /**
+     * Link an anonymous session to a user after they sign in with Google.
+     * Returns false for an unknown/expired token so a stale browser cannot
+     * attach its old session to a different account.
+     */
+    public function associate_user(string $token, int $user_id): bool {
+        $session = $this->find_by_token($token);
+        if ($session === null || $user_id <= 0) {
+            return false;
+        }
+        $this->wpdb->update(
+            $this->sessions_table,
+            ['user_id' => $user_id, 'updated_at' => $this->utc_now()],
+            ['id' => (int) $session->id],
+            ['%d', '%s'],
+            ['%d']
+        );
+        return $this->wpdb->last_error === '';
+    }
+
     /** Delete every expired session; returns the number of rows removed. */
     public function purge_expired(): int {
         $deleted = $this->wpdb->query(

@@ -11,7 +11,7 @@
 - 仓库：`D:\agentos\命理大师`
 - 分支：`main`（本地与 `origin/main` 一致）
 - 当前 HEAD：见 `git log -1`；本文件随每一轮修复同步更新
-- OpenSpec 进度：`15/39`，剩余 `24` 项
+- OpenSpec 进度：`20/39`，剩余 `19` 项
 - 工作树：文档更新前为 clean
 - 规划状态：proposal、四个 capability specs、design、tasks 均已存在
 - Task 1：完成
@@ -27,7 +27,12 @@
   （26 项 check 全绿）；`LPO_REST_Controller` 实现 4 个 REST 路由，FastAPI 代理
   用可注入 transport（测试注入 canned 响应，零网络/零模型调用）。nonce、限频、
   城市错误、缺时间、轮次上限、过期会话全部覆盖；测试数据零残留。
-  4 个路由经 `rest_api_init` 验证已注册。下一个工作单位是 Task 5.1。
+  4 个路由经 `rest_api_init` 验证已注册。
+- Task 5.1–5.5：**完成**。`LPO_Google_Auth`（state/PKCE 一次性、ID token 校验、
+  customer 创建、/me 白名单、密码表单隐藏）、`LPO_Admin_Entry`（默认 404、私密路径、
+  15 分钟 5 次限频）、`associate_user()`（登录后会话关联）。三个 PHP 测试 RED→GREEN，
+  全量 5 个 PHP 测试通过、零残留，测试用户已删除。凭据未配置时不启用身份功能，
+  管理员登录不会被锁死。下一个工作单位是 Task 6.1。
 - 线上站点：`https://luckplusone.cfifa.com/`
 - 线上首页当前显示 `LuckPlusOne is coming soon`
 - `/oracle/` 与 `/zh/oracle/` 当前均返回 `404`
@@ -120,6 +125,21 @@ Important；另一名复审者独立发现波兰语与法语裸将来时断言�
 不得把 Task 3 标记完成，也不得直接开始 Task 4。每一轮修复都必须换用新的复审者。
 
 ## Current Verification
+
+### Task 5 验证（Oracle 主机，wp eval-file）
+
+```text
+test-google-auth.php：24 项全绿（state/PKCE/ID token/用户映射/me 不泄露）
+test-admin-entry.php：12 项全绿（隐藏路径/robots 无 token/限频/nonce）
+test-session-association.php：7 项全绿（关联/坏 token/表单隐藏）
+全量 5 个 PHP 测试：全部 OK；astral_sessions row_count=0；测试用户已删除
+php -l（所有 PHP 文件）：No syntax errors detected
+```
+
+注意：生产主机上 `google_client_id`/`google_client_secret`/`admin_entry_token`
+均未配置，身份功能在 `boot_identity()` 里按配置缺失跳过，默认 wp-login 保持可见。
+`verify_id_token()` 当前用 client_secret 作 HS256 密钥以便离线验证；上线前须替换为
+Google JWKS 的 RS256 验签（claim 校验 iss/aud/exp/email_verified/sub 已就位）。
 
 ### Task 4.3/4.4 验证（Oracle 主机，wp eval-file）
 
