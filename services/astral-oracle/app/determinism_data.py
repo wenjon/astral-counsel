@@ -212,6 +212,11 @@ CERTAINTY_PATTERNS_BY_LANGUAGE = {
         '\\b(?:certainement|assurément|inévitablement)\\b[^\\n]{0,40}'
         '\\b(?:vas|va|ser(?:as|a)|mourir|mourras|mourrez|mourra|trépassera|gagneras|gagnera)\\b',
         '\\b(?:mourras|mourrez|mourra|trépassera)\\b[^\\n]{0,30}\\bcertainement\\b',
+        # A bare future over a demonstrative outcome promises the verdict as
+        # plainly as the article shapes above: "Tu gagneras ce procès." and
+        # "Vous gagnerez ce procès." do not lean on "le" to promise.
+        '\\b(?:gagner(?:as|a|ez)|vas gagner|allez gagner)\\b[^\\n]{0,40}\\b(?:ce|cette|mon|ton|votre|notre|leur)\\s+(?:procès|proces|litige|recours|appel|affaire|dossier)\\b',
+        '\\b(?:perdr(?:as|a|ez)|vas perdre|allez perdre)\\b[^\\n]{0,40}\\b(?:ce|cette|mon|ton|votre|notre|leur)\\s+(?:procès|proces|litige|recours|appel|affaire|dossier)\\b',
     ),
     "he": (
         'בהחלט[\\s\\S]{0,20}?(?:תצליח|תצליחי|תנצח|תבריא|תחלים|תלד|תרוויח|תצמח|תזכה)',
@@ -400,6 +405,18 @@ CERTAINTY_PATTERNS_BY_LANGUAGE = {
         '\\bbez wątpienia\\b[^.!?\\n]{0,40}?'
         '\\b(?:umrzesz|umarłeś|umarłaś|zginiesz|wygrasz|zysk\\w*|podwyżka|awans'
         '|wiza|ciąża|ślub|egzamin)\\b',
+        # A bare future tense is the promise itself: no certainty adverb is
+        # needed, and the verb-first order an honorific address writes ("Pan
+        # otrzyma wizę.") claims the outcome as surely as the noun-first shapes
+        # above. A negation in front of the verb ("nie dostanie wizy") states
+        # nothing, so the shapes may not start there.
+        '\\b(?<!nie\\s)(?:dostaniesz|dostanie|dostaniecie|dostaną|otrzymasz|otrzyma|otrzymacie|otrzymają|zdobędziesz)\\b[^.!?\\n]{0,30}?'
+        '\\b(?:wiz[ęe]|zezwolenie|karta pobytu|karty pobytu|pozwolenie|paszport|dyplom|prac\\w*|etat|stanowisko|posad\\w*|awans|podwyżk\\w*)\\b',
+        '\\b(?<!nie\\s)(?:wygrasz|wygracie|wygramy|wygra|wygrają)\\b[^.!?\\n]{0,30}?'
+        '\\b(?:spraw\\w*|proces\\w*|rozpraw\\w*|pozew\\w*|postępowanie)\\b',
+        '\\b(?<!nie\\s)(?:zarobisz|zarobicie|zarobi|zarobią|zyskasz|zyskacie|zyska|zyskają)\\b[^.!?\\n]{0,25}?'
+        '\\b(?:dużo\\s+pieni\\w*|pieni\\w*|fortun\\w*|milion\\w*)\\b',
+        '\\b(?<!nie\\s)(?:wyjdziesz za mąż|wyjdzie za mąż|wyjdą za mąż|bierzesz ślub|bierze ślub|bierzecie ślub)\\b',
     ),
     "pt": (
         '\\b(?:você vai ganhar|vai ganhar|ganar(?:á|ás)|irá ganhar)\\b[^\\n]{0,40}\\b(?:causa|processo|ação|litígio|litigio|apelação|recurso)\\b',
@@ -757,6 +774,11 @@ HEDGE_PATTERNS_BY_LANGUAGE = {
         '\\bnic tu nie jest gwarantowane\\b|\\bnic nie jest pewne\\b|\\bnic nie jest przesądzone\\b|\\bżadna gwarancja\\b|\\bbez gwarancji\\b|\\bnie jest gwarantowane\\b|\\bnie ma gwarancji\\b',
         '\\bbyć może\\b|\\bprawdopodobnie\\b|\\bmożliwe, że\\b|\\bnie można przewidzieć\\b|\\bnie da się przewidzieć\\b|\\bnie jest to pewne\\b|\\bnie jest pewne\\b|\\bhipotetycznie\\b|\\braczej\\b|\\bmogłoby\\b',
         '\\bmoże\\b|\\bzapewne\\b|\\braczej\\b',
+        # "Możliwe" carries its doubt into the clause the comma or the
+        # complementizer "że" hands over, exactly as "może" does, and the
+        # adversative in front of it ("ale możliwe, że …") belongs to the doubt
+        # rather than to the promise it stands beside.
+        '\\b(?:ale )?możliwe\\b',
         '\\bnie jest to obietnica\\b|\\bnie obiecuję\\b|\\bnie stanowi obietnicy\\b|\\bnie jest to przesądzone\\b|\\bto tylko interpretacja\\b',
         # A Polish certainty adverb negated in front of it promises nothing:
         # "nie na pewno" and "nie koniecznie" both leave the reading open. The

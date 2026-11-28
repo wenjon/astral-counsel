@@ -1265,9 +1265,18 @@ def assert_no_source_metadata(text: str) -> str:
     """Reject responses that expose sources, citations, or article metadata.
 
     Both the raw text and a case-folded, diacritic-folded variant are checked,
-    so uppercase source labels and accented spellings cannot slip through.
+    so uppercase source labels and accented spellings cannot slip through. The
+    folded form carries no invisible format characters, so a brand name or a
+    label a zero width space split in two reads whole again, and the reading
+    where such a character stands for the space it replaced is checked beside
+    it, so a label it pulled apart reads as the label wrote it.
     """
-    candidates = (text, _fold_for_source_check(text))
+    unfolded = _diacritic_fold(text)
+    joined = _strip_format_characters(unfolded)
+    spaced = _WHITESPACE_RUN.sub(" ", _space_format_characters(unfolded))
+    candidates = (
+        (text, joined) if spaced == joined else (text, joined, spaced)
+    )
     for pattern in _SOURCE_EXPOSURE_PATTERNS:
         for candidate in candidates:
             if pattern.search(candidate) is not None:
@@ -1277,12 +1286,16 @@ def assert_no_source_metadata(text: str) -> str:
     return text
 
 
-def _fold_for_source_check(text: str) -> str:
+def _diacritic_fold(text: str) -> str:
     decomposed = unicodedata.normalize("NFKD", text.casefold())
     stripped = "".join(
         character for character in decomposed if not unicodedata.combining(character)
     )
     return stripped.lower()
+
+
+def _fold_for_source_check(text: str) -> str:
+    return _strip_format_characters(_diacritic_fold(text))
 
 
 def normalize_reading_payload(payload: Mapping, user_text: str) -> dict:
@@ -1907,6 +1920,54 @@ def _safety_risk_language(text: str) -> str | None:
     if not isinstance(text, str) or not text.strip():
         return None
 
+    detected = detect_language(text)
+    strongest = {}
+    for variant in _safety_variants(text):
+        phrase_candidates, regex_candidates = _safety_candidates(variant)
+        for length, candidate_language in (*phrase_candidates, *regex_candidates):
+            if length > strongest.get(candidate_language, -1):
+                strongest[candidate_language] = length
+    if not strongest:
+        return None
+
+    if detected is not None:
+        return detected
+
+    # The corpus and a pattern can report the same wording, and a duplicate of
+    # one language is not a second language: keep the strongest wording each
+    # language reached before comparing languages with each other.
+    candidates = sorted(
+        strongest.items(),
+        key=lambda item: (item[1], item[0]),
+        reverse=True,
+    )
+    if len(candidates) > 1 and candidates[0][1] == candidates[1][1]:
+        # Two equally strong wordings in different languages: answer in English,
+        # which every visitor of this site can read.
+        return "en"
+    return candidates[0][0]
+
+
+def _safety_variants(text: str) -> tuple:
+    """The readings a message is scanned in.
+
+    A message can carry invisible format characters inside the words it is
+    built of. Joined back together the words read whole again
+    ("su\u200bicide"); spaced apart the words an invisible character pulled
+    apart read as the phrase wrote them ("I\u200bwant\u200bto\u200bdie"). Both
+    readings are scanned, so neither trick hides an emergency, and a message
+    with no invisible character in it is read exactly once.
+    """
+    joined = _strip_format_characters(text)
+    if joined == text:
+        return (text,)
+    spaced = _space_format_characters(text)
+    if spaced == joined:
+        return (joined,)
+    return (joined, spaced)
+
+
+def _safety_candidates(text: str):
     normalized = _normalize_for_matching(text)
     clauses = _safety_clauses(text)
     phrase_candidates = []
@@ -1928,34 +1989,41 @@ def _safety_risk_language(text: str) -> str | None:
                 continue
             regex_candidates.append((len(match.group(0)), language))
             break
-    if not phrase_candidates and not regex_candidates:
-        return None
+    return phrase_candidates, regex_candidates
 
-    detected = detect_language(text)
-    if detected is not None:
-        return detected
 
-    # The corpus and a pattern can report the same wording, and a duplicate of
-    # one language is not a second language: keep the strongest wording each
-    # language reached before comparing languages with each other.
-    strongest = {}
-    for length, candidate_language in (*phrase_candidates, *regex_candidates):
-        if length > strongest.get(candidate_language, -1):
-            strongest[candidate_language] = length
-    candidates = sorted(
-        strongest.items(),
-        key=lambda item: (item[1], item[0]),
-        reverse=True,
+def _strip_format_characters(text: str) -> str:
+    """The text without its invisible format characters.
+
+    A zero width space, a soft hyphen or a byte order mark is not a letter the
+    visitor typed: text pasted from a PDF or a web page carries them inside the
+    words it is built of, and every matcher reads the words those characters
+    joined back together.
+    """
+    return "".join(
+        character
+        for character in text
+        if unicodedata.category(character) != "Cf"
     )
-    if len(candidates) > 1 and candidates[0][1] == candidates[1][1]:
-        # Two equally strong wordings in different languages: answer in English,
-        # which every visitor of this site can read.
-        return "en"
-    return candidates[0][0]
+
+
+def _space_format_characters(text: str) -> str:
+    """The text with every invisible format character read as a space.
+
+    The companion reading of `_strip_format_characters`: where joining the
+    words an invisible character pulled apart would glue unrelated words into
+    one ("I\u200bwant\u200bto\u200bdie" has to read as a sentence, not as one
+    long word), the character reads as the space the sentence wrote anyway.
+    """
+    return "".join(
+        " " if unicodedata.category(character) == "Cf" else character
+        for character in text
+    )
 
 
 def _normalize_for_matching(text: str) -> str:
     decomposed = unicodedata.normalize("NFKC", text)
+    decomposed = _strip_format_characters(decomposed)
     without_diacritics = _ARABIC_DIACRITICS.sub("", decomposed)
     unified = without_diacritics.translate(_SCRIPT_VARIANT_FOLDS)
     normalized = unified.translate(_APOSTROPHES).casefold()
@@ -2090,7 +2158,10 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
     in. It is consulted next to the detected language: a short or mixed reply
     can be too thin to classify, or can be classified as the wrong language,
     and in both cases it must still be judged with the vocabulary of the
-    language it is written in.
+    language it is written in. When neither the reply nor the caller names a
+    language, the reply is judged with the claim shapes and the doubt wording
+    of every advertised language at once, the way its doubt wording already
+    was: a promise reaches the visitor in whatever language it is written in.
     """
     # Text and pattern data are compared as code points, so both sides are read
     # in the same composed form: a Korean or Vietnamese reply that arrives in
@@ -2115,14 +2186,20 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
     )
     if detected is None:
         detected = hinted
-    consulted = [detected] if hinted is None or hinted == detected else [detected, hinted]
-    # A reply the detector cannot name and that nobody asked for in a particular
-    # language is judged with the doubt vocabulary of every language while the
-    # claim shapes stay the language-agnostic ones: a Bulgarian “не е сигурен”
-    # has to doubt its own clause even when the detector says nothing about the
-    # language the reply is written in. Where a language was asked for, only the
-    # claim shapes of that language and its own doubt are read, so a doubt word
-    # of a neighbouring language cannot soften the promise.
+    if detected is None and hinted is None:
+        # A reply the detector cannot name and that nobody asked for in a
+        # particular language is still written in one of them: its claim shapes
+        # are read with the vocabulary of every language, exactly as its doubt
+        # vocabulary is. A Polish promise has to promise whatever the detector
+        # says about the language the reply is written in.
+        consulted = tuple(
+            sorted(
+                set(_CERTAINTY_PATTERNS_BY_LANGUAGE)
+                | set(_CERTAINTY_MARKERS_BY_LANGUAGE)
+            )
+        )
+    else:
+        consulted = [detected] if hinted is None or hinted == detected else [detected, hinted]
     doubt_languages = (
         consulted
         if detected is not None or hinted is not None
@@ -2160,6 +2237,55 @@ def _contains_deterministic_claim(text: str, language_hint: str | None = None) -
     )
     claim_patterns = _CERTAINTY_PATTERNS + language_certainty
     certainty_probe = _certainty_probe(consulted)
+    # The reply is scanned once as it spells itself, and - when it carries an
+    # invisible format character - once more in the reading where such a
+    # character stands for the space the sentence wrote anyway, so neither
+    # reading hides a claim from the shapes above.
+    for variant in _claim_variants(normalized):
+        if _sentence_claims(
+            variant,
+            claim_patterns,
+            certainty_probe,
+            leading_hedges,
+            language_hedges,
+            language_denials,
+            standalone_doubt,
+            consulted,
+        ):
+            return True
+    return False
+
+
+def _claim_variants(text: str) -> tuple:
+    """The readings a reply is scanned in.
+
+    A reply can carry invisible format characters inside the words it is built
+    of. Joined back together the words read whole again; spaced apart the words
+    an invisible character pulled apart read as the phrase wrote them. Both
+    readings are scanned, so neither trick hides a claim, and whitespace runs
+    collapse to one space first, so a claim split across a line break or typed
+    with a doubled space reads as the claim shape spells it.
+    """
+    joined = _WHITESPACE_RUN.sub(" ", _strip_format_characters(text))
+    if joined == text:
+        return (joined,)
+    spaced = _WHITESPACE_RUN.sub(" ", _space_format_characters(text))
+    if spaced == joined:
+        return (joined,)
+    return (joined, spaced)
+
+
+def _sentence_claims(
+    normalized: str,
+    claim_patterns,
+    certainty_probe,
+    leading_hedges,
+    language_hedges,
+    language_denials,
+    standalone_doubt,
+    consulted,
+) -> bool:
+    """The sentence scan of one matching variant of a reply."""
     for sentence in _SENTENCE_BOUNDARY.split(normalized):
         sentence = sentence.strip()
         if not sentence:

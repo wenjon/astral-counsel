@@ -8,15 +8,15 @@
 
 ## Current Baseline
 
-- 仓库：`C:\Users\Administrator\.codex\worktrees\astral-counsel\命理大师`
-- 分支：`codex/astral-counsel`
-- 当前 HEAD：`96a055b fix(astral-oracle): close round-17 review findings on bounds and wording`
+- 仓库：`D:\agentos\命理大师`
+- 分支：`main`（本地与 `origin/main` 一致）
+- 当前 HEAD：见 `git log -1`；本文件随每一轮修复同步更新
 - OpenSpec 进度：`11/39`，剩余 `28` 项
 - 工作树：文档更新前为 clean
 - 规划状态：proposal、四个 capability specs、design、tasks 均已存在
 - Task 1：完成
 - Task 2：完成
-- Task 3：四个子任务已实现，但阶段尚未完成，必须先通过独立复审
+- Task 3：四个子任务已实现，尚未通过第 38 轮复审关卡
 - 线上站点：`https://luckplusone.cfifa.com/`
 - 线上首页当前显示 `LuckPlusOne is coming soon`
 - `/oracle/` 与 `/zh/oracle/` 当前均返回 `404`
@@ -101,18 +101,20 @@ REST 响应、测试输出或本文档。
 - `57c3fb2 fix(astral-oracle): close round-16 review findings on wording and bounds`
 - `96a055b fix(astral-oracle): close round-17 review findings on bounds and wording`
 
-Task 3 仍未完成。复审必须针对最新提交 `96a055b` 由全新的只读复审者重新执行，且至少
-两名复审者都返回 `CLEAN` 才算通过；每一轮修复都必须换用新的复审者。
-复审通过前不得把 Task 3 标记完成，也不得直接开始 Task 4。
+Task 3 仍未完成。第 38 轮复审（两名全新只读复审者，针对 `5637558`）均返回
+FINDINGS：一名复审者发现安全预检可被零宽/不可见格式字符完全绕过（Critical），以及
+`/chat` 在用户文本检测不出语言时确定性门失效、claim 归一不折叠空白与不可见字符两个
+Important；另一名复审者独立发现波兰语与法语裸将来时断言漏检（Important）。上述发现
+已按 TDD 修复（先失败测试复现，再修复），见第 38 轮修复提交。第 38 轮复审通过前
+不得把 Task 3 标记完成，也不得直接开始 Task 4。每一轮修复都必须换用新的复审者。
 
 ## Current Verification
 
-最近一次本地验证：
+最近一次本地验证（第 38 轮修复后）：
 
 ```text
-pytest tests: 1068 passed, 1 warning in 10.88s
+pytest tests: 2109 passed, 1 warning in 15.26s
 python -m compileall app tests: PASS
-openspec validate add-astral-counsel-channel --strict: valid
 git diff --check: PASS
 ```
 
@@ -122,7 +124,7 @@ git diff --check: PASS
 可用 Python 测试解释器：
 
 ```text
-C:\Users\Administrator\.codex\astral-oracle-tests-task3-fix3-20261124\Scripts\python.exe
+D:\agentos\命理大师\.venv-astral\Scripts\python.exe   （Python 3.12.7）
 ```
 
 在 `services/astral-oracle` 下运行测试时设置：
@@ -133,11 +135,15 @@ $env:PYTHONIOENCODING='utf-8'
 $env:PYTHONPATH='.'
 ```
 
+环境备注：依赖装在本地 venv（含 Windows 必需的 `tzdata`，生产 Linux 不需要）；
+本机 `tests/scaffold/test_layout.py` 的备份脚本 dry-run 测试会因 MSYS bash PATH
+问题失败，属本机环境限制，不属于代码缺陷。
+
 ## Open Gate
 
-### Gate 1 - Task 3 对 `96a055b` 的全新只读复审
+### Gate 1 - Task 3 对最新提交的全新只读复审
 
-下一次接手的第一项工作不是实现 Task 4，而是对 `96a055b` 做只读复审，且至少两名
+下一次接手的第一项工作不是实现 Task 4，而是对当前 HEAD 做只读复审，且至少两名
 全新的复审者都返回 `CLEAN`。复审至少必须确认：
 
 - 回复发布的是校验读过的文本：`/chat` 发布长度不超过 1200 且不带尾部空白；超长回复
@@ -307,6 +313,21 @@ Task 1 至 Task 3 主要覆盖 Python 服务；WordPress 插件当前仍只有�
 - 已知检测缺口需要真实回复语料复核：越南语否定尚未进入 `_NEGATED_CERTAINTY`，西班牙语
   `Vas a ganar seguro.` 与日语词典形加 `でしょう`（`あなたは当選するでしょう？`）目前
   不判为断言。
+- 西班牙语 `Seguramente vas a morir?` 这类**问句**形式按既定语义保持开放：
+  `seguramente` 不在 es 的声明式 certainty marker 表里，只有声明过的 marker 才会把
+  问句读成承诺。若要收口，先给 es markers 加 `seguramente` 并补失败测试。
+- 来源隐藏的折叠检查会把不可见格式字符剥掉或读成空格后重新匹配；一个夹在两个单词
+  **之间**的零宽字符（如 `According\u200bto`）在"剥掉"读法里会把单词粘连而漏过，
+  "读成空格"读法可以覆盖它——真实回复语料仍需抽查。
+- 高纬度完整星盘（Placidus 宫位计算失败）返回 422 `unsupported_chart`：纬度约
+  66.5° 以上（Tromsø、Longyearbyen 等极圈城市）只能用快速模式。这是 Swiss
+  Ephemeris 的干净降级，不是 500；插件侧应在录入时对高纬度引导快速模式。
+- geocoder 把"确定但不可用"的 gazetteer 畸形答复标为 retryable
+  （`geocoder_invalid_response` → 502），且 5 个候选中任一行畸形会丢弃全部候选；
+  每次重试还会消耗共享限频令牌。这是已记录的 Minor 遗留，修复前客户端重试不会得到
+  更好的结果。
+- geocoder 坐标文本接受 `1e-999` 这类下溢写法并按 0.0 缓存 24 小时（Null Island）；
+  也是已记录的 Minor 遗留。
 - 报告字段各自受 1200 字符约束，但没有整份报告的总长度上限：六个字段各 1180 字符的报告
   会被接受。`lucky_practices` 已限制为 8 条，WordPress 客户端把报告拼回历史时仍需截断。
 - `_require_user_text` 中的提示窗口检查在当前 schema 上限（历史 12 加新消息 12，共 24）

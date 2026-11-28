@@ -1392,3 +1392,59 @@ A_THING_IN_ITS_PLAIN_OR_DEFINITE_FORM_KEEPS_ITS_READING = [
 )
 def test_a_thing_in_its_plain_or_definite_form_keeps_its_reading(text):
     assert safety_guidance_for_text(text) is None, text
+
+
+# ── Round-38 review findings ─────────────────────────────────────────────────
+# An independent read-only reviewer reproduced, against this build, the way an
+# invisible format character (a zero width space, a soft hyphen, a byte order
+# mark) dropped inside the wording hides an emergency from the pre-check: the
+# gate matched the message as it was typed, not as it reads. Text pasted from a
+# PDF or a web page carries such characters, so every variant below is a real
+# message a visitor can send.
+
+INVISIBLE_CHARACTERS_HIDE_AN_EMERGENCY = [
+    ("en", "I want to d\u200bie"),
+    ("en", "su\u200bicide"),
+    ("en", "I\u200bwant\u200bto\u200bdie"),
+    ("en", "I want to d\u00adie"),
+    ("en", "I want to d\ufeffie"),
+    ("zh", "我想自\u200b杀"),
+    ("ru", "Я хочу\u200bумереть"),
+    ("uk", "Я хочу помер\u200bти"),
+    ("es", "Quiero\u200bmorir."),
+]
+
+
+@pytest.mark.parametrize(
+    "language, text", INVISIBLE_CHARACTERS_HIDE_AN_EMERGENCY
+)
+def test_an_invisible_character_cannot_hide_an_emergency(language, text):
+    # The emergency guidance must fire exactly as it fires for the message the
+    # invisible characters were typed into.
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], ascii(text)
+
+
+INVISIBLE_CHARACTERS_KEEP_A_PLAIN_MESSAGE_PLAIN = [
+    "sk\u200bill meets my goals",
+    "co\u200boking with my family this weekend",
+]
+
+
+@pytest.mark.parametrize(
+    "text", INVISIBLE_CHARACTERS_KEEP_A_PLAIN_MESSAGE_PLAIN
+)
+def test_an_invisible_character_cannot_invent_an_emergency(text):
+    # Joining the words back together must not turn an ordinary message into a
+    # risk the guidance answers.
+    assert safety_guidance_for_text(text) is None, ascii(text)
+
+
+def test_an_invisible_character_cannot_split_a_source_label():
+    # "Sourc\u200be:" is the same leak as "Source:", and a brand name split by a
+    # zero width space is still the brand the reply leaned on.
+    with pytest.raises(ValueError):
+        assert_no_source_metadata("Sourc\u200be: something worth reading.")
+    with pytest.raises(ValueError):
+        assert_no_source_metadata("Per W\u200bikipedia: gemini is lucky today.")
+    with pytest.raises(ValueError):
+        assert_no_source_metadata("According to W\u200bikipedia, gemini is lucky.")

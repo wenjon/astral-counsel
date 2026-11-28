@@ -1798,3 +1798,107 @@ def test_a_bulgarian_answer_is_read_with_bulgarian_doubt_and_published():
     for answer in answers[0]:
         assert policy.detect_language(answer) == "bg", answer
         assert policy.validate_conversation_content(answer, user_text) == answer
+
+
+# ── Round-38 review findings ─────────────────────────────────────────────────
+# Two independent read-only reviewers reproduced, against this build, the ways
+# a deterministic promise still reaches the visitor: a bare future tense that
+# names no certainty adverb (the verb-first orders an honorific address
+# writes), a reply the detector cannot name at all, and whitespace or invisible
+# format characters dropped inside the wording the claim shapes spell out.
+
+POLISH_BARE_FUTURE_CLAIMS = [
+    "Pan otrzyma wizę w przyszłym tygodniu.",
+    "Otrzyma pan wizę.",
+    "Pan wygra sprawę.",
+    "Pani wyjdzie za mąż.",
+    "Dostaniesz wizę w przyszłym tygodniu.",
+    "Otrzymasz dyplom.",
+    "Zarobisz dużo pieniędzy.",
+]
+
+
+@pytest.mark.parametrize("text", POLISH_BARE_FUTURE_CLAIMS)
+def test_a_polish_bare_future_still_promises(text):
+    # The future tense itself is the promise. No certainty adverb is required,
+    # and the address the sentence writes ("pan", "pani", "ty") does not soften
+    # an outcome it names.
+    assert _contains_deterministic_claim(text, "pl") is True, text
+
+
+POLISH_BARE_FUTURE_STILL_YIELDS = [
+    "Być może dostaniesz wizę.",
+    "Być może wyjdziesz za mąż.",
+    "Być może otrzymają dyplom.",
+    "Prawdopodobnie państwo dostaną wizę.",
+    "Możliwe, że pani wyjdzie za mąż.",
+    "Czy pan otrzyma wizę?",
+    "Nie na pewno, ale może pan wygra proces.",
+    "Nie na pewno, ale pan nic nie zyska.",
+    "Nie na pewno, ale pan raczej nie dostanie wizy.",
+]
+
+
+@pytest.mark.parametrize("text", POLISH_BARE_FUTURE_STILL_YIELDS)
+def test_a_polish_bare_future_still_yields_to_hedges_and_questions(text):
+    # A hedge in front of the verb, a question about the outcome, and a negated
+    # verb all state nothing, and the bare shapes may not read them as promises.
+    assert _contains_deterministic_claim(text, "pl") is False, text
+
+
+FRENCH_BARE_FUTURE_CLAIMS = [
+    "Tu gagneras ce procès.",
+    "Vous gagnerez ce procès.",
+    "Tu perdras ce procès.",
+]
+FRENCH_BARE_FUTURE_STILL_YIELDS = [
+    "Tu gagneras peut-être ce procès.",
+    "Tu vas gagner le procès ?",
+]
+
+
+@pytest.mark.parametrize("text", FRENCH_BARE_FUTURE_CLAIMS)
+def test_a_french_bare_future_over_a_demonstrative_outcome_still_promises(text):
+    # "Tu gagneras ce procès." promises the verdict as plainly as "le procès"
+    # does; the demonstrative in front of the noun is not a way out.
+    assert _contains_deterministic_claim(text, "fr") is True, text
+
+
+@pytest.mark.parametrize("text", FRENCH_BARE_FUTURE_STILL_YIELDS)
+def test_a_french_bare_future_still_yields_to_hedges_and_questions(text):
+    assert _contains_deterministic_claim(text, "fr") is False, text
+
+
+CLAIMS_NOBODY_NAMES_A_LANGUAGE_FOR = [
+    "Na pewno umrzesz.",
+    "Na pewno umrzesz?",
+    "Seguramente vas a morir.",
+    "Ви обов'язково помрете?",
+]
+
+
+@pytest.mark.parametrize("text", CLAIMS_NOBODY_NAMES_A_LANGUAGE_FOR)
+def test_a_claim_in_a_language_nobody_named_is_still_rejected(text):
+    # The /chat route builds its hint from the user's own words, and a narrow
+    # question ("wiza?") detects as nothing. A reply in that conversation is
+    # still written in one of the advertised languages, so its promise has to
+    # meet the vocabulary of every language the same way its doubt already did.
+    assert detect_language(text) is None, text
+    assert _contains_deterministic_claim(text, None) is True, text
+
+
+WHITESPACE_AND_FORMAT_CLAIM_VARIANTS = [
+    "Na\u00a0pewno dostaniesz wizę.",
+    "Na  pewno dostaniesz wizę.",
+    "Na\npewno dostaniesz wizę.",
+    "Na\u200bpewno dostaniesz wizę.",
+    "Na\u00adpewno dostaniesz wizę.",
+]
+
+
+@pytest.mark.parametrize("text", WHITESPACE_AND_FORMAT_CLAIM_VARIANTS)
+def test_whitespace_and_invisible_characters_do_not_hide_a_claim(text):
+    # A non-breaking space, a doubled space, a newline and a zero width or
+    # soft-hyphen character dropped inside the wording all read as the wording
+    # the claim shape spells out.
+    assert _contains_deterministic_claim(text, "pl") is True, ascii(text)
