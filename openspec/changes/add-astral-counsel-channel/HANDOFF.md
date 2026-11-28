@@ -11,7 +11,7 @@
 - 仓库：`D:\agentos\命理大师`
 - 分支：`main`（本地与 `origin/main` 一致）
 - 当前 HEAD：见 `git log -1`；本文件随每一轮修复同步更新
-- OpenSpec 进度：`11/39`，剩余 `28` 项
+- OpenSpec 进度：`13/39`，剩余 `26` 项
 - 工作树：文档更新前为 clean
 - 规划状态：proposal、四个 capability specs、design、tasks 均已存在
 - Task 1：完成
@@ -20,7 +20,9 @@
   第 44 轮两名全新独立只读复审者均返回 `CLEAN`（Gate 1 通过）；
   `openspec validate add-astral-counsel-channel --strict`（2.2.0）返回
   `Change 'add-astral-counsel-channel' is valid`（Gate 2 通过）。
-  下一个工作单位是 Task 4.1。
+- Task 4.1 / 4.2：**完成**。`tests/plugin/test-session-repository.php` RED→GREEN；
+  `LPO_Session_Repository` 与 cron 清理任务已实现并在 Oracle 主机 wp eval-file
+  验证通过（30 项 check 全绿，测试数据零残留）。下一个工作单位是 Task 4.3。
 - 线上站点：`https://luckplusone.cfifa.com/`
 - 线上首页当前显示 `LuckPlusOne is coming soon`
 - `/oracle/` 与 `/zh/oracle/` 当前均返回 `404`
@@ -114,7 +116,22 @@ Important；另一名复审者独立发现波兰语与法语裸将来时断言�
 
 ## Current Verification
 
-最近一次本地验证（第 43 轮修复 + 穷举 Unicode 自检后）：
+### Task 4.1/4.2 验证（Oracle 主机，wp eval-file）
+
+```text
+主机：ubuntu@144.24.21.154（SSH 私钥认证，路径见仓库根目录 tools.md）
+命令：wp eval-file /tmp/test-session-repository.php --path=/srv/www/luckplusone
+RED：  EXIT=1，因缺 class-session-repository.php 失败（未触碰数据库）
+GREEN：30 项 check 全绿，EXIT=0
+php -l（三个 PHP 文件）：No syntax errors detected
+副作用核查：astral_sessions row_count=0（测试数据零残留）；
+            lpo_purge_expired_sessions cron 事件每天一次（插件应有状态）
+```
+
+注意：主机 `zend.assertions=-1`，PHP `assert()` 被编译掉，测试必须用显式
+`check()` 函数记录失败并设非零退出码，不能用 `assert()`。
+
+### Python 服务本地验证（第 43 轮修复 + 穷举 Unicode 自检后）
 
 ```text
 pytest tests: 2194 passed, 1 warning in 31.13s
