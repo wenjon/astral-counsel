@@ -149,6 +149,14 @@ def test_detects_short_english_conversational_phrases(text):
     assert detect_language(text) == "en"
 
 
+@pytest.mark.parametrize("text", ["OK!", "ok.", "Sure!", "maybe?"])
+def test_detects_confirmations_with_surrounding_punctuation(text):
+    # A confirmation is rarely typed without a full stop or an exclamation
+    # mark. The surrounding punctuation is not another language's evidence,
+    # so it must not stop the one-word reply from being read as English.
+    assert detect_language(text) == "en"
+
+
 @pytest.mark.parametrize("text", ["OK", "ok", "sure", "maybe"])
 def test_detects_short_english_confirmations(text):
     # A one-word confirmation is the whole latest user message in a chat. If

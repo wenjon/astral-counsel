@@ -110,13 +110,30 @@ Important；另一名复审者独立发现波兰语与法语裸将来时断言�
 
 ## Current Verification
 
-最近一次本地验证（第 42 轮复审发现修复后）：
+最近一次本地验证（第 43 轮复审发现修复后）：
 
 ```text
-pytest tests: 2177 passed, 1 warning in 31.75s
+pytest tests: 2191 passed, 1 warning in 29.62s
 python -m compileall app tests: PASS
 git diff --check: PASS
 ```
+
+第 43 轮两名全新复审者返回 FINDINGS，发现三项真实缺陷（两人对前两项独立复现），
+已按 TDD 修复：
+
+- Critical：第 42 轮的不可见标记白名单仍漏掉 Unicode `Default_Ignorable_Code_Point`
+  的若干码点（Hangul filler `115F/1160/3164/FFA0`、Khmer inherent vowel `17B4/17B5`）
+  与 noncharacter，`k\u3164ill myself` 仍绕过安全预检。修复改为按**封闭的 Unicode
+  属性区间**定义 `_INVISIBLE_CODE_POINT_RANGES`（含各 plane 的 `FFFE/FFFF`），
+  不再逐个枚举；天城文/孟加拉文 matra 不在区间内，保持原样。
+- Critical：同形字表仍漏 `г→r`、`δ→d`、`λ→l`、`ω→w` 等（`huгt` / `suiciδe` /
+  `Wωpedia` 绕过）。已补齐。注意用希腊同形字的危险消息会得到**希腊语**紧急指引
+  （`detect_language` 先按 script 判定），这是可接受的：用户看得懂，且安全门已触发。
+- Important：`_BARE_ENGLISH_CONFIRMATIONS` 用整串精确匹配，`OK!` / `ok.` / `Sure?`
+  带标点时返回 None，导致 `/reading` 重新永久 502。修复为只剥首尾标点再比对，
+  `ok, quiero morir` 等混合句仍不劫持语言。
+
+第 41、42 轮修复内容仍全部保留。
 
 第 42 轮两名全新复审者返回 FINDINGS，发现四项真实缺陷，已按 TDD 修复：
 
@@ -406,12 +423,13 @@ Task 1 至 Task 3 主要覆盖 Python 服务；WordPress 插件当前仍只有�
 ## Recommended Next Steps
 
 1. 阅读 `proposal.md`、`design.md`、四个 specs 和 `tasks.md`。
-2. 确认 HEAD 为第 42 轮修复提交（或后续复审修复提交）。当前分支为 `main`；
+2. 确认 HEAD 为第 43 轮修复提交（或后续复审修复提交）。当前分支为 `main`；
    早期文档写过的 `codex/astral-counsel` 与 `96a055b` 已过时。
 3. 对当前 HEAD 启动全新的独立只读复审（每轮修复都换用新的复审者，至少两名复审者
    都返回 `CLEAN`）。复审应特别确认：同形字额外变体不替换西里尔语主路径；
-   default-ignorable 标记白名单不误伤天城文/孟加拉文 matra；
-   `ok/sure/maybe` 只在整条消息是确认词时判英文，混合句不劫持语言。
+   `_INVISIBLE_CODE_POINT_RANGES` 覆盖完整的 default-ignorable 与 noncharacter
+   区间且不误伤天城文/孟加拉文 matra；`ok/sure/maybe` 只在整条消息（可带首尾标点）
+   是确认词时判英文，混合句不劫持语言。
 4. 若复审不通过，按 TDD 修复并重新复审。
 5. 若复审通过，标记 Task 3 complete，然后从 Task 4.1 开始写失败测试。
 6. 每完成一个 OpenSpec task，立即更新 `tasks.md` 对应复选框并重新读取 apply

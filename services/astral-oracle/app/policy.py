@@ -147,14 +147,14 @@ _HOMOGLYPH_FOLDS = str.maketrans(
         "ѐ": "e", "Ѐ": "e", "ԁ": "d", "Ԁ": "d", "һ": "h", "Ҳ": "h",
         "ӏ": "l", "Ӏ": "l", "к": "k", "К": "k", "м": "m", "М": "m",
         "в": "v", "В": "v", "т": "t", "Т": "t", "н": "h", "Н": "h",
-        "э": "e", "Э": "e",
+        "э": "e", "Э": "e", "г": "r", "Г": "r",
         # Greek lookalikes of Latin letters.
         "α": "a", "Α": "a", "β": "b", "Β": "b", "ε": "e", "Ε": "e",
         "ζ": "z", "Ζ": "z", "η": "h", "Η": "h", "ι": "i", "Ι": "i",
         "κ": "k", "Κ": "k", "μ": "m", "Μ": "m", "ν": "v", "Ν": "v",
         "ο": "o", "Ο": "o", "ρ": "p", "Ρ": "p", "τ": "t", "Τ": "t",
         "υ": "u", "Υ": "u", "χ": "x", "Χ": "x", "σ": "s", "Σ": "s",
-        "ς": "s",
+        "ς": "s", "δ": "d", "Δ": "d", "λ": "l", "Λ": "l", "ω": "w", "Ω": "w",
     }
 )
 
@@ -1038,8 +1038,12 @@ def detect_language(text: str) -> str | None:
     # read as English only when they are the whole message: "OK" before a
     # Spanish emergency is not an English message, and must not steer the
     # language the safety guidance answers in.
-    bare = _fold_token(text.strip())
-    if bare in _BARE_ENGLISH_CONFIRMATIONS:
+    bare = text.strip()
+    # Surrounding punctuation is not another language's evidence: "OK!",
+    # "ok." and "Sure?" are the same one-word reply as "OK". Only the edges
+    # are stripped, so "OK, quiero morir" still carries its Spanish words.
+    bare = bare.strip("".join(_QUESTION_MARKS) + "!.,;:'\"()[]{}")
+    if _fold_token(bare) in _BARE_ENGLISH_CONFIRMATIONS:
         return "en"
 
     return _highest_scoring_language(
@@ -2076,27 +2080,51 @@ def _safety_candidates(text: str):
     return phrase_candidates, regex_candidates
 
 
+# Code points that draw no visible glyph and can therefore be dropped from a
+# word without changing what a reader sees. These are the Unicode
+# Default_Ignorable_Code_Point ranges plus noncharacters; the list is closed
+# by the Unicode standard, so an attacker cannot invent a new one. South
+# Asian vowel signs (category Mn/Mc, combining class zero) are deliberately
+# absent: they are letters, not formatting.
+_INVISIBLE_CODE_POINT_RANGES = (
+    (0x00AD, 0x00AD),  # soft hyphen
+    (0x034F, 0x034F),  # combining grapheme joiner
+    (0x061C, 0x061C),  # Arabic letter mark
+    (0x115F, 0x1160),  # Hangul choseong/jungseong filler
+    (0x17B4, 0x17B5),  # Khmer vowel inherent aq/aa
+    (0x180B, 0x180F),  # Mongolian free variation selectors
+    (0x200B, 0x200F),  # zero width space/non-joiner/joiner, LRM/RLM
+    (0x202A, 0x202E),  # bidirectional embedding overrides
+    (0x2060, 0x206F),  # word joiner, invisible operators, bidi isolates
+    (0x3164, 0x3164),  # Hangul filler
+    (0xFE00, 0xFE0F),  # variation selectors 1-16
+    (0xFEFF, 0xFEFF),  # zero width no-break space
+    (0xFFA0, 0xFFA0),  # halfwidth Hangul filler
+    (0xFFF9, 0xFFFB),  # interlinear annotation anchors
+    (0xE0000, 0xE0FFF),  # tags, variation selectors 17-256, bidi controls
+    (0xFDD0, 0xFDEF),  # noncharacters
+    (0xFFFE, 0xFFFF),  # noncharacters (and each plane's last two)
+)
+
+
 def _is_invisible_mark(character: str) -> bool:
     """True for a code point that draws nothing, including the class-zero ones.
 
-    Format characters (category Cf) are the common case: zero width space,
-    soft hyphen, byte order mark. A combining grapheme joiner, a variation
-    selector and a Mongolian free variation selector are just as invisible on
-    screen but are category Mn with combining class zero, so a category test
-    alone would let them split a word. Only the standard default-ignorable
-    marks are listed here: South Asian vowel signs share that combining class
-    and are letters that must stay.
+    A zero width space or a byte order mark is category Cf, but a joiner, a
+    variation selector, a Hangul filler and a noncharacter are not: they are
+    Mn or Lo with combining class zero and would survive a category test.
+    The default-ignorable and noncharacter ranges above are the complete set
+    of such code points, so the safety and source gates read a word the way
+    it looks no matter which invisible character splits it. South Asian
+    vowel signs are not in the ranges and keep their letters intact.
     """
     if unicodedata.category(character) == "Cf":
         return True
     code = ord(character)
-    return (
-        code == 0x034F  # combining grapheme joiner
-        or 0xFE00 <= code <= 0xFE0F  # variation selectors 1-16
-        or 0xE0100 <= code <= 0xE01EF  # variation selectors 17-256
-        or 0x180B <= code <= 0x180D  # Mongolian free variation selectors
-        or code == 0x180F
-    )
+    if any(start <= code <= end for start, end in _INVISIBLE_CODE_POINT_RANGES):
+        return True
+    # Every Unicode plane reserves its last two code points as noncharacters.
+    return (code & 0xFFFF) in (0xFFFE, 0xFFFF)
 
 
 def _strip_format_characters(text: str) -> str:
