@@ -448,3 +448,112 @@ def test_a_cut_label_is_a_piece_of_the_name_it_came_from():
         assert label[:-1] == source[: MAX_PLACE_LABEL_CHARACTERS - 1], repr(
             name[:6]
         )
+# Round 37: a coordinate is a JSON number, or the text a gazetteer writes for one. A
+# JSON true is not a number, and the spellings only Python reads — an underscore inside
+# a number, a number spelled as a word, two numbers in one field, a blank field — are
+# not what a gazetteer writes. This service publishes the coordinate it read and keeps
+# it in a 24-hour cache, so a place built on “true” would answer every later lookup of
+# that name. A chart request refuses the same value (schemas.py refuses “True into
+# 1.0”); a lookup cannot be the place where it is let through.
+NOT_A_COORDINATE = [
+    True,
+    False,
+    "1_0",
+    "1__0",
+    "1e1_0",
+    "_10",
+    "infinity",
+    "-infinity",
+    "inf",
+    "nan",
+    "NAN",
+    "0x1e",
+    "3 0.2672",
+    "30.2672 43",
+    "30.2672,43.6666",
+    "30.2672d",
+    "",
+    "   ",
+    None,
+    [30.2672],
+    {"value": 30.2672},
+]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("value", NOT_A_COORDINATE)
+async def test_a_coordinate_that_is_not_a_number_is_not_a_place(value):
+    row = {"display_name": "Austin, Texas, USA", "lat": value, "lon": "-97.7431"}
+    client = FakeClient([FakeResponse([row])])
+
+    with pytest.raises(GeocoderError) as caught:
+        await resolve_city("Austin", client=client)
+
+    assert caught.value.code == "geocoder_invalid_response", repr(value)
+    assert not geocoder._cache, repr(value)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("value", [True, "1_0", "nan", None])
+async def test_a_longitude_that_is_not_a_number_is_not_a_place(value):
+    row = {"display_name": "Austin, Texas, USA", "lat": "30.2672", "lon": value}
+    client = FakeClient([FakeResponse([row])])
+
+    with pytest.raises(GeocoderError) as caught:
+        await resolve_city("Austin", client=client)
+
+    assert caught.value.code == "geocoder_invalid_response", repr(value)
+    assert not geocoder._cache, repr(value)
+
+
+# What a gazetteer does write is kept: the text form, the text with the blanks a feed
+# leaves around it, a JSON number, the exponent form, and a sign.
+WRITTEN_COORDINATES = [
+    ("30.2672", "-97.7431"),
+    (" 30.2672 ", " -97.7431 "),
+    ("+30.2672", "-97.7431"),
+    ("30.2672", "-97.7431e0"),
+    ("3.02672e1", "-9.77431e1"),
+    ("30", "-97"),
+    ("30.", "-97.7431"),
+]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("latitude, longitude", WRITTEN_COORDINATES)
+async def test_a_coordinate_a_gazetteer_writes_is_a_place(latitude, longitude):
+    row = {"display_name": "Austin, Texas, USA", "lat": latitude, "lon": longitude}
+    client = FakeClient([FakeResponse([row])])
+
+    places = await resolve_city("Austin", client=client)
+
+    assert places[0].latitude == float(latitude), repr(latitude)
+    assert places[0].longitude == float(longitude), repr(longitude)
+    assert places[0].timezone == "America/Chicago"
+
+
+@pytest.mark.asyncio
+async def test_a_json_number_coordinate_is_a_place():
+    row = {"display_name": "Austin, Texas, USA", "lat": 30.2672, "lon": -97.7431}
+    client = FakeClient([FakeResponse([row])])
+
+    places = await resolve_city("Austin", client=client)
+
+    assert places[0].latitude == 30.2672
+    assert places[0].longitude == -97.7431
+
+
+def test_a_refused_coordinate_leaves_the_name_uncached():
+    bad = {"display_name": "Austin, Texas, USA", "lat": True, "lon": "-97.7431"}
+    first = FakeClient([FakeResponse([bad])])
+    with pytest.raises(GeocoderError):
+        asyncio.run(resolve_city("Austin", client=first))
+
+    assert not geocoder._cache
+
+    second = FakeClient([FakeResponse([a_gazetteer_row("Austin, Texas, USA")])])
+    places = asyncio.run(resolve_city("Austin", client=second))
+
+    assert len(second.calls) == 1
+    assert places[0].latitude == 30.2672
+    assert places[0].display_name == "Austin, Texas, USA"

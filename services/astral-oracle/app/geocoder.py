@@ -1,5 +1,6 @@
 import asyncio
 import math
+import re
 import time as time_module
 from collections import OrderedDict
 from dataclasses import dataclass, field
@@ -173,6 +174,28 @@ async def _reserve_request_slot() -> None:
         await _sleep(wait_seconds)
 
 
+# A coordinate is a JSON number, or the text a gazetteer writes for one. A JSON
+# true is not a number, and the spellings only Python reads — an underscore inside
+# a number, a number spelled as a word, two numbers in one field — are not what a
+# gazetteer writes. This service publishes the coordinate it read and keeps it in a
+# 24-hour cache, so a value read as a number here answers every later lookup of the
+# name it came from. A chart request refuses the same value (schemas.py refuses
+# “True into 1.0”); a lookup cannot be the place where it is accepted.
+_COORDINATE_TEXT = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?")
+
+
+def _coordinate(value: object) -> float:
+    if isinstance(value, bool):
+        raise ValueError("coordinate is not a number")
+    if isinstance(value, (int, float)):
+        return float(value)
+    if isinstance(value, str):
+        written = _COORDINATE_TEXT.fullmatch(value.strip())
+        if written is not None:
+            return float(written.group(0))
+    raise ValueError("coordinate is not a number")
+
+
 def _parse_place(row: object) -> Place:
     if not isinstance(row, dict):
         raise TypeError("candidate must be an object")
@@ -189,8 +212,8 @@ def _parse_place(row: object) -> Place:
         # published length a caller can rely on.
         label = label[: MAX_PLACE_LABEL_CHARACTERS - 1] + "\u2026"
 
-    latitude = float(row["lat"])
-    longitude = float(row["lon"])
+    latitude = _coordinate(row["lat"])
+    longitude = _coordinate(row["lon"])
     if (
         not math.isfinite(latitude)
         or not math.isfinite(longitude)

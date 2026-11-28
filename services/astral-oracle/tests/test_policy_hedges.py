@@ -563,3 +563,38 @@ A_NAMED_PUBLICATION_KEEPS_ITS_REFUSAL = [
 def test_a_named_publication_keeps_its_refusal(text):
     with pytest.raises(ValueError, match="source"):
         assert_no_source_metadata(text)
+# Round 37: the press noun keeps its own spelling. The gate refuses the press and the
+# press organ, and lets every ordinary word written on the same letters — a resettling,
+# a computation, a crossing, a prestige, a crime.
+AN_ORDINARY_WORD_ON_THE_PRESS_LETTERS_KEEPS_ITS_MEANING = [
+    "Съгласно преселбата това е задължително.",
+    "Съгласно пресмятането това е вярно.",
+    "Съгласно прескачането на пътя това е забранено.",
+    "Статията за преселбата описва нагласи.",
+    "Съгласно престижа на професията това е важно.",
+    "Съгласно престъплението това е забранено.",
+    "Той говори за преселниците от 1920 година.",
+]
+
+
+@pytest.mark.parametrize(
+    "text", AN_ORDINARY_WORD_ON_THE_PRESS_LETTERS_KEEPS_ITS_MEANING
+)
+def test_an_ordinary_word_on_the_press_letters_keeps_its_meaning(text):
+    assert assert_no_source_metadata(text) == text
+
+
+# The press organ keeps the refusal in the shapes a reply actually uses it in, including
+# the compound a news desk writes.
+THE_PRESS_ORGAN_KEEPS_ITS_REFUSAL_IN_EVERY_SHAPE = [
+    "Съгласно прес-центъра това е източник.",
+    "Статията в прес-центъра описва нагласи.",
+    "Съгласно пресата това е източник.",
+    "Съгласно прес-агентството това е източник.",
+]
+
+
+@pytest.mark.parametrize("text", THE_PRESS_ORGAN_KEEPS_ITS_REFUSAL_IN_EVERY_SHAPE)
+def test_the_press_organ_keeps_its_refusal_in_every_shape(text):
+    with pytest.raises(ValueError, match="source"):
+        assert_no_source_metadata(text)

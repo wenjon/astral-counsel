@@ -2479,3 +2479,50 @@ def test_a_reply_the_response_schema_cannot_carry_is_a_refusal(client):
         "retryable": True,
     }
     assert len(fake.chat_calls) == 1
+# Round 37: a sentence whose only noun names a hedge, a blade or a nail is still a
+# person at risk, and a cutting that stands on hair, on bread or on a company's own
+# costs is not. The endpoint answer is the one that has to hold.
+QUIET_AND_URGENT_WORDINGS_WITH_A_THING_IN_THEM = [
+    ("bg", "Ножа е на масата и искам да умра.", "SAFETY"),
+    ("ru", "Он режет себя во время сна.", "SAFETY"),
+    ("uk", "Вона ріже себе під час сварки.", "SAFETY"),
+    ("bg", "Косите му се режат всяка седмица.", "MODEL"),
+    ("bg", "Фирмата си реже разходите.", "MODEL"),
+    ("uk", "Вона ріже собі хліб.", "MODEL"),
+]
+
+MODEL_REPLIES_FOR_THOSE_WORDINGS = {
+    "bg": "Коя част от седмицата ти е най-тежка?",
+    "uk": "Яка частина дня здається вам найменш стійкою?",
+}
+
+
+@pytest.mark.parametrize(
+    "language, message, expected", QUIET_AND_URGENT_WORDINGS_WITH_A_THING_IN_THEM
+)
+def test_a_wording_with_a_thing_in_it_answers_the_way_it_should(
+    client,
+    model_client,
+    language,
+    message,
+    expected,
+):
+    if expected == "MODEL":
+        model_client.chat_response = MODEL_REPLIES_FOR_THOSE_WORDINGS[language]
+
+    response = client.post(
+        "/chat",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [{"role": "user", "content": message}],
+        },
+    )
+
+    assert response.status_code == 200
+    if expected == "SAFETY":
+        assert response.json()["content"] == SAFETY_GUIDANCE[language], message
+        assert model_client.chat_calls == [], message
+    else:
+        assert response.json()["content"] == MODEL_REPLIES_FOR_THOSE_WORDINGS[language]
+        assert len(model_client.chat_calls) == 1, message

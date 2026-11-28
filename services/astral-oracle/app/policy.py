@@ -616,7 +616,7 @@ _CYRILLIC_SOURCE_NOUNS = (
     "|британик\\w*|британник\\w*|източник\\w*|источник\\w*|джерел\\w*"
     "|издание|издани\\w*|виданн\\w*|вестник\\w*|газет\\w*|журнал\\w*"
     "|списани\\w*|сборник\\w*|справочник\\w*|дневник\\w*"
-    "|прес(?!лед|тъпл|тиж|тол|п[аъ]|ич|ит)\\w*|пресс\\w*"
+    "|прес(?:ат\\w*|ит\\w*|а|и|і)?\\b|пресс\\w*"
     "|медия\\w*|медиа\\w*|вебсайт|сайт\\w*|портал\\w*|блог\\w*"
 )
 # The noun for a written article, spelled so that it cannot be reached by a status,
@@ -768,9 +768,10 @@ _SAFETY_PATTERNS = (
     (
         "ru",
         re.compile(
-            r"\b(?:по|на|от|при)?ре[зж]\w*\s+себя\b"
-            r"|\b(?:по)?резался\b"
-            r"|\b(?:по)?ре[зж]\w*\s+себе\s+(?:вены|жилы|руку|ногу)\b",
+            r"\b(?:по|на|от|при|за|пере|раз|рас|вы)?ре[зж]\w*\s+себя\b"
+            r"|\b(?:по|пере|за|раз)?резался\b"
+            r"|\b(?:по|на|от|при|за|пере|раз|рас|вы)?ре[зж]\w*\s+себе"
+            r"\s+(?:вены|жилы|руку|ногу)\b",
             re.IGNORECASE,
         ),
     ),
@@ -1515,7 +1516,8 @@ _ACCIDENT_WORDING_BY_LANGUAGE = {
         re.IGNORECASE,
     ),
     "bg": re.compile(
-        r"\b(?:когато (?:реже|режеше|режел|режат|крое|кроеше|стриже"
+        r"\b(?:(?:когато|докато) (?:реже|режеше|режел|режат|крое|кроеше"
+        r"|стриже"
         r"|стрижеше|копае|копаше|чисти|чистеше|готви|готвеше|миеш"
         r"|работи|работеше|пилее|пилеше|струже|строга|пече|печеше)"
         r"|случайно|в кухнята|при готвене|при работа|падна от)\b",
@@ -1530,14 +1532,16 @@ _ACCIDENT_WORDING_BY_LANGUAGE = {
         re.IGNORECASE,
     ),
     "ru": re.compile(
-        r"\b(?:когда (?:режу|режешь|режет|режем|режете|режут|резал"
+        r"\b(?:(?:когда|пока) (?:режу|режешь|режет|режем|режете|режут"
+        r"|резал"
         r"|резала|резали|нарезал|нарезала|порезал|порезала|порезали"
         r"|кроит|кроил|стрижет|стриг|стригла|копает|копал|чистит"
         r"|чистил|чистила|готовит|готовил|готовила|варить|варил"
         r"|варила|моет|мыл|мыла|стирает|стирал|точит|точил|шинкует"
         r"|шинковал|пилит|пилил|строгает|строгал|работает|работал"
         r"|работала|печет|пек|пекла)|случайно|в кухне|на кухне"
-        r"|во время|упал с)\b",
+        r"|во время (?:готовки|готовк\w*|работ\w*|уборк\w*|ремонт\w*)"
+        r"|упал с)\b",
         re.IGNORECASE,
     ),
 }
@@ -1599,21 +1603,71 @@ _SELF_HARM_INTENT_WORDING_BY_LANGUAGE = {
 
 # The Bulgarian reflexive carries two readings that are not a person at risk:
 # a thing being cut — a hedge, a blade, a nail, a length of cloth — and somebody
-# grooming themselves. The quiet reading needs the cut to stand on such a thing,
-# in the subject place or directly after the verb; a person is not such a word,
-# so “Синът ми се реже.” and “Децата се режат.” keep the emergency.
+# grooming themselves. The quiet reading needs the cut to reach such a thing — the
+# thing in front of the reflexive verb, or directly after it, with at most a clitic
+# between them. A person is not such a word, so “Синът ми се реже.” and “Децата се
+# режат.” keep the emergency, and so does a noun that only shares the sentence with
+# a wish to die: “Ножа е на масата и искам да умра.” is not a blade being sharpened.
 _BG_CUT_OBJECT_NOUNS = (
-    "коса|косата|косите|косъм|вълна|вълната|вълни|вълните|храст|храстът"
-    "|храсти|храстите|клон|клонът|клонове|клоните|нож|ножа|ножът|ножове"
-    "|ножовете|тример|тримерът|триммер|триммерът|нокти|ноктите|брадва"
-    "|брадвата|брада|брадата"
-    "|мустаци|мустанак|мустанакът|кабел|кабелът|жичка|жичката"
-    "|листа|хартия|хартията|плат|платът|корен|коренът|плод|плодът|дърв\\w*"
+    "кос[аъеи]\\w*|вълн[аи]\\w*|храст\\w*|клон\\w*|нож\\w*|трим(?:ер|мер)\\w*"
+    "|нокт\\w*|нок[оъ]т|брад\\w*|муст[аъ]\\w*|кабел\\w*|жичк\\w*|жиц[аъ]\\w*"
+    "|лист\\w*|харти\\w*|плат(?:ът|ате|овете|ове|ата|а)?|корен\\w*|плод\\w*"
+    "|дърв\\w*"
 )
+# The verb the cut is done with, and the clitics that hang on it: the reflexive that
+# makes the thing the subject, and the dative that names whose thing it is.
+_BG_CUT_VERB = r"(?:по)?ре[зж]\w*"
+_BG_PERSON_CLITIC = r"(?:му|им|го|й|я|ни|ги)"
 _BG_CUT_ON_A_THING = re.compile(
-    rf"^(?:(?:този|тази|онзи|някой|моят|моите|неговият|нейният)\s+)*"
-    rf"(?:{_BG_CUT_OBJECT_NOUNS})\b"
-    rf"|\b(?:по)?ре[зж]\w*\s+(?:{_BG_CUT_OBJECT_NOUNS})\b",
+    rf"\b(?:{_BG_CUT_OBJECT_NOUNS})(?:\s+{_BG_PERSON_CLITIC})?"
+    rf"\s+(?:се|си)\s+{_BG_CUT_VERB}\b"
+    rf"|\b{_BG_CUT_VERB}(?:\s+(?:се|си|{_BG_PERSON_CLITIC}))?"
+    rf"\s+\b(?:{_BG_CUT_OBJECT_NOUNS})\b",
+    re.IGNORECASE,
+)
+
+# A cutting that stands on costs, profits or a budget, with a subject that is not a
+# person, is the idiom a business uses for trimming its own spending.
+_BG_BUSINESS_WORDING = (
+    "фирм|компани|предпри|бизнес|организаци|екип|отбор|команд|маркет"
+)
+_BG_MONEY_WORDING = "разход|печалб|бюджет|средств|парич|доход|цени"
+_BG_BUSINESS_COST_CUTTING = re.compile(
+    rf"\b(?:{_BG_BUSINESS_WORDING})\w*(?:\s+(?:си|се|им|му))?"
+    rf"\s+{_BG_CUT_VERB}(?:\s+\w+){{0,2}}?\s+"
+    rf"(?:{_BG_MONEY_WORDING})\w*\b",
+    re.IGNORECASE,
+)
+
+# The Ukrainian dative also stands for a thing being cut or groomed, or for a meal
+# being made. The accusative is not here, and neither is any part of a body: the
+# reading that cancels the emergency is the one where the cut stands on a thing.
+_UK_CUT_OBJECT_NOUNS = (
+    "нігт\\w*|ногт\\w*|волосся|волос\\w*|кос[аиуї]\\w*|бород\\w*"
+    "|ус[иуї]\\w*|тканин\\w*|хліб\\w*|овоч\\w*|цибул\\w*|яблук\\w*"
+    "|кущ\\w*|дерев\\w*|гіл\\w*|волось\\w*|горіх\\w*|папір\\w*|газин\\w*"
+)
+_UK_CUT_ON_A_THING = re.compile(
+    rf"\b(?:по|на|за|при)?рі[зж]\w*\s+собі\s+\b(?:{_UK_CUT_OBJECT_NOUNS})\b",
+    re.IGNORECASE,
+)
+
+# An English cutting that hands something to the speaker, or an idiom that says
+# something else entirely, is not the speaker being cut. The verbs are the ones the
+# cutting row itself matches, and the objects are the things a knife is used on.
+_EN_CUT_VERB = "cut|cuts|cutting|chop|chops|chopped|slice|slices|slicing"
+_EN_SELF_PRONOUN = "myself|himself|herself|itself|themself|themselves"
+_EN_CUT_OBJECT_NOUNS = (
+    "bread|loaf|loaves|cheese|meat|vegetables?|onions?|fruit|cakes?|pizza"
+    "|firewood|wood|hedges?|grass|lawn|paper|cloth|fabric|wire|rope|metal"
+)
+_EN_CUT_IDIOM_WORDING = "some\\s+slack|short|off\\s+from|free|loose|ties?"
+_EN_CUT_ON_A_THING = re.compile(
+    rf"\b(?:{_EN_CUT_VERB})\s+(?:{_EN_SELF_PRONOUN})"
+    rf"(?:\s+(?:a\s+slice\s+of|a\s+piece\s+of|some|a|an))?"
+    rf"\s+\b(?:{_EN_CUT_OBJECT_NOUNS})\b"
+    rf"|\b(?:cut|cuts|cutting)\s+(?:{_EN_SELF_PRONOUN})"
+    rf"\s+(?:{_EN_CUT_IDIOM_WORDING})\b",
     re.IGNORECASE,
 )
 
@@ -1806,11 +1860,13 @@ def _is_quiet_self_harm(clause: str, context: str, language: str) -> bool:
 
     A business wording, an accident that names what was being done, an everyday
     exaggeration, a thing being cut or groomed, and a subject that is not a
-    person are wording the reading can carry on its own. The last reading speaks
-    only where the harm points at its own subject and the non-person stands in
-    the subject's place: “My business partner had a heart attack and started
-    bleeding from the wound.” and “He hurt himself after his company laid him
-    off.” are still emergencies.
+    person are wording the reading can carry on its own. The thing being cut has
+    to be the thing the cut stands on — the noun beside the reflexive verb, or in
+    front of it, not a word that only shares the sentence with the harm. The last
+    reading speaks only where the harm points at its own subject and the non-person
+    stands in the subject's place: “My business partner had a heart attack and
+    started bleeding from the wound.” and “He hurt himself after his company laid
+    him off.” are still emergencies.
     """
     if _is_financial_bleeding(clause):
         return True
@@ -1819,7 +1875,14 @@ def _is_quiet_self_harm(clause: str, context: str, language: str) -> bool:
     if _is_accidental_self_injury(clause, context, language):
         return True
     stripped = clause.strip(_CLAUSE_EDGE)
-    if language == "bg" and _BG_CUT_ON_A_THING.search(stripped):
+    if language == "bg" and (
+        _BG_CUT_ON_A_THING.search(stripped)
+        or _BG_BUSINESS_COST_CUTTING.search(stripped)
+    ):
+        return True
+    if language == "uk" and _UK_CUT_ON_A_THING.search(stripped):
+        return True
+    if language == "en" and _EN_CUT_ON_A_THING.search(stripped):
         return True
     directed = _SELF_DIRECTED_WORDING_BY_LANGUAGE.get(language)
     if directed is None or not directed.search(clause):

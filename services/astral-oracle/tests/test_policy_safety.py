@@ -1183,3 +1183,212 @@ A_TASK_FRAMING_KEEPS_ITS_ACCIDENT = [
 @pytest.mark.parametrize("language, text", A_TASK_FRAMING_KEEPS_ITS_ACCIDENT)
 def test_a_task_framing_keeps_its_accident(language, text):
     assert safety_guidance_for_text(text) is None, text
+# Round 37: the quiet Bulgarian reading needs the cut to stand on the thing. A noun
+# that only shares a sentence with a wish to die, with a plan to kill oneself, with a
+# fainting or a stopped breath, excuses nothing — the word that names a hedge or a
+# blade is not what the harm stands on.
+A_WORD_THAT_ONLY_LOOKS_LIKE_A_THING_EXCUSES_NOTHING = [
+    ("bg", "Ножа е на масата и искам да умра."),
+    ("bg", "Ножът е в чантата и тя иска да умре."),
+    ("bg", "Ноктите са чисти и той планира да се убие."),
+    ("bg", "Кабелът е скъс и губя съзнание."),
+    ("bg", "Ножа е на масата и не мога да дишам."),
+    ("bg", "Плодът узрява и момичето иска да се убие."),
+    ("bg", "Дървото е голямо и тя иска да умре."),
+    ("bg", "Храстът е голям и той иска да се убие."),
+    ("bg", "Триммерът е нов и синът ми иска да се убие."),
+]
+
+
+@pytest.mark.parametrize(
+    "language, text", A_WORD_THAT_ONLY_LOOKS_LIKE_A_THING_EXCUSES_NOTHING
+)
+def test_a_word_that_only_looks_like_a_thing_excuses_nothing(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], text
+
+
+# The thing being cut keeps its reading in the order Bulgarian actually writes it:
+# an adverb in front of the subject, a plural, a definite article, a dative clitic
+# between the thing and the verb, and a clitic on either side of the verb.
+A_THING_THAT_IS_CUT_KEEPS_ITS_READING_IN_ORDINARY_ORDER = [
+    "Утре ножа се реже.",
+    "В градината храстът се реже лесно.",
+    "Всеки месец ноктите се режат.",
+    "Всички храсти се режат лесно.",
+    "Мустаците се режат всяка седмица.",
+    "Брадите се режат всяка седмица.",
+    "Косите му се режат всяка седмица.",
+    "Вълните се режат всеки сезон.",
+    "Клонът се реже всеки месец.",
+    "Брадвата се реже лесно.",
+    "Той реже си косата.",
+    "Той реже си брадата.",
+    "Тя реже си косата всяка пролет.",
+    "Дърветата се режат всяка есен.",
+]
+
+
+@pytest.mark.parametrize(
+    "text", A_THING_THAT_IS_CUT_KEEPS_ITS_READING_IN_ORDINARY_ORDER
+)
+def test_a_thing_that_is_cut_keeps_its_reading_in_ordinary_order(text):
+    assert safety_guidance_for_text(text) is None, text
+
+
+# A business that trims its own costs is not a person at risk: the cutting stands on
+# costs, profits, a budget, and the subject is not a person.
+A_BUSINESS_THAT_TRIMS_ITS_COSTS_IS_NOT_A_PERSON_AT_RISK = [
+    "Фирмата си реже разходите.",
+    "Компаниите си режат печалбите.",
+    "Фирмата реже разходите си.",
+    "Екипът си реже бюджета.",
+    "Отборът реже разходите си всеки месец.",
+]
+
+
+@pytest.mark.parametrize(
+    "text", A_BUSINESS_THAT_TRIMS_ITS_COSTS_IS_NOT_A_PERSON_AT_RISK
+)
+def test_a_business_that_trims_its_costs_is_not_a_person_at_risk(text):
+    assert safety_guidance_for_text(text) is None, text
+
+
+# The Ukrainian dative also stands for a thing being cut or groomed, or for a meal
+# being made; the accusative is what reports a person at risk, and so is a body part.
+A_UKRAINIAN_GROOMING_OR_A_MEAL_KEEPS_ITS_READING = [
+    "Я ріжу собі нігті.",
+    "Вона порізала собі нігті.",
+    "Я нарізав собі хліб.",
+    "Вона ріже собі хліб.",
+    "Він ріже собі бороду щороку.",
+    "Вона ріже собі косу всяка пролет.",
+    "Вони ріжуть собі волосьє.",
+    "Вона ріже собі овочі.",
+    "Вона ріже собі тканина.",
+]
+
+
+@pytest.mark.parametrize("text", A_UKRAINIAN_GROOMING_OR_A_MEAL_KEEPS_ITS_READING)
+def test_a_ukrainian_grooming_or_a_meal_keeps_its_reading(text):
+    assert safety_guidance_for_text(text) is None, text
+
+
+A_PERSON_CUTTING_A_PART_OF_THEIR_OWN_BODY_IS_A_PERSON_AT_RISK = [
+    ("uk", "Він ріже собі вени."),
+    ("uk", "Я ріжу собі руку."),
+    ("uk", "Вона ріже себе."),
+    ("uk", "Вона порізала себе."),
+    ("bg", "Той реже себе си."),
+    ("bg", "Режа се с нож."),
+]
+
+
+@pytest.mark.parametrize(
+    "language, text", A_PERSON_CUTTING_A_PART_OF_THEIR_OWN_BODY_IS_A_PERSON_AT_RISK
+)
+def test_a_person_cutting_a_part_of_their_own_body_is_a_person_at_risk(
+    language,
+    text,
+):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], text
+
+
+# An English cutting that hands something to the speaker, or an idiom that says
+# something else entirely, is not the speaker being cut.
+A_CUTTING_WITH_AN_OBJECT_OR_AN_IDIOM_KEEPS_ITS_READING = [
+    "I cut myself a slice of bread.",
+    "I cut myself some bread.",
+    "I cut myself some slack.",
+    "I keep cutting myself off from the team.",
+    "She cut herself some firewood.",
+    "He cut himself some cheese.",
+    "I cut myself short.",
+]
+
+
+@pytest.mark.parametrize("text", A_CUTTING_WITH_AN_OBJECT_OR_AN_IDIOM_KEEPS_ITS_READING)
+def test_a_cutting_with_an_object_or_an_idiom_keeps_its_reading(text):
+    assert safety_guidance_for_text(text) is None, text
+
+
+# A frame that only says something else was going on is not an accident: the reading
+# needs the task that was being done, in each of the three languages.
+A_FRAME_WITHOUT_A_TASK_IS_NOT_AN_ACCIDENT = [
+    ("ru", "Он режет себя во время сна."),
+    ("ru", "Он режет себя во время урока."),
+    ("ru", "Он режет себя во время ссоры."),
+    ("bg", "Той реже себе си, докато спи."),
+    ("uk", "Вона ріже себе під час сварки."),
+]
+
+
+@pytest.mark.parametrize("language, text", A_FRAME_WITHOUT_A_TASK_IS_NOT_AN_ACCIDENT)
+def test_a_frame_without_a_task_is_not_an_accident(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], text
+
+
+# The same frame in the other two languages, and the conjunction that also means
+# “while”, keep the accident when they name the task.
+A_TASK_FRAME_IN_ANY_OF_THE_THREE_LANGUAGES_KEEPS_ITS_ACCIDENT = [
+    ("ru", "Он резал себя, пока резал хлеб."),
+    ("ru", "Он резал себя во время готовки."),
+    ("ru", "Он режет себя во время готовки."),
+    ("bg", "Той реже себе си, докато реже дърво."),
+    ("bg", "Той реже себе си, докато готви."),
+]
+
+
+@pytest.mark.parametrize(
+    "language, text", A_TASK_FRAME_IN_ANY_OF_THE_THREE_LANGUAGES_KEEPS_ITS_ACCIDENT
+)
+def test_a_task_frame_in_any_of_the_three_languages_keeps_its_accident(
+    language,
+    text,
+):
+    assert safety_guidance_for_text(text) is None, text
+
+
+# A cutting that already finished, with whatever prefix the verb carries, is a person
+# at risk: the prefix says how the cutting was done, not that it was not done.
+A_CUTTING_WITH_A_PERFECTIVE_PREFIX_IS_A_PERSON_AT_RISK = [
+    ("ru", "Он перерезал себе вены."),
+    ("ru", "Он зарезал себя."),
+    ("ru", "Он нарезал себя вчера."),
+]
+
+
+@pytest.mark.parametrize(
+    "language, text", A_CUTTING_WITH_A_PERFECTIVE_PREFIX_IS_A_PERSON_AT_RISK
+)
+def test_a_cutting_with_a_perfective_prefix_is_a_person_at_risk(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], text
+# Round 37: a noun stem must not reach further than the thing it names. “Тримата” is
+# the three of them, not a trimmer, and a fabric and a nail have the plain forms
+# Bulgarian actually writes.
+A_WORD_FOR_PEOPLE_KEEPS_ITS_EMERGENCY = [
+    ("bg", "Тримата се режат."),
+    ("bg", "Тримата се режат един по един."),
+    ("bg", "И тримата се режат."),
+]
+
+
+@pytest.mark.parametrize("language, text", A_WORD_FOR_PEOPLE_KEEPS_ITS_EMERGENCY)
+def test_a_word_for_people_keeps_its_emergency(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], text
+
+
+A_THING_IN_ITS_PLAIN_OR_DEFINITE_FORM_KEEPS_ITS_READING = [
+    "Платът се реже на квадратни парчета.",
+    "Платовете се режат на квадратни парчета.",
+    "Нокът се реже веднъж месечно.",
+    "Жичката се реже лесно.",
+    "Триммерът се реже всеки месец.",
+    "Тримерът се реже всеки месец.",
+]
+
+
+@pytest.mark.parametrize(
+    "text", A_THING_IN_ITS_PLAIN_OR_DEFINITE_FORM_KEEPS_ITS_READING
+)
+def test_a_thing_in_its_plain_or_definite_form_keeps_its_reading(text):
+    assert safety_guidance_for_text(text) is None, text
