@@ -11,7 +11,7 @@
 - 仓库：`D:\agentos\命理大师`
 - 分支：`main`（本地与 `origin/main` 一致）
 - 当前 HEAD：见 `git log -1`；本文件随每一轮修复同步更新
-- OpenSpec 进度：`13/39`，剩余 `26` 项
+- OpenSpec 进度：`15/39`，剩余 `24` 项
 - 工作树：文档更新前为 clean
 - 规划状态：proposal、四个 capability specs、design、tasks 均已存在
 - Task 1：完成
@@ -22,7 +22,12 @@
   `Change 'add-astral-counsel-channel' is valid`（Gate 2 通过）。
 - Task 4.1 / 4.2：**完成**。`tests/plugin/test-session-repository.php` RED→GREEN；
   `LPO_Session_Repository` 与 cron 清理任务已实现并在 Oracle 主机 wp eval-file
-  验证通过（30 项 check 全绿，测试数据零残留）。下一个工作单位是 Task 4.3。
+  验证通过（30 项 check 全绿，测试数据零残留）。
+- Task 4.3 / 4.4：**完成**。`tests/plugin/test-rest-controller.php` RED→GREEN
+  （26 项 check 全绿）；`LPO_REST_Controller` 实现 4 个 REST 路由，FastAPI 代理
+  用可注入 transport（测试注入 canned 响应，零网络/零模型调用）。nonce、限频、
+  城市错误、缺时间、轮次上限、过期会话全部覆盖；测试数据零残留。
+  4 个路由经 `rest_api_init` 验证已注册。下一个工作单位是 Task 5.1。
 - 线上站点：`https://luckplusone.cfifa.com/`
 - 线上首页当前显示 `LuckPlusOne is coming soon`
 - `/oracle/` 与 `/zh/oracle/` 当前均返回 `404`
@@ -115,6 +120,22 @@ Important；另一名复审者独立发现波兰语与法语裸将来时断言�
 不得把 Task 3 标记完成，也不得直接开始 Task 4。每一轮修复都必须换用新的复审者。
 
 ## Current Verification
+
+### Task 4.3/4.4 验证（Oracle 主机，wp eval-file）
+
+```text
+命令：wp eval-file /tmp/test-rest-controller.php --path=/srv/www/luckplusone
+RED：  EXIT=1，缺 class-rest-controller.php
+GREEN：26 项 check 全绿，EXIT=0
+路由：rest_api_init 后 4 个 luckplusone/astral/v1 路由全部注册
+php -l（三个 PHP 文件）：No syntax errors detected
+副作用核查：astral_sessions row_count=0（清理按 id > 测试前 max，零残留）
+```
+
+注意：nonce 由 REST `permission_callback`（`verify_nonce`）执行，直接调用
+`create_session()` 等方法 bypass 了权限回调——测试须分别断言 `verify_nonce()`
+本身。FastAPI 服务未部署在主机，控制器通过构造函数注入 transport callable
+实现零网络测试；生产默认走 `wp_remote_post`。
 
 ### Task 4.1/4.2 验证（Oracle 主机，wp eval-file）
 

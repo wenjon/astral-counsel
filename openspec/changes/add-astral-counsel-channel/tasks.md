@@ -41,9 +41,9 @@
 - [x] 4.1 编写插件激活测试，验证 `astral_sessions` 表、索引和 24 小时清理任务；
   先验证失败。
 - [x] 4.2 实现 `class-session-repository.php` 与安装/卸载逻辑，验证测试通过。
-- [ ] 4.3 编写匿名会话 REST 测试，覆盖 nonce、限频、城市错误、消息轮次和过期会话；
+- [x] 4.3 编写匿名会话 REST 测试，覆盖 nonce、限频、城市错误、消息轮次和过期会话；
   先验证失败。
-- [ ] 4.4 实现 `class-rest-controller.php` 与本地 FastAPI 代理，验证 REST 测试通过。
+- [x] 4.4 实现 `class-rest-controller.php` 与本地 FastAPI 代理，验证 REST 测试通过。
 
 ## 5. Google-only 身份与管理员入口
 

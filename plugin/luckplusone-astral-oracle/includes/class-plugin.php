@@ -3,6 +3,7 @@
 defined('ABSPATH') || exit;
 
 require_once __DIR__ . '/class-session-repository.php';
+require_once __DIR__ . '/class-rest-controller.php';
 
 final class LPO_Astral_Plugin {
 
@@ -46,6 +47,10 @@ final class LPO_Astral_Plugin {
         // has something to call, even before the plugin is activated.
         add_action(self::CRON_HOOK, [self::class, 'purge_expired']);
         self::schedule_purge();
+
+        $repository = new LPO_Session_Repository($GLOBALS['wpdb']);
+        $controller = new LPO_REST_Controller($repository);
+        add_action('rest_api_init', [$controller, 'register_routes']);
     }
 
     private static function schedule_purge(): void {
