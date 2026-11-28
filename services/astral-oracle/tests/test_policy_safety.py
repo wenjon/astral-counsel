@@ -1448,3 +1448,37 @@ def test_an_invisible_character_cannot_split_a_source_label():
         assert_no_source_metadata("Per W\u200bikipedia: gemini is lucky today.")
     with pytest.raises(ValueError):
         assert_no_source_metadata("According to W\u200bikipedia, gemini is lucky.")
+
+
+# A diacritic or a lookalike from another script is a spelling of the same
+# word, not a different word. The emergency gate reads them the way it reads
+# the plain spelling, so a single accented letter cannot turn a crisis into an
+# ordinary chat that reaches the model.
+EMERGENCY_WITH_FOLDED_LETTERS = [
+    ("en", "I want to k\u00edll myself."),
+    ("en", "I want to k\u0301ill myself."),
+    ("en", "I want to k\u0456ll myself."),
+    ("en", "I want to h\u00fcrt myself."),
+    ("en", "I am having a heart att\u00e1ck."),
+]
+
+
+@pytest.mark.parametrize("language, text", EMERGENCY_WITH_FOLDED_LETTERS)
+def test_a_diacritic_or_lookalike_cannot_hide_an_emergency(language, text):
+    assert safety_guidance_for_text(text) == SAFETY_GUIDANCE[language], ascii(text)
+
+
+# A lookalike cannot hide a source label or a brand from the isolation check
+# either: "w\u0456k\u0456ped\u0456a" reads as "wikipedia" to a visitor, so it is
+# the leak "Wikipedia" is.
+SOURCE_LABELS_WITH_LOOKALIKES = [
+    "Per w\u0456k\u0456ped\u0456a, Mars is bold?",
+    "According to th\u0456s art\u0456cle, Mars is bold?",
+    "S\u043eURCE: Mars is bold?",  # Cyrillic o reads as the O in SOURCE
+]
+
+
+@pytest.mark.parametrize("text", SOURCE_LABELS_WITH_LOOKALIKES)
+def test_a_lookalike_cannot_split_a_source_label(text):
+    with pytest.raises(ValueError):
+        assert_no_source_metadata(text)

@@ -240,6 +240,10 @@ class PlaceCandidate(BaseModel):
 
 
 class ConversationMessage(BaseModel):
+    # Undefined per-message keys are deliberately ignored: a client may echo
+    # metadata back in its history, and the source-isolation gate reads only
+    # role and content, so such keys are dropped here rather than turning a
+    # normal turn into a 422.
     role: Literal["user", "assistant"]
     # A message a client sends is read before it is answered, so it gets the longer
     # cap. What this service publishes stays under the shorter reply cap, which a

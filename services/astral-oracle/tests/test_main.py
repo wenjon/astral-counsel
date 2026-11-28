@@ -2526,3 +2526,21 @@ def test_a_wording_with_a_thing_in_it_answers_the_way_it_should(
     else:
         assert response.json()["content"] == MODEL_REPLIES_FOR_THOSE_WORDINGS[language]
         assert len(model_client.chat_calls) == 1, message
+
+
+def test_a_short_confirmation_does_not_break_the_report(client, model_client):
+    # A one-word confirmation is a valid latest user message. The report must
+    # be deliverable for it just as the chat reply is: a report the detector
+    # cannot language-match must not make every retry fail forever.
+    response = client.post(
+        "/reading",
+        json={
+            "chart": chart_payload(),
+            "history": [],
+            "messages": [{"role": "user", "content": "OK"}],
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["language"] == "en"
+    assert len(model_client.reading_calls) == 1

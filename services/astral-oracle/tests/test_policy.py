@@ -149,6 +149,16 @@ def test_detects_short_english_conversational_phrases(text):
     assert detect_language(text) == "en"
 
 
+@pytest.mark.parametrize("text", ["OK", "ok", "sure", "maybe"])
+def test_detects_short_english_confirmations(text):
+    # A one-word confirmation is the whole latest user message in a chat. If
+    # it cannot be detected, the report endpoint rejects every model reply as
+    # a language mismatch while the chat endpoint accepts any language, so the
+    # two endpoints disagree about the same message. These words identify
+    # English on their own just as "Hi" and "Thanks" already do.
+    assert detect_language(text) == "en"
+
+
 @pytest.mark.parametrize(
     "text",
     [

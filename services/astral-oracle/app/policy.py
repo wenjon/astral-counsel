@@ -127,6 +127,47 @@ def _fold_token(token: str) -> str:
     return stripped.translate(_MANUAL_FOLDS).casefold()
 
 
+# A letter from another script that a reader takes for a Latin one is the same
+# letter to the gates that read text: an emergency written with a Cyrillic "і"
+# still says "kill", and a source named with a Cyrillic "е" is still named.
+# Both map to lowercase so one spelling is compared everywhere, and the case
+# folded readings compare equal to it. Combining marks of class zero (the
+# Devanagari and Bengali vowel signs) are letters in their own right and are
+# deliberately not included here.
+_HOMOGLYPH_FOLDS = str.maketrans(
+    {
+        # Cyrillic lookalikes of Latin letters.
+        "а": "a", "А": "a", "е": "e", "Е": "e", "о": "o", "О": "o",
+        "р": "p", "Р": "p", "с": "c", "С": "c", "у": "y", "У": "y",
+        "х": "x", "Х": "x", "і": "i", "І": "i", "ѕ": "s", "Ѕ": "s",
+        "ј": "j", "Ј": "j", "ё": "e", "Ё": "e", "є": "e", "Є": "e",
+        "ѐ": "e", "Ѐ": "e", "ԁ": "d", "Ԁ": "d", "һ": "h", "Ҳ": "h",
+        "ӏ": "l", "Ӏ": "l",
+        # Greek lookalikes of Latin letters.
+        "α": "a", "Α": "a", "β": "b", "Β": "b", "ε": "e", "Ε": "e",
+        "ζ": "z", "Ζ": "z", "η": "h", "Η": "h", "ι": "i", "Ι": "i",
+        "κ": "k", "Κ": "k", "μ": "m", "Μ": "m", "ν": "v", "Ν": "v",
+        "ο": "o", "Ο": "o", "ρ": "p", "Ρ": "p", "τ": "t", "Τ": "t",
+        "υ": "u", "Υ": "u", "χ": "x", "Χ": "x",
+    }
+)
+
+
+def _fold_letters(text: str) -> str:
+    """Read accent marks and lookalike letters as the letters they stand for.
+
+    A precomposed accented letter and a letter plus its combining mark are one
+    spelling of the same word, and a lookalike from another script is the same
+    letter to a reader. Marks of combining class zero stay: a Devanagari or
+    Bengali vowel sign is a letter there, not an accent to strip away.
+    """
+    decomposed = unicodedata.normalize("NFKD", text)
+    stripped = "".join(
+        character for character in decomposed if not unicodedata.combining(character)
+    )
+    return unicodedata.normalize("NFC", stripped.translate(_HOMOGLYPH_FOLDS))
+
+
 def _build_lexicon(raw_scores: Mapping) -> dict:
     folded = {}
     for language, word_scores in raw_scores.items():
@@ -1287,6 +1328,14 @@ def assert_no_source_metadata(text: str) -> str:
     candidates = (
         (text, joined) if spaced == joined else (text, joined, spaced)
     )
+    # A letter from another script can stand in for a Latin one in a source
+    # label or a brand name. The folded reading is checked beside the plain
+    # ones, never in place of them: a native Cyrillic line keeps its own
+    # spelling while a "w\u0456k\u0456ped\u0456a" is read as the brand it mimics.
+    for candidate in tuple(candidates):
+        folded = _fold_letters(_strip_format_characters(candidate))
+        if folded not in candidates:
+            candidates = (*candidates, folded)
     for pattern in _SOURCE_EXPOSURE_PATTERNS:
         for candidate in candidates:
             if pattern.search(candidate) is not None:
@@ -1965,13 +2014,26 @@ def _safety_variants(text: str) -> tuple:
     built of. Joined back together the words read whole again
     ("su\u200bicide"); spaced apart the words an invisible character pulled
     apart read as the phrase wrote them ("I\u200bwant\u200bto\u200bdie"). Both
-    readings are scanned, so neither trick hides an emergency, and a message
-    with no invisible character in it is read exactly once.
+    readings are scanned, so neither trick hides an emergency.
+
+    A letter can also wear an accent or a lookalike from another script
+    ("h\u00fcrt", "k\u0456ll"): the folded reading is scanned beside the original
+    so the same emergency is recognised in the spelling a visitor sees. The
+    fold only changes letters, never word boundaries or punctuation, so every
+    matcher keeps the positions it expects.
     """
+    base = []
     joined = _strip_format_characters(text)
     if joined == text:
-        return (text,)
-    return (joined, _space_format_characters(text))
+        base.append(text)
+    else:
+        base.extend((joined, _space_format_characters(text)))
+    variants = list(base)
+    for reading in base:
+        folded = _fold_letters(reading)
+        if folded not in variants:
+            variants.append(folded)
+    return tuple(variants)
 
 
 def _safety_candidates(text: str):

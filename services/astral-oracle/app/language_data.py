@@ -49,7 +49,12 @@ HIGH_SIGNAL_FUNCTION_WORDS = {
 # Greetings and yes/no replies say which language the speaker typed without any
 # further evidence, so they identify a language on their own.
 GREETING_AND_CONFIRMATION_WORDS = {
-    "en": frozenset({"hi", "hello", "hey", "thanks", "thank", "yes", "okay", "no"}),
+    "en": frozenset(
+        {
+            "hi", "hello", "hey", "thanks", "thank", "yes", "okay", "no",
+            "ok", "sure", "maybe",
+        }
+    ),
     "es": frozenset({"hola", "gracias", "sí", "si", "voy"}),
     "pt": frozenset({"olá", "ola", "obrigado", "sim"}),
     "it": frozenset({"ciao", "grazie", "incinta", "vincerai"}),
@@ -297,6 +302,9 @@ LATIN_LANGUAGE_SCORES = {
         "yes": 2,
         "no": 2,
         "okay": 3,
+        "ok": 3,
+        "sure": 3,
+        "maybe": 3,
         "good": 2,
         "morning": 2,
         "mood": 3,
