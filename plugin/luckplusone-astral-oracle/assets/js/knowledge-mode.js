@@ -1,15 +1,18 @@
 /**
  * Knowledge mode is a session-scoped opt-in.
  *
- * The URL parameter astral_sources=1 enables it, =0 disables it immediately,
- * and any other value is ignored. State is kept in sessionStorage so it
- * survives reloads and language switches but dies with the browser session.
- * The server never ships article bodies unless this flag is on.
+ * The URL parameter astral_sources=1 enables it and makes the server ship the
+ * article markup; =0 disables it immediately. State is kept in sessionStorage
+ * so it survives reloads and language switches but dies with the browser
+ * session. The server never ships article bodies unless this flag is on: when
+ * the flag was set on a previous page (a reload or a language switch), the
+ * browser restores the cached markup instead of asking the server again.
  */
 (function () {
   'use strict';
 
-  var STORAGE_KEY = 'lpoAstralSources';
+  var STATE_KEY = 'lpoAstralSources';
+  var MARKUP_KEY = 'lpoAstralNotesMarkup';
   var PANEL_TEST_ID = 'knowledge-notes';
 
   function paramValue() {
@@ -20,23 +23,72 @@
     }
   }
 
-  function readState() {
+  function storageGet(key) {
     try {
-      return window.sessionStorage.getItem(STORAGE_KEY) === '1';
+      return window.sessionStorage.getItem(key);
     } catch (e) {
-      return false;
+      return null;
     }
   }
 
-  function writeState(enabled) {
+  function storageSet(key, value) {
     try {
-      if (enabled) {
-        window.sessionStorage.setItem(STORAGE_KEY, '1');
-      } else {
-        window.sessionStorage.removeItem(STORAGE_KEY);
-      }
+      window.sessionStorage.setItem(key, value);
     } catch (e) {
       /* storage unavailable: fall back to in-memory state for this page */
+    }
+  }
+
+  function storageRemove(key) {
+    try {
+      window.sessionStorage.removeItem(key);
+    } catch (e) {
+      /* ignore */
+    }
+  }
+
+  function readState() {
+    return storageGet(STATE_KEY) === '1';
+  }
+
+  function panels() {
+    return document.querySelectorAll('[data-testid="' + PANEL_TEST_ID + '"]');
+  }
+
+  /** Cache the server-rendered panel markup so reloads need no new request. */
+  function cacheMarkup() {
+    var list = panels();
+    for (var i = 0; i < list.length; i++) {
+      storageSet(MARKUP_KEY, list[i].outerHTML);
+      return;
+    }
+  }
+
+  /** Restore cached markup into the page shell when the server omitted it. */
+  function restoreMarkup() {
+    if (panels().length > 0) {
+      return;
+    }
+    var cached = storageGet(MARKUP_KEY);
+    var root = document.querySelector('.lpo-oracle');
+    if (!cached || !root) {
+      return;
+    }
+    var holder = document.createElement('div');
+    holder.innerHTML = cached;
+    var panel = holder.querySelector('[data-testid="' + PANEL_TEST_ID + '"]');
+    if (panel) {
+      root.appendChild(panel);
+    }
+  }
+
+  /** Remove the panel entirely so hidden mode leaks no markup at all. */
+  function removePanels() {
+    var list = panels();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].parentNode) {
+        list[i].parentNode.removeChild(list[i]);
+      }
     }
   }
 
@@ -49,22 +101,26 @@
     } else if (value === '0') {
       state = false;
     }
-    writeState(state);
+    if (state) {
+      storageSet(STATE_KEY, '1');
+    } else {
+      storageRemove(STATE_KEY);
+      storageRemove(MARKUP_KEY);
+    }
     return state;
   }
 
-  /** Show or hide the panel element to match the resolved state. */
   function apply(enabled) {
-    var panels = document.querySelectorAll('[data-testid="' + PANEL_TEST_ID + '"]');
-    for (var i = 0; i < panels.length; i++) {
-      panels[i].hidden = !enabled;
-      panels[i].style.display = enabled ? '' : 'none';
+    if (enabled) {
+      restoreMarkup();
+      cacheMarkup();
+    } else {
+      removePanels();
     }
   }
 
   function init() {
-    var enabled = resolve();
-    apply(enabled);
+    apply(resolve());
   }
 
   if (document.readyState === 'loading') {
@@ -77,6 +133,6 @@
   window.LPOKnowledgeMode = {
     resolve: resolve,
     apply: apply,
-    storageKey: STORAGE_KEY
+    storageKey: STATE_KEY
   };
 })();

@@ -11,7 +11,7 @@
 - 仓库：`D:\agentos\命理大师`
 - 分支：`main`（本地与 `origin/main` 一致）
 - 当前 HEAD：见 `git log -1`；本文件随每一轮修复同步更新
-- OpenSpec 进度：`25/39`，剩余 `14` 项
+- OpenSpec 进度：`28/39`，剩余 `11` 项
 - 工作树：文档更新前为 clean
 - 规划状态：proposal、四个 capability specs、design、tasks 均已存在
 - Task 1：完成
@@ -39,10 +39,17 @@
   公开 REST/直接 URL 均不暴露）与 `LPO_Knowledge_Panel`（`astral_sources=1/0/其他`、
   sessionStorage key `lpoAstralSources`、默认零泄露）RED→GREEN。`import-content.sh`
   已在主机导入 6 篇 private 文章（post 21-26，带 lpo_sources）。前端 JS 与
-  Playwright E2E 契约已写，待 Task 7 页面就绪后可跑。下一个工作单位是 Task 7.1。
+  Playwright E2E 契约已写。
+- Task 7.1–7.3：**完成**。`LPO_Localization` 短代码 `[lpo_astral_oracle]`、locale 判定
+  （page meta 优先）、`.pot/.po/.mo` 翻译（`compile-po.py` 编译）、`setup-pages.php` 幂等
+  创建 `/oracle/`（post 29）与 `/zh/oracle/`（post 31）。插件已激活；WooCommerce
+  `coming soon` 通过 `woocommerce_coming_soon_exclude` 过滤器仅对 oracle 页面排除，
+  站点其余部分仍保持 coming soon。视觉资产 `astral-counsel.webp`（1600×900，PIL 生成）。
+  E2E 9 项全绿（Playwright + 系统 Chromium 158）。FIX: 知识面板改为 `?astral_sources=1`
+  时服务端渲染，JS 缓存到 sessionStorage，刷新/语言切换重建，`=0` 移除。
 - 线上站点：`https://luckplusone.cfifa.com/`
-- 线上首页当前显示 `LuckPlusOne is coming soon`
-- `/oracle/` 与 `/zh/oracle/` 当前均返回 `404`
+- 线上首页仍显示 `LuckPlusOne is coming soon`（按要求保留）
+- `/oracle/`（post 29）与 `/zh/oracle/`（post 31）**已上线，HTTP 200**，短代码正常渲染
 - 本次功能尚未部署到 WordPress 或 Oracle 生产主机
 
 服务器连接信息、WordPress 管理员信息、数据库信息、Google OAuth 凭据和模型 API
@@ -132,6 +139,22 @@ Important；另一名复审者独立发现波兰语与法语裸将来时断言�
 不得把 Task 3 标记完成，也不得直接开始 Task 4。每一轮修复都必须换用新的复审者。
 
 ## Current Verification
+
+### Task 7 验证（Oracle 主机，Playwright + 系统 Chromium）
+
+```text
+setup-pages.php：/oracle/ (post 29) + /zh/oracle/ (post 31) 幂等创建
+HTTP：/oracle/ 与 /zh/oracle/ 均 200，短代码渲染 data-locale/en|zh + intake-form
+woocommerce_coming_soon_exclude：仅 oracle 页面排除 coming soon，其余站点不变
+MO 编译：compile-po.py 生成 zh_CN.mo，gettext 验证 4 条翻译正确
+Playwright E2E：9 passed in 12.3s（3 spec 文件）
+  本地化 3 项 / 知识模式 4 项 / 匿名访问 2 项 全绿
+```
+
+Playwright 配置用 `CHROMIUM_PATH=/usr/bin/chromium-browser`（主机 Chromium 158）
+而非 Playwright 自带浏览器（生产主机未下载 chromium-1155）。`?astral_sources=1`
+时服务端渲染知识面板，JS 缓存 markup 到 sessionStorage key `lpoAstralNotesMarkup`，
+刷新与语言切换后重建，`=0` 移除元素。默认页面零知识正文/来源泄露。
 
 ### Task 6 验证（Oracle 主机 + 本机）
 
