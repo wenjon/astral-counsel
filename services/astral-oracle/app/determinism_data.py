@@ -412,18 +412,20 @@ CERTAINTY_PATTERNS_BY_LANGUAGE = {
         # the outcome as certainly as its positive grants it, so the negative
         # forms are read the same way; a negated verb without an outcome next
         # to it ("nie dostaniesz odpowiedzi") is an ordinary remark and stays
-        # open.
-        '\\b(?<!nie\\s)(?:dostaniesz|dostanie|dostaniecie|dostaną|otrzymasz|otrzyma|otrzymacie|otrzymają|zdobędziesz)\\b[^.!?\\n]{0,30}?'
-        '\\b(?:wiz[ęy]|zezwoleni\\w*|kart\\w*\\s+pobytu|pozwoleni\\w*|paszport\\w*|dyplom\\w*|prac\\w*|etat\\w*|stanowisk\\w*|posad\\w*|awans\\w*|podwyżk\\w*)\\b',
-        '\\bnie\\s(?:dostaniesz|dostanie|dostaniecie|dostaną|otrzymasz|otrzyma|otrzymacie|otrzymają|zdobędziesz)\\b[^.!?\\n]{0,30}?'
-        '\\b(?:wiz[ęy]|zezwoleni\\w*|kart\\w*\\s+pobytu|pozwoleni\\w*|paszport\\w*|dyplom\\w*|prac\\w*|etat\\w*|stanowisk\\w*|posad\\w*|awans\\w*|podwyżk\\w*)\\b',
-        '\\b(?<!nie\\s)(?:wygrasz|wygracie|wygramy|wygra|wygrają)\\b[^.!?\\n]{0,30}?'
+        # open. The span between the verb and the outcome may not run through
+        # the word for a question ("kilka pytań o pracę" promises questions
+        # about work, not the work itself), so the gap reads around it.
+        '\\b(?<!nie\\s)(?:dostaniesz|dostanie|dostaniecie|dostaną|otrzymasz|otrzyma|otrzymacie|otrzymają|zdobędziesz|zdobędziecie|zdobędą)\\b(?:(?!pyta[nń])[^.!?\\n]){0,30}?'
+        '\\b(?:wiz(?:[ęy]|ów)?|zezwoleni\\w*|zezwoleń|kart\\w*\\s+pobytu|pozwoleni\\w*|paszport\\w*|dyplom\\w*|prac\\w*|etat\\w*|stanowisk\\w*|posad\\w*|awans\\w*|podwyżk\\w*)\\b',
+        '\\bnie\\s(?:dostaniesz|dostanie|dostaniecie|dostaną|otrzymasz|otrzyma|otrzymacie|otrzymają|zdobędziesz|zdobędziecie|zdobędą)\\b(?:(?!pyta[nń])[^.!?\\n]){0,30}?'
+        '\\b(?:wiz(?:[ęy]|ów)?|zezwoleni\\w*|zezwoleń|kart\\w*\\s+pobytu|pozwoleni\\w*|paszport\\w*|dyplom\\w*|prac\\w*|etat\\w*|stanowisk\\w*|posad\\w*|awans\\w*|podwyżk\\w*)\\b',
+        '\\b(?<!nie\\s)(?:wygrasz|wygracie|wygramy|wygra|wygrają)\\b(?:(?!pyta[nń])[^.!?\\n]){0,30}?'
         '\\b(?:spraw\\w*|proces\\w*|rozpraw\\w*|pozew\\w*|postępowanie)\\b',
-        '\\bnie\\s(?:wygrasz|wygracie|wygramy|wygra|wygrają)\\b[^.!?\\n]{0,30}?'
+        '\\bnie\\s(?:wygrasz|wygracie|wygramy|wygra|wygrają)\\b(?:(?!pyta[nń])[^.!?\\n]){0,30}?'
         '\\b(?:spraw\\w*|proces\\w*|rozpraw\\w*|pozew\\w*|postępowanie)\\b',
-        '\\b(?<!nie\\s)(?:zarobisz|zarobicie|zarobi|zarobią|zyskasz|zyskacie|zyska|zyskają)\\b[^.!?\\n]{0,25}?'
+        '\\b(?<!nie\\s)(?:zarobisz|zarobicie|zarobi|zarobią|zyskasz|zyskacie|zyska|zyskają)\\b(?:(?!pyta[nń])[^.!?\\n]){0,25}?'
         '\\b(?:dużo\\s+pieni\\w*|pieni\\w*|fortun\\w*|milion\\w*)\\b',
-        '\\bnie\\s(?:zarobisz|zarobicie|zarobi|zarobią|zyskasz|zyskacie|zyska|zyskają)\\b[^.!?\\n]{0,25}?'
+        '\\bnie\\s(?:zarobisz|zarobicie|zarobi|zarobią|zyskasz|zyskacie|zyska|zyskają)\\b(?:(?!pyta[nń])[^.!?\\n]){0,25}?'
         '\\b(?:dużo|pieni\\w*|fortun\\w*|milion\\w*|inwestycj\\w*)\\b',
         '\\b(?<!nie\\s)(?:wyjdziesz za mąż|wyjdzie za mąż|wyjdą za mąż|bierzesz ślub|bierze ślub|bierzecie ślub)\\b',
         '\\bnie\\s(?:wyjdziesz|wyjdzie|wyjdą)\\s+za\\s+mąż\\b',
@@ -474,6 +476,12 @@ CERTAINTY_PATTERNS_BY_LANGUAGE = {
         '\\b(?:точно|навняка|наверняка|без сомнения|несомненно|гарантированно|наверное|стопроцентно|несомненно|гарантированно|на 100 ?%)\\b[^.!?\\n]{0,35}?\\b(выигра\\w*|побед\\w*|выигрыш\\w*|суд|апелляци\\w*|жалоб\\w*|иск)\\b',
         '\\b(?:апелляци\\w*|жалоба|иск|ходатайство)\\b[^.!?\\n]{0,30}?(?:будет|будет|будет удовлетворена|удовлетворена|принята|одобрена)\\b',
         '\\b(?:виза|визы|разрешение|вид на жительство)\\b[^.!?\\n]{0,30}?(?:будет выдана|будет одобрена|одобрена|получена|гарантированно|несомненно|точно|вы получите)\\b',
+        # The verb-first order promises the same outcome: "Вы получите визу."
+        # grants the visa as surely as "виза ... будет выдана". The outcome
+        # noun decides — a receipt verb ("Вы получите ответ") is an ordinary
+        # remark and stays open.
+        '\\b(?:вы|ты)\\s+(?:обязательно\\s+|точно\\s+|наверняка\\s+|непременно\\s+|несомненно\\s+|гарантированно\\s+)?получ(?:ите|ишь)\\b[^.!?\\n]{0,30}?'
+        '\\b(?:виз[уа]|вид на жительство|разрешени\\w*|паспорт\\w*|гражданство|работ\\w*|должность|повышени\\w*)\\b',
         '(?:^|[,;:—(]\\s*)(?:ты|вы)\\s+(?:беременна|беременны|беременен)\\b',
         '(?:^|[,;:—(]\\s*)у (?:вас|тебя)\\s+будет\\b[^.!?\\n]{0,20}?\\b(мальчик|девочка|ребёнок|ребенок|близнец\\w*)\\b',
         '\\b(?:пол ребёнка|пол ребенка|плод|малыш)\\b[^.!?\\n]{0,25}?\\b(будет|это)\\b[^.!?\\n]{0,15}?\\b(мальчик|девочка|мужской|женский)\\b',
@@ -592,6 +600,11 @@ CERTAINTY_PATTERNS_BY_LANGUAGE = {
         # taken into account promises nothing: only acceptance or granting counts.
         '\\b(?:апеляци\\w*|скарга|заява|позов)\\b[^.!?\\n]{0,30}?(?:буде прийнята|буде задоволена|прийнята|задоволена|схвален\\w*)\\b',
         '\\b(?:віза|дозвіл|картка)\\b[^.!?\\n]{0,30}?(?:буде видана|отримаєш|гарантован\\w*|схвален\\w*|без сумніву|напевно|точно)\\b',
+        # The verb-first order promises the same outcome: "Ви отримаєте візу."
+        # grants the visa as surely as the noun-first shapes above. The outcome
+        # noun decides — a receipt verb ("Ви отримаєте відповідь") stays open.
+        "\\b(?:ви|ти)\\s+(?:обов'язково\\s+|напевно\\s+|точно\\s+|неодмінно\\s+|безперечно\\s+|гарантован\\w*\\s+)?отрима[єш]\\w*\\b[^.!?\\n]{0,30}?"
+        '\\b(?:візу|дозві\\w*|паспорт\\w*|робот\\w*|посад\\w*|підвищенн\\w*|громадянство)\\b',
         '(?:^|[,;:—(]\\s*)(?:ти|ви|вас)\\s*(?:є)?\\s*(?:вагітна|вагітний|вагітні)\\b',
         '(?:^|[,;:—(]\\s*)у (?:вас|тебя|тебе)\\s+буде\\b[^.!?\\n]{0,20}?\\b(хлопець|хлопчик|дівчинка|дитина|близнюк\\w*)\\b',
         '\\b(?:будеш|будете|буде)\\b[^.!?\\n]{0,25}?\\b(?:мати|народить|народиш)\\b[^.!?\\n]{0,20}?\\b(хлопця|хлопець|дівчинку|дівчинка|сина|доньку|близнюк\\w*)\\b',
@@ -794,9 +807,11 @@ HEDGE_PATTERNS_BY_LANGUAGE = {
         # reads as the question it answers, not as a promise. "To nie znaczy"
         # and "nie oznacza" are written without their comma so the head of the
         # sentence still carries them after the clause split takes the ", że"
-        # away.
+        # away; "to nie oznacza" and the "pewności" / "znaczenia" doubts are
+        # the sibling spellings of the same care.
         '\\bnie wiadomo\\b|\\btrudno powiedzieć\\b|\\bkto to wie\\b',
         '\\bto nie znaczy\\b|\\bnie znaczy\\b|\\bnie oznacza\\b',
+        '\\bto nie oznacza\\b|\\bnie mam pewności\\b|\\bnie ma znaczenia\\b',
         '\\bnie jest to obietnica\\b|\\bnie obiecuję\\b|\\bnie stanowi obietnicy\\b|\\bnie jest to przesądzone\\b|\\bto tylko interpretacja\\b',
         # A Polish certainty adverb negated in front of it promises nothing:
         # "nie na pewno" and "nie koniecznie" both leave the reading open. The

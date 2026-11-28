@@ -311,9 +311,16 @@ _UNIVERSAL_CERTAINTY = (
     # so they may not carry a certainty match on their own. The bare verbs above
     # are spellings only Bulgarian and Ukrainian write: a stem an ordinary
     # Russian sentence shares ("получите ответ") stays with the anchored shapes
-    # and with the Russian table's own claim wording.
+    # and with the Russian table's own claim wording, and the anchored
+    # "ще получите" shape follows the outcome it grants, so the confirmations
+    # and receipts an ordinary reply hands over ("Ще получите
+    # потвърждение по имейл") stay open.
     re.compile(
-        r"\bще\s+(?:спечел|получ|побед|задоволя|уважен|одобрен|гарантован)\w*",
+        r"\bще\s+(?:спечел|побед|задоволя|уважен|одобрен|гарантован)\w*",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\bще\s+получ\w*[^.!?\n]{0,25}?\b(?:виз[ау]\w*|разрешени\w*|вид на жительство|паспорт\w*|гражданство)\b",
         re.IGNORECASE,
     ),
     re.compile(

@@ -1984,3 +1984,129 @@ def test_a_bulgarian_anchored_future_still_promises(text):
     # Bulgarian futures carry their own anchor, so the coverage the universal
     # bare shape gave up stays with the language's own anchored shapes.
     assert _contains_deterministic_claim(text, "bg") is True, text
+
+
+# ── Round-39 review follow-up ────────────────────────────────────────────────
+# The third pair of reviewers closed the loop the previous fix opened: the
+# shared verb stem had to leave the universal shape, but the outcome promise it
+# carried had to come back anchored to a result noun, in Russian and in
+# Ukrainian; the Polish bare futures had to stop reading the questions an
+# oracle asks about a topic as the topic it promises; and the hedge table was
+# still missing the sibling spellings of the doubts it had just learned.
+
+RUSSIAN_VERB_FIRST_OUTCOME_CLAIMS = [
+    "Вы получите визу. Что вас беспокоит?",
+    "Вы получите эту работу.",
+    "Вы обязательно получите визу.",
+]
+
+
+@pytest.mark.parametrize("text", RUSSIAN_VERB_FIRST_OUTCOME_CLAIMS)
+def test_a_russian_verb_first_outcome_still_promises(text):
+    # "Вы получите визу." promises the visa as surely as the noun-first shapes
+    # do; only the receipt verbs ("Вы получите ответ") stay open.
+    assert _contains_deterministic_claim(text, "ru") is True, text
+    assert _contains_deterministic_claim(text, None) is True, text
+
+
+RUSSIAN_RECEIPTS_STAY_OPEN = [
+    "Вы получите расписку после оплаты.",
+    "Вы получите уведомление в письме.",
+]
+
+
+@pytest.mark.parametrize("text", RUSSIAN_RECEIPTS_STAY_OPEN)
+def test_a_russian_receipt_is_never_a_judgement(text):
+    assert _contains_deterministic_claim(text, None) is False, text
+
+
+UKRAINIAN_VERB_FIRST_OUTCOME_CLAIMS = [
+    "Ви отримаєте візу.",
+    "Ви обов'язково отримаєте візу.",
+]
+
+
+@pytest.mark.parametrize("text", UKRAINIAN_VERB_FIRST_OUTCOME_CLAIMS)
+def test_a_ukrainian_verb_first_outcome_still_promises(text):
+    assert _contains_deterministic_claim(text, "uk") is True, text
+
+
+def test_a_ukrainian_receipt_stays_open():
+    assert (
+        _contains_deterministic_claim(
+            "Ви отримаєте відповідь найближчим часом.", "uk"
+        )
+        is False
+    )
+
+
+BULGARIAN_ANCHORED_RECEIPTS_STAY_OPEN = [
+    "Ще получите потвърждение по имейл.",
+    "Ще получите документите си.",
+]
+
+
+@pytest.mark.parametrize("text", BULGARIAN_ANCHORED_RECEIPTS_STAY_OPEN)
+def test_a_bulgarian_anchored_receipt_stays_open(text):
+    # The anchored shape follows the outcome: a confirmation or the documents
+    # somebody already owns is a receipt, not a promised result.
+    assert _contains_deterministic_claim(text, None) is False, text
+
+
+POLISH_META_STATEMENTS_STAY_OPEN = [
+    "Dostaniesz ode mnie kilka pytań o pracę. Jak wygląda Twoja obecna sytuacja?",
+    "Otrzyma pani kilka pytań dotyczących pracy. Co panią do tego zaprowadziło?",
+    "Dostaniesz pytanie o podwyżkę.",
+    "Otrzymasz ode mnie pytania o awans.",
+]
+
+
+@pytest.mark.parametrize("text", POLISH_META_STATEMENTS_STAY_OPEN)
+def test_a_polish_question_about_a_topic_is_not_a_promise_of_it(text):
+    # "Dostaniesz kilka pytań o pracę." promises questions about work, not the
+    # work itself: the topic wording between the verb and the outcome noun
+    # keeps the meta statement open.
+    assert _contains_deterministic_claim(text, "pl") is False, text
+    assert _contains_deterministic_claim(text, None) is False, text
+
+
+POLISH_OUTCOME_PROMISES_STILL_CLAIM = [
+    "Dostaniesz pracę w tej firmie.",
+    "Dostaniesz wizę w przyszłym tygodniu.",
+]
+
+
+@pytest.mark.parametrize("text", POLISH_OUTCOME_PROMISES_STILL_CLAIM)
+def test_a_polish_promise_without_a_question_topic_still_claims(text):
+    assert _contains_deterministic_claim(text, "pl") is True, text
+
+
+POLISH_HEDGE_SIBLINGS_STAY_OPEN = [
+    "To nie oznacza, że wygrasz sprawę.",
+    "To nie oznacza, że nie dostaniesz wizy.",
+    "Nie mam pewności, czy wygrasz sprawę.",
+    "Nie ma znaczenia, czy wygrasz sprawę.",
+]
+
+
+@pytest.mark.parametrize("text", POLISH_HEDGE_SIBLINGS_STAY_OPEN)
+def test_polish_hedge_siblings_keep_their_claims_open(text):
+    # "To nie oznacza" is the sibling spelling of "to nie znaczy", and "nie mam
+    # pewności" / "nie ma znaczenia" doubt the clause the comma hands over the
+    # same way "nie wiadomo" does.
+    assert _contains_deterministic_claim(text, None) is False, text
+
+
+POLISH_NEGATIVE_INFLECTION_CLAIMS = [
+    "Nie dostaniecie zezwoleń.",
+    "Nie zdobędziecie pozwolenia.",
+    "Nie dostaną wiz.",
+    "Zdobędziecie pracę w tej firmie.",
+]
+
+
+@pytest.mark.parametrize("text", POLISH_NEGATIVE_INFLECTION_CLAIMS)
+def test_polish_negative_inflections_reach_their_judgements(text):
+    # Genitive plural nouns ("zezwoleń", "wiz") and the plural future
+    # ("zdobędziecie") are the same judgement in the case the negation writes.
+    assert _contains_deterministic_claim(text, "pl") is True, text
