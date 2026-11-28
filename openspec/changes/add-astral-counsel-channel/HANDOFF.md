@@ -16,7 +16,11 @@
 - 规划状态：proposal、四个 capability specs、design、tasks 均已存在
 - Task 1：完成
 - Task 2：完成
-- Task 3：四个子任务已实现，尚未通过第 38 轮复审关卡
+- Task 3：**完成**。OpenSpec 11/39、3.1-3.4 保持 `[x]`，state `ready`。
+  第 44 轮两名全新独立只读复审者均返回 `CLEAN`（Gate 1 通过）；
+  `openspec validate add-astral-counsel-channel --strict`（2.2.0）返回
+  `Change 'add-astral-counsel-channel' is valid`（Gate 2 通过）。
+  下一个工作单位是 Task 4.1。
 - 线上站点：`https://luckplusone.cfifa.com/`
 - 线上首页当前显示 `LuckPlusOne is coming soon`
 - `/oracle/` 与 `/zh/oracle/` 当前均返回 `404`
