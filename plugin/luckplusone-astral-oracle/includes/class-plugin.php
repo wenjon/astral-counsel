@@ -6,6 +6,7 @@ require_once __DIR__ . '/class-session-repository.php';
 require_once __DIR__ . '/class-rest-controller.php';
 require_once __DIR__ . '/class-google-auth.php';
 require_once __DIR__ . '/class-admin-entry.php';
+require_once __DIR__ . '/class-commerce-gate.php';
 require_once __DIR__ . '/class-knowledge-notes.php';
 require_once __DIR__ . '/class-knowledge-panel.php';
 require_once __DIR__ . '/class-localization.php';
@@ -132,6 +133,11 @@ final class LPO_Astral_Plugin {
                 'redirect_uri' => home_url('/wp-json/luckplusone/auth/v1/google/callback'),
             ]);
             $auth->remove_password_forms();
+
+            // Only with a complete OAuth client does the shop switch to
+            // Google-only checkout and comments; the gate is inert otherwise.
+            $gate = new LPO_Commerce_Gate($client_id, $client_secret);
+            $gate->register();
         }
 
         $admin_token = $this->config('admin_entry_token');

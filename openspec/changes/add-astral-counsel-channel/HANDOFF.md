@@ -11,7 +11,7 @@
 - 仓库：`D:\agentos\命理大师`
 - 分支：`main`（本地与 `origin/main` 一致）
 - 当前 HEAD：见 `git log -1`；本文件随每一轮修复同步更新
-- OpenSpec 进度：`32/39`，剩余 `7` 项
+- OpenSpec 进度：`35/39`，剩余 `4` 项
 - 工作树：文档更新前为 clean
 - 规划状态：proposal、四个 capability specs、design、tasks 均已存在
 - Task 1：完成
@@ -53,6 +53,13 @@
   错误重试、双栏网格结构（`.lpo-grid`/`.lpo-conversation`）。`oracle.css` 补焦点可见、
   reduced-motion、320px 断点。全量 E2E **14 项全绿**（含 oracle-ui 5 项：完整/快速录入、
   城市候选、聊天六区块报告、刷新恢复）。下一个工作单位是 Task 9。
+- Task 9.1–9.3：**完成**。`LPO_Commerce_Gate` 配置驱动：仅当 Google client id+secret
+  齐全时替换结账/评论登录为 Google 提示并关闭游客结账；`test-commerce-gate.php`
+  14 项全绿。`configure-commerce.sh`（含 dry-run + 凭据校验）在当前凭据为空时安全
+  SKIP，不碰生产配置（已验证 `woocommerce_enable_guest_checkout` 仍为 yes）。
+  提供 `configure-commerce-rollback.sh`。日志脱敏检查 matches=0。全量 E2E **16 项全绿**。
+  注：真实 Google-only 结账/留言流程需用户配置 OAuth 凭据后运行 configure-commerce.sh。
+  下一个工作单位是 Task 10。
 - 线上站点：`https://luckplusone.cfifa.com/`
 - 线上首页仍显示 `LuckPlusOne is coming soon`（按要求保留）
 - `/oracle/`（post 29）与 `/zh/oracle/`（post 31）**已上线，HTTP 200**，短代码正常渲染
@@ -145,6 +152,20 @@ Important；另一名复审者独立发现波兰语与法语裸将来时断言�
 不得把 Task 3 标记完成，也不得直接开始 Task 4。每一轮修复都必须换用新的复审者。
 
 ## Current Verification
+
+### Task 9 验证（Oracle 主机）
+
+```text
+test-commerce-gate.php：14 项全绿（配置门/强制选项/Google 提示/钩子注册）
+configure-commerce.sh：凭据为空 -> SKIP（生产 woocommerce_enable_guest_checkout 仍 yes）
+日志脱敏：client_secret / Bearer token / 邮箱 匹配 0
+Playwright E2E：16 passed in 23.0s（含 auth-and-commerce 2 项安全默认）
+```
+
+Google-only 强制切换是配置驱动的：`LPO_Commerce_Gate::is_configured(id, secret)` 只在
+两者都非空时返回 true；半配置状态保持游客结账，避免没有可用登录方式时锁死客户。
+`configure-commerce.sh` 同样双重校验（WP option + PHP 常量）后才 apply 选项，并提供
+`configure-commerce-rollback.sh`。管理员应急入口由 `LPO_Admin_Entry` 独立处理，不受影响。
 
 ### Task 8 验证（Oracle 主机，Playwright + 系统 Chromium）
 
