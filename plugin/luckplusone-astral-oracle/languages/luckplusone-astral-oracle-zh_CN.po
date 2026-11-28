@@ -1,0 +1,67 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: LuckPlusOne Astral Oracle 0.1.0\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: zh_CN\n"
+
+msgid "Astral Counsel"
+msgstr "星象顾问"
+
+msgid "Begin reading"
+msgstr "开始解读"
+
+msgid "Birth date"
+msgstr "出生日期"
+
+msgid "Birth time"
+msgstr "出生时间"
+
+msgid "Birth city"
+msgstr "出生城市"
+
+msgid "Calculate chart"
+msgstr "计算星盘"
+
+msgid "Continue with Google"
+msgstr "使用 Google 继续"
+
+msgid "Reveal My Reading"
+msgstr "查看我的解读"
+
+msgid "Full chart"
+msgstr "完整星盘"
+
+msgid "Quick reading"
+msgstr "快速占卜"
+
+msgid "Your message"
+msgstr "你的消息"
+
+msgid "Send"
+msgstr "发送"
+
+msgid "Sky Signature"
+msgstr "天空印记"
+
+msgid "Current Pattern"
+msgstr "当前模式"
+
+msgid "Lessons & Friction"
+msgstr "课题与阻力"
+
+msgid "Favorable Timing"
+msgstr "有利时机"
+
+msgid "Lucky Practices"
+msgstr "幸运练习"
+
+msgid "A Grounded Next Step"
+msgstr "务实的一步"
+
+msgid "Retry"
+msgstr "重试"
+
+msgid "This session has expired."
+msgstr "本次会话已过期。"

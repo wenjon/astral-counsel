@@ -1,0 +1,67 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: LuckPlusOne Astral Oracle 0.1.0\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: en\n"
+
+msgid "Astral Counsel"
+msgstr ""
+
+msgid "Begin reading"
+msgstr ""
+
+msgid "Birth date"
+msgstr ""
+
+msgid "Birth time"
+msgstr ""
+
+msgid "Birth city"
+msgstr ""
+
+msgid "Calculate chart"
+msgstr ""
+
+msgid "Continue with Google"
+msgstr ""
+
+msgid "Reveal My Reading"
+msgstr ""
+
+msgid "Full chart"
+msgstr ""
+
+msgid "Quick reading"
+msgstr ""
+
+msgid "Your message"
+msgstr ""
+
+msgid "Send"
+msgstr ""
+
+msgid "Sky Signature"
+msgstr ""
+
+msgid "Current Pattern"
+msgstr ""
+
+msgid "Lessons & Friction"
+msgstr ""
+
+msgid "Favorable Timing"
+msgstr ""
+
+msgid "Lucky Practices"
+msgstr ""
+
+msgid "A Grounded Next Step"
+msgstr ""
+
+msgid "Retry"
+msgstr ""
+
+msgid "This session has expired."
+msgstr ""

@@ -8,6 +8,7 @@ require_once __DIR__ . '/class-google-auth.php';
 require_once __DIR__ . '/class-admin-entry.php';
 require_once __DIR__ . '/class-knowledge-notes.php';
 require_once __DIR__ . '/class-knowledge-panel.php';
+require_once __DIR__ . '/class-localization.php';
 
 final class LPO_Astral_Plugin {
 
@@ -62,6 +63,46 @@ final class LPO_Astral_Plugin {
         // addressable by the panel. Bodies never appear in public responses.
         add_action('init', [LPO_Knowledge_Notes::class, 'register_post_type']);
         add_action('wp_enqueue_scripts', [$this, 'enqueue_knowledge_script']);
+
+        LPO_Localization::register();
+        add_action('wp_enqueue_scripts', [$this, 'enqueue_oracle_assets']);
+
+        // The site-wide WooCommerce coming-soon mode must not blank the oracle
+        // pages. Exclude only those pages; the rest of the store stays as-is.
+        add_filter('woocommerce_coming_soon_exclude', [$this, 'exclude_oracle_from_coming_soon']);
+    }
+
+    /** Let the oracle pages render even while the store is in coming-soon mode. */
+    public function exclude_oracle_from_coming_soon(bool $excluded): bool {
+        if ($excluded) {
+            return true;
+        }
+        $post_id = get_queried_object_id();
+        if ($post_id && get_post_meta($post_id, 'lpo_locale', true) !== '') {
+            return true;
+        }
+        return false;
+    }
+
+    /** Load the oracle front-end assets (enqueued when the shortcode is used). */
+    public function enqueue_oracle_assets(): void {
+        if (!is_singular() || !has_shortcode(get_post_field('post_content', get_queried_object_id()), 'lpo_astral_oracle')) {
+            return;
+        }
+        wp_enqueue_style(
+            'lpo-oracle',
+            plugins_url('assets/css/oracle.css', LPO_PLUGIN_FILE),
+            [],
+            '0.1.0'
+        );
+        wp_enqueue_script(
+            'lpo-oracle',
+            plugins_url('assets/js/oracle.js', LPO_PLUGIN_FILE),
+            [],
+            '0.1.0',
+            true
+        );
+        wp_set_script_translations('lpo-oracle', 'luckplusone-astral-oracle', dirname(LPO_PLUGIN_FILE) . '/languages');
     }
 
     /** Load the browser-side session state helper on the front end. */
