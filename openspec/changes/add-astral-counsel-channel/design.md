@@ -254,8 +254,8 @@ PHP 或 Nginx 无法保持流，前端使用完整响应并逐字显示，不改
   复审者的 `CLEAN` 关闭；`openspec validate add-astral-counsel-channel --strict` 通过。
 - Python 服务、WordPress 插件（会话表、REST 代理、Google 登录、管理员入口、私有
   知识内容、本地化、前端与商业权限）均已实现并部署到 Oracle 主机。
-- 最近验证：`pytest services/astral-oracle/tests` 2194 passed、PHP 12 个测试文件全绿、
-  Playwright 16 passed。
+- 最近验证：`pytest services/astral-oracle/tests` 2194 passed、PHP 12 个测试文件全绿
+  （RS256 改造后本机离线桩 44+24 项全绿，主机复跑待授权）、Playwright 16 passed。
 - 线上站点仍显示 `LuckPlusOne is coming soon`（按要求保留），占卜页
   `/astralcounsel/` 与 `/zh/astralcounsel/` 为 `200`（2026-11-29 由 `/oracle/` 改名）。
 - 真实 Google 登录仍待用户配置 OAuth 凭据；`verify_id_token()` 已完成 Google JWKS 的

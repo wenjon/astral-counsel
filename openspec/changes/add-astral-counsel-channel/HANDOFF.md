@@ -171,6 +171,10 @@ pytest services/astral-oracle/tests -q                   -> 2194 passed, 1 warni
 Host：PHP 12 个测试文件全绿、Playwright E2E 16/16、FastAPI health ok（见下各段）
 ```
 
+上表的主机 PHP 结果来自 RS256 改造之前。改造后（2026-11-29）本机离线桩
+`test-google-auth.php` 44 项、`test-auth-controller.php` 24 项全绿；**主机复跑尚未执行**，
+因为测试会创建并删除一个临时用户，属于要授权的写操作。
+
 ### Task 10 验证（Oracle 主机，真实部署）
 
 ```text
@@ -257,7 +261,8 @@ Tavily 来源通过主机 `~/.hermes/skills/tavily-search/tavily.py search` 获�
 ### Task 5 验证（Oracle 主机，wp eval-file）
 
 ```text
-test-google-auth.php：24 项全绿（state/PKCE/ID token/用户映射/me 不泄露）
+test-google-auth.php：改动前 24 项全绿（state/PKCE/ID token/用户映射/me 不泄露）；
+  2026-11-29 换成 RS256/JWKS 后为 44 项，本机离线桩全绿，主机复跑待授权
 test-admin-entry.php：12 项全绿（隐藏路径/robots 无 token/限频/nonce）
 test-session-association.php：7 项全绿（关联/坏 token/表单隐藏）
 全量 5 个 PHP 测试：全部 OK；astral_sessions row_count=0；测试用户已删除
