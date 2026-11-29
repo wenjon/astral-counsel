@@ -9,3 +9,11 @@ __pycache__/
 test-results/
 playwright-report/
 secrets/
+
+# Local connection credentials for the Oracle host (never commit).
+tools.md
+
+# Local scratch, backups and leftover virtualenvs.
+.tmp/
+.local-backup-*/
+.venv-astral/
