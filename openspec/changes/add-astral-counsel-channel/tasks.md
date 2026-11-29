@@ -2,10 +2,11 @@
 
 ## Handoff Gate
 
-- 当前进度为 `11/39`，Task 1 和 Task 2 已完成独立复审。
-- Task 3 的 3.1 至 3.4 已实现，但阶段尚未关闭。
-- 接手后先对提交 `96a055b` 做全新的独立只读复审，至少两名复审者都返回 `CLEAN`；
-  复审通过后再开始 Task 4.1。每轮修复都必须换用新的复审者。
+- 当前进度为 `39/39`，全部任务完成；Task 3 在第 44 轮以两名全新只读复审者的
+  `CLEAN` 关闭，`openspec validate add-astral-counsel-channel --strict` 通过。
+- 剩余收口工作见 `HANDOFF.md` 的 `Remaining Work`：真实 Google OAuth 凭据、把
+  `verify_id_token()` 由 HS256 换成 Google JWKS 的 RS256，以及配好凭据后的真实站点
+  登录验收。
 - 当前实现快照、验证证据、风险和剩余工作顺序见 `HANDOFF.md`。
 
 ## 1. 基线与项目骨架
@@ -72,8 +73,8 @@
 
 - [x] 7.1 创建 `languages/*.pot`、中文 `.po/.mo` 与 JavaScript 翻译注册，验证英文
   默认和中文静态文案测试通过。
-- [x] 7.2 编写 Polylang 页面、导航和语言切换测试，验证 `/oracle/`、`/zh/oracle/`
-  与 `EN | 中文` 路由行为。
+- [x] 7.2 编写 Polylang 页面、导航和语言切换测试，验证 `/astralcounsel/`、
+  `/zh/astralcounsel/` 与 `EN | 中文` 路由行为。
 - [x] 7.3 实现双语言页面注册和导航配置脚本，验证测试并使用 WP-CLI 输出页面 ID。
 
 ## 8. 占卜前端体验

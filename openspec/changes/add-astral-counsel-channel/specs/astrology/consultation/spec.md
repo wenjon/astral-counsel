@@ -14,7 +14,7 @@
 
 #### Scenario: 匿名用户完成一次咨询
 
-- **WHEN** 未登录用户打开 `/oracle/` 或 `/zh/oracle/`
+- **WHEN** 未登录用户打开 `/astralcounsel/` 或 `/zh/astralcounsel/`
 - **THEN** 用户可以填写出生信息、开始会话、发送消息并获得完整最终报告
 - **AND** 系统不要求注册、登录或提供邮箱
 

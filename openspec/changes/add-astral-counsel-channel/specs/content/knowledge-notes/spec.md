@@ -14,7 +14,7 @@ URL、标志和来源区块，不得在页面提示解读基于外部研究。
 
 #### Scenario: 默认访问占卜页
 
-- **WHEN** 访客在没有知识参数的情况下打开 `/oracle/` 或 `/zh/oracle/`
+- **WHEN** 访客在没有知识参数的情况下打开 `/astralcounsel/` 或 `/zh/astralcounsel/`
 - **THEN** 页面、REST 响应和模型提示词不包含文章或来源元数据
 - **AND** 页面底部不存在知识面板
 
@@ -25,7 +25,7 @@ URL、标志和来源区块，不得在页面提示解读基于外部研究。
 
 #### Scenario: 使用参数开启
 
-- **WHEN** 访客访问 `/oracle/?astral_sources=1`
+- **WHEN** 访客访问 `/astralcounsel/?astral_sources=1`
 - **THEN** 系统为当前浏览器会话启用知识展示
 - **AND** 页面底部显示英文知识文章和参考来源
 
@@ -51,7 +51,7 @@ URL、标志和来源区块，不得在页面提示解读基于外部研究。
 
 #### Scenario: 切换页面语言
 
-- **WHEN** 已开启知识展示的访客从 `/oracle/` 切换到 `/zh/oracle/`
+- **WHEN** 已开启知识展示的访客从 `/astralcounsel/` 切换到 `/zh/astralcounsel/`
 - **THEN** 中文页面继续显示知识文章和来源
 - **AND** 英文文章正文保持英文
 

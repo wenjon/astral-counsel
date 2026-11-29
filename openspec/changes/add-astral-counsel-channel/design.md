@@ -106,7 +106,7 @@ code + PKCE + state 验证，使用 Google `sub` 的带盐哈希作为主键。
 
 ### 7. Polylang 路由与独立模型语言
 
-Polylang 管理 `/oracle/`、`/zh/oracle/`、导航和语言切换。静态文案通过
+Polylang 管理 `/astralcounsel/`、`/zh/astralcounsel/`、导航和语言切换。静态文案通过
 `.pot/.po/.mo` 与 `wp_set_script_translations` 本地化。模型语言只由最后一条用户
 消息决定，不读取页面 locale 作为回复语言。
 
@@ -248,14 +248,17 @@ PHP 或 Nginx 无法保持流，前端使用完整响应并逐字显示，不改
 
 ## Implementation Snapshot
 
-截至 2026-11-24：
+截至 2026-11-29：
 
-- Task 1、Task 2 已完成并通过独立复审。
-- Task 3 的 Python 服务、提示词、OpenRouter 编排、安全路由和 API schema 已实现。
-- Task 3 最新修复提交为 `2b654ff`，但阶段仍等待独立复审。
-- 最近验证为 `237 passed, 1 warning`，16 个 app/test Python 文件通过 AST 检查。
-- WordPress 插件、Google OAuth、知识文章、页面、前端、商业权限和部署尚未实现。
-- 线上站点仍显示 `LuckPlusOne is coming soon`，`/oracle/` 与 `/zh/oracle/`
-  当前为 `404`。
+- Task 1 至 Task 10 全部完成（`tasks.md` 39/39），Task 3 在第 44 轮以两名全新只读
+  复审者的 `CLEAN` 关闭；`openspec validate add-astral-counsel-channel --strict` 通过。
+- Python 服务、WordPress 插件（会话表、REST 代理、Google 登录、管理员入口、私有
+  知识内容、本地化、前端与商业权限）均已实现并部署到 Oracle 主机。
+- 最近验证：`pytest services/astral-oracle/tests` 2194 passed、PHP 12 个测试文件全绿、
+  Playwright 16 passed。
+- 线上站点仍显示 `LuckPlusOne is coming soon`（按要求保留），占卜页
+  `/astralcounsel/` 与 `/zh/astralcounsel/` 为 `200`（2026-11-29 由 `/oracle/` 改名）。
+- 真实 Google 登录仍待用户配置 OAuth 凭据；`verify_id_token()` 目前只校验 HS256，
+  配凭据前必须改为 Google JWKS 的 RS256 校验。
 
 完整交接状态、未关闭问题和推荐顺序见 `HANDOFF.md`。

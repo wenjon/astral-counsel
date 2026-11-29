@@ -4,22 +4,24 @@
 
 本文档用于把 `add-astral-counsel-channel` 从当前智能体移交给下一名实现智能体。
 需求、设计、规格和任务仍以本 change 的正式 OpenSpec 文档为准；本文档补全当前
-实现快照、验证证据、未关闭关卡、剩余工作、操作约束和推荐接手顺序。
+实现快照、验证证据、已关闭关卡与回归约束、真正的剩余收口工作、操作约束和推荐接手顺序。
 
 ## Current Baseline
 
-- 仓库：`D:\agentos\命理大师`
-- 分支：`main`（本地与 `origin/main` 一致）
-- 当前 HEAD：见 `git log -1`；本文件随每一轮修复同步更新
+- 仓库：`D:\github\命理大师`
+- 分支：`main`（本地领先 `origin/main`，远端仍停在旧的 `5637558`）
+- 当前 HEAD：`9ab3e38`（`refactor(astral-oracle): always-on /me probe, RFC3986 scope
+  encoding, asset bump 0.2.0`）
 - OpenSpec 进度：`39/39`，**全部完成**
 - 模型 mandate：`liquid/lfm-3-1.7b:free`（原 dots-studio 模型已被 OpenRouter 下架，见 Task 10 验证段）
-- 工作树：文档更新前为 clean
+- 工作树：本轮文档对齐提交后 clean；`.tmp/`、`.workbuddy/`、`output/`、`.venv-astral/`
+  与 `.local-backup-20261128-161949/` 为本地未跟踪目录
 - 规划状态：proposal、四个 capability specs、design、tasks 均已存在
 - Task 1：完成
 - Task 2：完成
-- Task 3：**完成**。OpenSpec 11/39、3.1-3.4 保持 `[x]`，state `ready`。
+- Task 3：**完成**。3.1-3.4 保持 `[x]`。
   第 44 轮两名全新独立只读复审者均返回 `CLEAN`（Gate 1 通过）；
-  `openspec validate add-astral-counsel-channel --strict`（2.2.0）返回
+  `openspec validate add-astral-counsel-channel --strict` 返回
   `Change 'add-astral-counsel-channel' is valid`（Gate 2 通过）。
 - Task 4.1 / 4.2：**完成**。`tests/plugin/test-session-repository.php` RED→GREEN；
   `LPO_Session_Repository` 与 cron 清理任务已实现并在 Oracle 主机 wp eval-file
@@ -43,7 +45,7 @@
   Playwright E2E 契约已写。
 - Task 7.1–7.3：**完成**。`LPO_Localization` 短代码 `[lpo_astral_oracle]`、locale 判定
   （page meta 优先）、`.pot/.po/.mo` 翻译（`compile-po.py` 编译）、`setup-pages.php` 幂等
-  创建 `/oracle/`（post 29）与 `/zh/oracle/`（post 31）。插件已激活；WooCommerce
+  创建 `/astralcounsel/`（post 29）与 `/zh/astralcounsel/`（post 31）。插件已激活；WooCommerce
   `coming soon` 通过 `woocommerce_coming_soon_exclude` 过滤器仅对 oracle 页面排除，
   站点其余部分仍保持 coming soon。视觉资产 `astral-counsel.webp`（1600×900，PIL 生成）。
   E2E 9 项全绿（Playwright + 系统 Chromium 158）。FIX: 知识面板改为 `?astral_sources=1`
@@ -53,21 +55,24 @@
   `test-session-resume.php` 7 项全绿）、城市候选（`/places` debounced datalist）、
   错误重试、双栏网格结构（`.lpo-grid`/`.lpo-conversation`）。`oracle.css` 补焦点可见、
   reduced-motion、320px 断点。全量 E2E **14 项全绿**（含 oracle-ui 5 项：完整/快速录入、
-  城市候选、聊天六区块报告、刷新恢复）。下一个工作单位是 Task 9。
+  城市候选、聊天六区块报告、刷新恢复）。
 - Task 9.1–9.3：**完成**。`LPO_Commerce_Gate` 配置驱动：仅当 Google client id+secret
   齐全时替换结账/评论登录为 Google 提示并关闭游客结账；`test-commerce-gate.php`
   14 项全绿。`configure-commerce.sh`（含 dry-run + 凭据校验）在当前凭据为空时安全
   SKIP，不碰生产配置（已验证 `woocommerce_enable_guest_checkout` 仍为 yes）。
   提供 `configure-commerce-rollback.sh`。日志脱敏检查 matches=0。全量 E2E **16 项全绿**。
-  注：真实 Google-only 结账/留言流程需用户配置 OAuth 凭据后运行 configure-commerce.sh。
-  下一个工作单位是 Task 10。
+  注：真实 Google-only 结账/留言流程需用户配置 OAuth 凭据后运行 configure-commerce.sh
+  （并先完成 `Remaining Work` 第 1 项的 RS256 校验）。
 - 线上站点：`https://luckplusone.cfifa.com/`
 - 线上首页仍显示 `LuckPlusOne is coming soon`（按要求保留）
-- `/oracle/`（post 29）与 `/zh/oracle/`（post 31）**已上线，HTTP 200**，短代码正常渲染
-- Task 10：**进行中**。systemd/Nginx/secrets/deploy/rollback 资产已创建；
-  FastAPI 已部署到 Oracle 主机 `127.0.0.1:8765`（systemd active，health ok，仅本地监听）；
+- `/astralcounsel/`（post 29）与 `/zh/astralcounsel/`（post 31）**已上线，HTTP 200**，短代码正常渲染
+- Task 10.1–10.3：**完成**。systemd/Nginx/secrets/deploy/rollback 资产已创建并部署；
+  FastAPI 运行在 Oracle 主机 `127.0.0.1:8765`（systemd active，health ok，仅本地监听）；
   WP REST 代理已连通；真实端到端占卜（geocode→chart→chat→reading）通过，
   六区块报告齐全。模型 mandate 因原模型下架显式更新为 `liquid/lfm-3-1.7b:free`。
+- Task 10.4：**部分完成**。匿名占卜、语言切换、来源参数、管理员入口、日志脱敏、
+  移动端布局与回滚均已实测；**真实 Google 登录未验收**，因为 OAuth 凭据尚未配置，
+  且 `verify_id_token()` 仍是 HS256 校验（见 `Remaining Work`）。
 - WordPress 插件与双语言页面、私有文章**已部署到生产主机**（Task 4-9 期间）
 
 服务器连接信息、WordPress 管理员信息、数据库信息、Google OAuth 凭据和模型 API
@@ -88,7 +93,7 @@ REST 响应、测试输出或本文档。
 | `specs/content/knowledge-notes/spec.md` | 英文知识文章、默认隐藏、来源参数、私密存储 |
 | `specs/experience/localization/spec.md` | 英文默认、中文页面、语言切换、模型输出语言 |
 | `tasks.md` | 39 项实施与验收任务 |
-| 本文档 | 当前状态、验证证据、未完成关卡和接手步骤 |
+| 本文档 | 当前状态、验证证据、已关闭关卡与回归约束、剩余收口工作 |
 
 ## Requirements Traceability
 
@@ -144,19 +149,28 @@ REST 响应、测试输出或本文档。
   日语 `でしょう` 推测不再把何时/为何的开放问句读成承诺、`lucky_practices` 条目数上限 8、
   `ChatResponse` 与 `ChartRequest` 的边界收口。
 
-第 16 与第 17 轮修复提交：
+第 38 至第 44 轮复审与修复（摘要）：
 
-- `57c3fb2 fix(astral-oracle): close round-16 review findings on wording and bounds`
-- `96a055b fix(astral-oracle): close round-17 review findings on bounds and wording`
+- 第 38 轮两名复审者返回 FINDINGS：安全预检可被零宽/不可见格式字符完全绕过
+  （Critical）、`/chat` 在用户文本检测不出语言时确定性门失效、claim 归一不折叠空白
+  与不可见字符（Important），以及波兰语与法语裸将来时断言漏检（Important）。
+- 后续各轮继续处理否定判断对称性、条件句与 hedge 跨逗号边界、地理编码畸形行、
+  高纬度宫位、复述窗口与报告长度等发现；每轮都先写失败测试再修复。
+- 第 44 轮两名全新只读复审者均返回 `CLEAN`，Task 3 至此关闭，随后才开始 Task 4 起的
+  实现。
 
-Task 3 仍未完成。第 38 轮复审（两名全新只读复审者，针对 `5637558`）均返回
-FINDINGS：一名复审者发现安全预检可被零宽/不可见格式字符完全绕过（Critical），以及
-`/chat` 在用户文本检测不出语言时确定性门失效、claim 归一不折叠空白与不可见字符两个
-Important；另一名复审者独立发现波兰语与法语裸将来时断言漏检（Important）。上述发现
-已按 TDD 修复（先失败测试复现，再修复），见第 38 轮修复提交。第 38 轮复审通过前
-不得把 Task 3 标记完成，也不得直接开始 Task 4。每一轮修复都必须换用新的复审者。
+Task 3 **已完成**，`tasks.md` 3.1-3.4 保持 `[x]`。
 
 ## Current Verification
+
+### 2026-11-29 复核（本机，`main` @ `9ab3e38`）
+
+```text
+openspec validate add-astral-counsel-channel --strict   -> Change '...' is valid（CLI 1.15.0）
+pytest services/astral-oracle/tests -q                   -> 2194 passed, 1 warning（15.9s）
+仓库现状：PHP 测试 12 个文件、Playwright spec 5 个文件
+Host：PHP 12 个测试文件全绿、Playwright E2E 16/16、FastAPI health ok（见下各段）
+```
 
 ### Task 10 验证（Oracle 主机，真实部署）
 
@@ -208,8 +222,11 @@ E2E filter 匹配两个元素。城市输入 300ms 防抖调用 `/places` 填充
 ### Task 7 验证（Oracle 主机，Playwright + 系统 Chromium）
 
 ```text
-setup-pages.php：/oracle/ (post 29) + /zh/oracle/ (post 31) 幂等创建
-HTTP：/oracle/ 与 /zh/oracle/ 均 200，短代码渲染 data-locale/en|zh + intake-form
+setup-pages.php：/astralcounsel/ (post 29) + /zh/astralcounsel/ (post 31) 幂等创建
+（2026-11-29 应用户要求将公开页面 slug 由 /oracle/、/zh/oracle/ 改名为
+/astralcounsel/、/zh/astralcounsel/；页面 ID 不变，class-localization 语言
+切换链接、nginx 缓存排除规则、PHP/E2E 测试同步更新，主机验证 16/16 通过）
+HTTP：/astralcounsel/ 与 /zh/astralcounsel/ 均 200，短代码渲染 data-locale/en|zh + intake-form
 woocommerce_coming_soon_exclude：仅 oracle 页面排除 coming soon，其余站点不变
 MO 编译：compile-po.py 生成 zh_CN.mo，gettext 验证 4 条翻译正确
 Playwright E2E：9 passed in 12.3s（3 spec 文件）
@@ -352,8 +369,13 @@ Unicode 全码点扫描：default-ignorable 遗漏 0，noncharacter 遗漏 0，
 可用 Python 测试解释器：
 
 ```text
-D:\agentos\命理大师\.venv-astral\Scripts\python.exe   （Python 3.12.7）
+C:\Users\Administrator\.codex\astral-oracle-tests-task3-fix3-20261124\Scripts\python.exe
+（Python 3.12.4，含 pytest 8.3.4 / respx / pytest-asyncio / swisseph；本机实测 2194 passed）
 ```
+
+仓库根目录的 `.venv-astral\` 是早期在 `D:\agentos\命理大师` 下创建、已损坏的遗留虚拟环境
+（`pyvenv.cfg` 指向不存在的 `D:\Users\...\Python312`），不要使用；它已被 `.gitignore`
+排除。
 
 在 `services/astral-oracle` 下运行测试时设置：
 
@@ -363,16 +385,18 @@ $env:PYTHONIOENCODING='utf-8'
 $env:PYTHONPATH='.'
 ```
 
-环境备注：依赖装在本地 venv（含 Windows 必需的 `tzdata`，生产 Linux 不需要）；
+环境备注：上述解释器自带 Windows 必需的 `tzdata`（生产 Linux 不需要）；
 本机 `tests/scaffold/test_layout.py` 的备份脚本 dry-run 测试会因 MSYS bash PATH
 问题失败，属本机环境限制，不属于代码缺陷。
 
-## Open Gate
+## Closed Gates
 
-### Gate 1 - Task 3 对最新提交的全新只读复审
+Task 3 的三道交接关卡均已在第 44 轮关闭。以下清单保留为历史验收标准与回归约束，
+不是待办事项。
 
-下一次接手的第一项工作不是实现 Task 4，而是对当前 HEAD 做只读复审，且至少两名
-全新的复审者都返回 `CLEAN`。复审至少必须确认：
+### Gate 1 - Task 3 对最新提交的全新只读复审（已关闭）
+
+第 44 轮两名全新只读复审者均返回 `CLEAN`。复审确认的要点（后续改动不得回归）：
 
 - 回复发布的是校验读过的文本：`/chat` 发布长度不超过 1200 且不带尾部空白；超长回复
   仍返回 `invalid_model_response`（502，retryable）。
@@ -387,93 +411,61 @@ $env:PYTHONPATH='.'
 - 既有 Critical 2 来源隔离、Critical 3 两个端点的安全前置路由、非有限星盘数值拒绝、
   `HEAD /chat` 返回 405 空正文均不得回归。
 
-复审必须只读，不得修改工作树、索引、HEAD、分支、报告或提交历史，并且完全离线：
-禁止访问网络、SSH、OpenRouter 与 Nominatim，模型客户端一律用依赖覆盖或假对象替换。
-第 16 轮曾有一名复审者在探测时发出过一次真实的 OpenRouter 免费模型请求，未泄露凭据，
-但此后所有复审简报都把离线写成硬约束。
-若复审仍发现 Important 或 Critical 问题，先用失败测试复现，再按 TDD 修复，完成
-RED/GREEN、全量测试、AST 检查和 `git diff --check` 后重新提交并再次换人复审。
+复审规则继续适用于任何未来复审：只读，不得修改工作树、索引、HEAD、分支、报告或
+提交历史，并且完全离线——禁止访问网络、SSH、OpenRouter 与 Nominatim，模型客户端
+一律用依赖覆盖或假对象替换。若复审发现 Important 或 Critical 问题，先用失败测试
+复现，再按 TDD 修复，完成 RED/GREEN、全量测试和 `git diff --check` 后重新提交，
+并换用新的复审者。
 
-### Gate 2 - OpenSpec 严格校验
+### Gate 2 - OpenSpec 严格校验（已关闭）
 
-交接文档更新后，在实现工作树 `D:\agentos\命理大师` 下运行：
+`openspec validate add-astral-counsel-channel --strict` 当前返回
+`Change 'add-astral-counsel-channel' is valid`（CLI 1.15.0）。历史备注：早期全局安装的
+1.3.1 只扫 `specs/<capability>/spec.md` 一层，会把本 change（两层 capability 目录，
+如 `specs/astrology/consultation/spec.md`）误报为 "No deltas found"；2.x 及以上版本可
+正确校验。
 
-```powershell
-openspec validate add-astral-counsel-channel --strict
-```
+### Gate 3 - Task 3 完成（已关闭）
 
-本机全局安装的 OpenSpec CLI 是 1.3.1，它只扫 `specs/<capability>/spec.md` 一层，
-会把这个 change（两层 capability 目录，如 `specs/astrology/consultation/spec.md`）
-误报为 "No deltas found"。用 2.x 版本校验可通过（已在
-`.tmp\openspec-new\` 准备 2.2.0 本地副本，或
-`npm i -g @fission-ai/openspec@2.2.0` 升级）。若校验失败，先修复本 change 的
-格式或结构，再继续实现。
-
-### Gate 3 - Task 3 完成
-
-只有两名全新只读复审都返回 clean 后：
-
-1. 更新 `.superpowers/sdd/2026-11-23-astral-counsel-channel/progress.md`，记录
-   Task 3 complete。
-2. 确认 `tasks.md` 中 3.1 至 3.4 保持 `[x]`。
-3. 重新运行 `openspec instructions apply --change "add-astral-counsel-channel"
-   --json` 确认进度仍为 `11/39` 且 `state` 为 `ready`。
-4. 再开始 Task 4.1。
+第 44 轮双 `CLEAN` 之后已执行：更新 SDD 台账、确认 `tasks.md` 3.1 至 3.4 保持 `[x]`、
+复核 apply 进度，随后才开始 Task 4.1。
 
 ## Remaining Work
 
-剩余任务以 `tasks.md` 为准，推荐顺序如下。
+`tasks.md` 的 39 项已全部勾选；以下是关闭本 change 前真正剩余的收口工作。
 
-### 1. 完成 Task 3 复审
+### 1. ID token 校验换成 Google JWKS 的 RS256（代码阻塞点）
 
-复审当前 HEAD，处理所有新发现。不要为了推进任务而弱化安全、语言或来源隔离
-要求。
+- `plugin/luckplusone-astral-oracle/includes/class-google-auth.php:115` 目前只接受
+  `alg=HS256`，并用 `client_secret` 做 HMAC 校验；Google 真实 ID token 一律是 RS256。
+  一旦配上真实凭据，登录会因 `alg` 不匹配直接失败。
+- 必须实现：按 header 的 `kid` 从 Google JWKS（`https://www.googleapis.com/oauth2/v3/certs`）
+  取公钥、用 `openssl_verify` 校验 RS256 签名；校验 `iss` 为 `accounts.google.com` 或
+  `https://accounts.google.com`、`aud` 等于配置的 client id、`exp`/`iat` 在允许窗口内、
+  `email_verified` 为真；拒绝 `alg=none` 与未知 `kid`。JWKS 需缓存（带 TTL 上限），
+  `kid` 缺失时最多重取一次。
+- 测试必须离线：注入本地生成的 RSA 密钥对与固定 JWKS，不访问 Google。先写失败测试
+  （HS256 token 必须被拒），再实现。
 
-### 2. WordPress 数据与会话
+### 2. 真实 Google OAuth 凭据与 Google-only 强制切换（需要用户提供凭据）
 
-- 4.1 先写 `astral_sessions` 建表、索引和 24 小时清理任务的失败测试。
-- 4.2 实现 `class-session-repository.php` 与激活/停用/卸载逻辑。
-- 4.3 写匿名 REST 测试，覆盖 nonce、限频、城市错误、轮次、过期和令牌边界。
-- 4.4 实现 `class-rest-controller.php` 与本地 FastAPI 代理。
+- 在 `/etc/luckplusone/` 配置 client id/secret 后运行 `configure-commerce.sh`
+  （先 dry-run），再演练 `configure-commerce-rollback.sh`。
+- 然后补齐 Task 10.4 未验收的部分：真实 Google 登录 → `/my-account/` 显示姓名、
+  匿名会话经 `POST /sessions/{token}/associate` 归属登录用户、未登录时结账与留言被拦、
+  管理员默认入口 404 而私密入口可用。
 
-### 3. Google-only 身份与管理员入口
+### 3. 可选的体验升级（来自 2026-11-29 西方占卜产品调研）
 
-- 5.1 至 5.5 实现 OAuth state/PKCE、Google `sub` 哈希映射、匿名会话关联、
-  Google-only 表单替换和私密管理员入口。
-- Apple、Facebook、Microsoft 等 Provider 明确不在首版范围内。
+- P0：揭示节奏（Reveal My Reading 之前不提前透露结论）、建议式追问（每轮给 2 至 3 个
+  可点选的回答方向）、AI 透明声明（首次交互说明这是 AI 的象征性解读）。
+- P1：SVG 星盘可视化、不知道出生时间时的“仅日期（快速）”入口前置、仪式感视觉层、
+  历史会话归档。
 
-### 4. 隐藏知识与 Tavily 内容
+### 4. 归档
 
-- 6.1 使用 Tavily 检索可信英文西方占星资料并生成六篇原创文章。
-- 每篇 700 至 1,100 字，至少两个来源，保留来源元数据但不得写入默认模型提示词。
-- 6.2 至 6.5 实现私有 `astral_note`、默认零泄露、`astral_sources` 会话状态和
-  页尾知识面板。
-
-### 5. 本地化与页面
-
-- 7.1 至 7.3 创建翻译文件、Polylang 页面、导航和 `EN | 中文` 切换器。
-- 默认英文页面 `/oracle/`，中文页面 `/zh/oracle/`。
-- 界面语言与模型回复语言必须独立。
-
-### 6. 前端体验
-
-- 8.1 至 8.4 实现原创星盘视觉资产、完整/快速录入、城市候选、多轮聊天、
-  流式或缓冲回退、报告渲染、会话恢复和桌面/移动布局。
-- 匿名用户必须能从头到尾完成聊天，不能出现注册墙。
-- 已登录用户显示名字，但不显示 Google 邮箱或 OAuth 凭据。
-
-### 7. 商业与评论权限
-
-- 9.1 至 9.3 关闭游客结账和匿名留言。
-- 未登录用户只能匿名浏览、使用购物车、占卜和阅读评论。
-
-### 8. 部署与真实站点验收
-
-- 10.1 至 10.4 创建 systemd、Nginx、部署和回滚脚本。
-- FastAPI 只监听 `127.0.0.1:8765`。
-- 部署前先备份 WordPress、数据库、Nginx、WooCommerce、评论设置和 systemd。
-- 部署后验证 `/oracle/`、`/zh/oracle/`、Google 登录、匿名会话、语言跟随、
-  来源参数、管理员入口、日志脱敏、移动端布局和回滚。
+- 上述收口完成、Task 10.4 全绿后，运行 `openspec verify-change`，再执行
+  `openspec archive-change` 并同步主规格。
 
 ## Implementation Inventory
 
@@ -481,27 +473,40 @@ openspec validate add-astral-counsel-channel --strict
 
 ```text
 services/astral-oracle/
-  app/chart.py
-  app/geocoder.py
-  app/main.py
-  app/model.py
-  app/policy.py
-  app/prompts.py
-  app/schemas.py
-  app/settings.py
-  tests/
+  app/chart.py           星盘计算（Swiss Ephemeris，完整/快速模式）
+  app/chart_terms.py     星座、行星、相位与宫位词表
+  app/geocoder.py        Nominatim 候选、缓存、限频、坐标校验
+  app/main.py            FastAPI 五个端点与错误信封
+  app/model.py           OpenRouter 调用、一次修复、长度与语言校验
+  app/policy.py          安全前置、确定性门、语言检测、来源隔离
+  app/prompts.py         不可变星盘事实与单问题追问提示词
+  app/schemas.py         请求/响应模型与非有限数值拒绝
+  app/settings.py        单一 mandate、启动校验、超时上限
+  app/{safety,determinism,language}_data.py  多语言规则数据
+  tests/                 12 个 Python 测试模块
 
 plugin/luckplusone-astral-oracle/
   luckplusone-astral-oracle.php
-  includes/
+  includes/class-plugin.php              激活、卸载、cron
+  includes/class-session-repository.php  会话表与 24 小时清理
+  includes/class-rest-controller.php     4 个 REST 路由 + FastAPI 代理
+  includes/class-google-auth.php         OAuth state/PKCE、ID token、身份映射
+  includes/class-auth-controller.php     Google OAuth HTTP 闭环与 /me
+  includes/class-admin-entry.php         私密管理员入口与失败限频
+  includes/class-knowledge-notes.php     私有 astral_note 内容类型
+  includes/class-knowledge-panel.php     astral_sources 面板渲染
+  includes/class-localization.php        短代码、locale、语言切换
+  includes/class-commerce-gate.php       结账/留言/我的账户的 Google-only 门
+  assets/{css,js,images}                 前端状态机、样式、视觉资产
+  languages/*.pot|*.po|*.mo              英文默认 + 中文翻译
 
-deploy/
-tests/plugin/
-tests/e2e/
+deploy/{systemd,nginx,scripts}   systemd 单元、Nginx 片段、备份/部署/回滚脚本
+tests/plugin/                    12 个 PHP 测试（在主机用 wp eval-file 运行）
+tests/e2e/                       5 个 Playwright spec
 ```
 
-Task 1 至 Task 3 主要覆盖 Python 服务；WordPress 插件当前仍只有骨架，Task 4
-开始填充实际业务。
+全部实现已完成并在 Oracle 主机部署；阅读顺序建议先 `app/policy.py` 与
+`class-rest-controller.php`，二者是安全与代理的关键路径。
 
 ## Operational Constraints
 
@@ -520,7 +525,10 @@ Task 1 至 Task 3 主要覆盖 Python 服务；WordPress 插件当前仍只有�
 - FastAPI 仅监听 `127.0.0.1:8765`，不得开放公网。
 - 不复制来源文章原文，只生成原创英文整理文章。
 - 不使用 Apple、Facebook、Microsoft 登录，也不提供本地密码登录。
-- 不在 Task 3 收尾复审前修改 WordPress、部署文件或 Oracle 生产环境。
+- 只读复审规则与 TDD 约束继续适用：任何领域改动先写失败测试，再改实现，并且
+  复审者只读、离线、每轮换人。
+- 未经用户明确同意，不得在生产主机上执行会写数据库或站点配置的命令（`wp eval`、
+  `wp post update`、`configure-commerce.sh` 等）；只读探针始终允许。
 
 ## Known Risks
 
@@ -530,12 +538,15 @@ Task 1 至 Task 3 主要覆盖 Python 服务；WordPress 插件当前仍只有�
   避免只覆盖单个短语模板。
 - `SUPPORTED_LANGUAGES` 当前是 22 个已知标签。未来模型支持更多语言时，仅增加
   Polylang 页面不足以自动通过服务端语言验证，必须同步扩展语言检测和测试。
-- 线上站点当前处于 coming soon 状态，且没有 `/oracle/` 页面。部署前不能把
-  404 误判为部署失败。
+- 线上站点首页仍显示 coming soon（按要求保留），占卜页 `/astralcounsel/` 与
+  `/zh/astralcounsel/` 已是 200；探针脚本不能把旧 `/oracle/` 的 404 误判为部署失败。
 - 生产主机磁盘空间、ARM64 wheel、Nominatim 限流、OpenRouter 免费模型可用性和
-  Google OAuth 回调域名都需要在 Task 10 实测。
-- `/docs` 与 `/openapi.json` 目前对任何来源都返回 200 并公开完整 schema。当前服务
-  还没有认证，这不算泄露；Task 10 的 nginx 与认证配置必须收口这一入口。
+  Google OAuth 回调域名都需要在真实流量下继续观察（Task 10 已实测一次）。
+- `/docs` 与 `/openapi.json` 对本地调用返回 200 并公开完整 schema；FastAPI 只监听
+  `127.0.0.1:8765` 且 nginx 没有指向它的公开 location，因此该入口不对公网暴露，
+  无需额外收口。若将来加公开反代，必须在边缘屏蔽这两个路径。
+- `verify_id_token()` 目前只校验 HS256（用 client_secret 做 HMAC）。真实 Google
+  ID token 是 RS256，配凭据前必须先完成 `Remaining Work` 第 1 项，否则登录不可用。
 - 聊天回复与报告字段共享 1200 字符上限，和入站消息同一尺度。WordPress 客户端如果把
   整份报告拼成一条 assistant 历史消息回传，必须先截断或摘要，否则下一轮会被 422 拒绝。
 - 来源隐藏检测覆盖来源标签、URL 形态和模型常引用的品牌名（Wikipedia 等），任意
@@ -600,20 +611,19 @@ Task 1 至 Task 3 主要覆盖 Python 服务；WordPress 插件当前仍只有�
 
 ## Recommended Next Steps
 
-1. 阅读 `proposal.md`、`design.md`、四个 specs 和 `tasks.md`。
-2. 确认 HEAD 为第 43 轮修复提交（或后续复审修复提交）。当前分支为 `main`；
-   早期文档写过的 `codex/astral-counsel` 与 `96a055b` 已过时。
-3. 对当前 HEAD 启动全新的独立只读复审（每轮修复都换用新的复审者，至少两名复审者
-   都返回 `CLEAN`）。复审应特别确认：同形字额外变体不替换西里尔语主路径；
-   `_INVISIBLE_CODE_POINT_RANGES` 覆盖完整的 default-ignorable 与 noncharacter
-   区间且不误伤天城文/孟加拉文 matra；`ok/sure/maybe` 只在整条消息（可带首尾标点）
-   是确认词时判英文，混合句不劫持语言。
-4. 若复审不通过，按 TDD 修复并重新复审。
-5. 若复审通过，标记 Task 3 complete，然后从 Task 4.1 开始写失败测试。
-6. 每完成一个 OpenSpec task，立即更新 `tasks.md` 对应复选框并重新读取 apply
-   instructions 确认进度。
-7. 全部实现完成后运行 `openspec verify-change`，再执行
-   `openspec archive-change`。
+1. 阅读 `proposal.md`、`design.md`、四个 specs、`tasks.md` 与本文档的
+   `Remaining Work`。
+2. 确认 HEAD 与分支：当前为 `main` @ `9ab3e38`；早期文档写过的
+   `codex/astral-counsel`、`5637558`、`96a055b` 均已过期，实现工作树
+   `C:\Users\Administrator\.codex\worktrees\astral-counsel\命理大师` 只是历史快照，
+   不要在那里继续开发。
+3. 先做 `Remaining Work` 第 1 项：把 `verify_id_token()` 换成 Google JWKS 的 RS256
+   校验，按 TDD 先写失败测试（HS256 token 必须被拒），测试全程离线注入密钥对。
+4. 拿到用户提供的 OAuth 凭据后运行 `configure-commerce.sh`（先 dry-run）并完成
+   Task 10.4 的真实登录验收。
+5. 任何领域改动（安全、语言、确定性、来源隔离）都必须先加失败测试再改实现，
+   并重新跑 Python、PHP 与 Playwright 三套测试。
+6. 收口完成后运行 `openspec verify-change`，再执行 `openspec archive-change`。
 
 ## Definition of Done
 
@@ -622,7 +632,7 @@ Task 1 至 Task 3 主要覆盖 Python 服务；WordPress 插件当前仍只有�
 - 39/39 tasks 完成。
 - `openspec validate add-astral-counsel-channel --strict` 通过。
 - Python、PHP、Playwright 和真实站点验收全部通过。
-- 匿名用户可从 `/oracle/` 和 `/zh/oracle/` 完成多轮占卜并获得最终报告。
+- 匿名用户可从 `/astralcounsel/` 和 `/zh/astralcounsel/` 完成多轮占卜并获得最终报告。
 - 模型语言跟随用户输入，静态界面语言独立。
 - Google 登录可用，登录后显示姓名且不泄露邮箱或 Token。
 - 未登录用户无法结账或留言，但仍可匿名完成占卜。

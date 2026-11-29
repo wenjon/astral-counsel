@@ -9,7 +9,7 @@
 
 ### Requirement: 英文默认站点语言
 
-系统 SHALL 在访客没有现有语言偏好时默认提供英文占卜体验，并在 `/oracle/`
+系统 SHALL 在访客没有现有语言偏好时默认提供英文占卜体验，并在 `/astralcounsel/`
 提供英文页面。
 
 #### Scenario: 新访客访问根路径
@@ -19,18 +19,18 @@
 
 ### Requirement: 中文页面与语言切换
 
-系统 SHALL 通过 Polylang 提供 `/zh/oracle/` 中文页面，并在所有占卜页面展示已启用
+系统 SHALL 通过 Polylang 提供 `/zh/astralcounsel/` 中文页面，并在所有占卜页面展示已启用
 语言的 `EN | 中文` 切换器。
 
 #### Scenario: 切换到中文
 
 - **WHEN** 英文页面访客选择中文
-- **THEN** 系统进入 `/zh/oracle/` 并展示中文静态界面文案
+- **THEN** 系统进入 `/zh/astralcounsel/` 并展示中文静态界面文案
 
 #### Scenario: 切换到英文
 
 - **WHEN** 中文页面访客选择 EN
-- **THEN** 系统进入 `/oracle/` 并展示英文静态界面文案
+- **THEN** 系统进入 `/astralcounsel/` 并展示英文静态界面文案
 
 ### Requirement: 可扩展的界面翻译
 

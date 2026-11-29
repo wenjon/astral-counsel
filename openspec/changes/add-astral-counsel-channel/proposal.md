@@ -8,7 +8,7 @@ LuckPlusOne 目前只有 WordPress 默认内容和 WooCommerce 商店，缺少�
 
 ## What Changes
 
-- 新增英文 `/oracle/` 和中文 `/zh/oracle/` 的 Astral Counsel 频道。
+- 新增英文 `/astralcounsel/` 和中文 `/zh/astralcounsel/` 的 Astral Counsel 频道。
 - 新增完整出生星盘与快速占卜两种模式，支持行星、Rising、宫位和主要相位。
 - 新增匿名可用的多轮 AI 占星对话与六区块最终报告。
 - 新增语言切换：默认英文，可选中文，界面翻译可继续扩展。
