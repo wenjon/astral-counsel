@@ -25,33 +25,64 @@ final class LPO_Google_Auth {
     }
 
     /**
-     * Issue a one-time OAuth state with its PKCE verifier.
+     * Issue a one-time OAuth state with its PKCE verifier. Extra data (e.g.
+     * the post-login redirect target) is stored alongside and handed back by
+     * consume_state_data().
      *
      * @return array{state:string, code_verifier:string}
      */
-    public function issue_state(): array {
+    public function issue_state(array $extra = []): array {
         $state = bin2hex(random_bytes(24));
         $verifier = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
         set_transient(
             self::STATE_PREFIX . $state,
-            ['code_verifier' => $verifier, 'issued_at' => time()],
+            ['code_verifier' => $verifier, 'issued_at' => time()] + $extra,
             self::STATE_TTL
         );
         return ['state' => $state, 'code_verifier' => $verifier];
     }
 
-    /** Consume a state exactly once. Replay returns false. */
-    public function consume_state(string $state): bool {
+    /**
+     * Consume a state exactly once, returning its stored payload (PKCE
+     * verifier plus any extra data) so the callback can complete the exchange.
+     * Replay or unknown state returns false.
+     *
+     * @return array<string,mixed>|false
+     */
+    public function consume_state_data(string $state): array|false {
         if ($state === '' || !preg_match('/^[a-f0-9]{48}$/', $state)) {
             return false;
         }
         $key = self::STATE_PREFIX . $state;
         $data = get_transient($key);
-        if ($data === false) {
+        if ($data === false || !is_array($data)) {
             return false;
         }
         delete_transient($key);
-        return true;
+        return $data;
+    }
+
+    /** Consume a state exactly once. Replay returns false. */
+    public function consume_state(string $state): bool {
+        return $this->consume_state_data($state) !== false;
+    }
+
+    /** The S256 PKCE code challenge for a verifier (RFC 7636). */
+    public static function code_challenge(string $verifier): string {
+        return rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
+    }
+
+    /** The Google consent URL a browser must be redirected to. */
+    public function authorize_url(string $state, string $code_challenge): string {
+        return add_query_arg([
+            'client_id' => $this->client_id,
+            'redirect_uri' => $this->redirect_uri,
+            'response_type' => 'code',
+            'scope' => 'openid email profile',
+            'state' => $state,
+            'code_challenge' => $code_challenge,
+            'code_challenge_method' => 'S256',
+        ], 'https://accounts.google.com/o/oauth2/v2/auth');
     }
 
     /**

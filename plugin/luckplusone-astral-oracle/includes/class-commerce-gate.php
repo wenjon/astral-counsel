@@ -63,6 +63,7 @@ final class LPO_Commerce_Gate {
         add_filter('login_form_register', [$this, 'blank_form']);
 
         add_filter('woocommerce_checkout_login_form', [$this, 'replace_checkout_login'], 10, 1);
+        add_filter('wc_get_template', [$this, 'swap_account_login'], 10, 2);
         add_filter('comment_form_defaults', [$this, 'replace_comment_login'], 10, 1);
     }
 
@@ -77,6 +78,19 @@ final class LPO_Commerce_Gate {
             return $html;
         }
         return self::login_prompt($this->ui_locale());
+    }
+
+    /**
+     * Point the My Account page's login/register template at the Google-only
+     * prompt. Without a complete OAuth client the stock WooCommerce template
+     * is kept, so a half-configured deploy never hides the only way in.
+     */
+    public function swap_account_login($template, $template_name) {
+        if (!$this->enabled() || $template_name !== 'myaccount/form-login.php') {
+            return $template;
+        }
+        $replacement = __DIR__ . '/templates/myaccount-google-login.php';
+        return file_exists($replacement) ? $replacement : $template;
     }
 
     /** Replace the comment login link with a Google sign-in prompt. */

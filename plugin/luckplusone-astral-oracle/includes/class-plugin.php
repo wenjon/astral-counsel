@@ -5,6 +5,7 @@ defined('ABSPATH') || exit;
 require_once __DIR__ . '/class-session-repository.php';
 require_once __DIR__ . '/class-rest-controller.php';
 require_once __DIR__ . '/class-google-auth.php';
+require_once __DIR__ . '/class-auth-controller.php';
 require_once __DIR__ . '/class-admin-entry.php';
 require_once __DIR__ . '/class-commerce-gate.php';
 require_once __DIR__ . '/class-knowledge-notes.php';
@@ -133,6 +134,16 @@ final class LPO_Astral_Plugin {
                 'redirect_uri' => home_url('/wp-json/luckplusone/auth/v1/google/callback'),
             ]);
             $auth->remove_password_forms();
+
+            // Wire the OAuth round-trip: start redirects to Google consent,
+            // callback exchanges the code and logs the user in, /me exposes
+            // the safe identity payload to the front-end scripts.
+            $auth_controller = new LPO_Auth_Controller($auth, [
+                'client_id' => $client_id,
+                'client_secret' => $client_secret,
+                'redirect_uri' => home_url('/wp-json/luckplusone/auth/v1/google/callback'),
+            ]);
+            add_action('rest_api_init', [$auth_controller, 'register_routes']);
 
             // Only with a complete OAuth client does the shop switch to
             // Google-only checkout and comments; the gate is inert otherwise.

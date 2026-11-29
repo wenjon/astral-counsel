@@ -219,6 +219,18 @@
     }).catch(function (err) { showError(err.code, err.retryable); });
   }
 
+  /** Bind the stored anonymous session to the signed-in WordPress user. */
+  function syncUser() {
+    fetch(REST + '/me').then(function (response) {
+      return response.ok ? response.json() : null;
+    }).then(function (me) {
+      if (me && me.logged_in && state.token) {
+        api('/sessions/' + encodeURIComponent(state.token) + '/associate', {})
+          .catch(function () { /* binding is best-effort */ });
+      }
+    }).catch(function () { /* best-effort */ });
+  }
+
   function init() {
     readKnowledgeFlag();
     var intake = test('intake-form');
@@ -232,6 +244,7 @@
     var input = test('chat-input');
     if (input) input.placeholder = t.placeholder;
     if (state.token) resumeSession();
+    syncUser();
   }
 
   if (document.readyState === 'loading') {

@@ -65,7 +65,24 @@ $g = new LPO_Commerce_Gate('', '');
 $g->register();
 lpo_check(has_filter('show_password_fields') !== false, 'password fields filter registered');
 lpo_check(has_filter('woocommerce_checkout_login_form') !== false, 'checkout login form filter registered');
+lpo_check(has_filter('wc_get_template') !== false, 'my-account template filter registered');
 lpo_check(has_filter('comment_form_defaults') !== false, 'comment form filter registered');
+
+echo "== my-account login template ==\n";
+$template_file = WP_PLUGIN_DIR . '/luckplusone-astral-oracle/includes/templates/myaccount-google-login.php';
+lpo_check(file_exists($template_file), 'google my-account login template exists');
+$gate_on = new LPO_Commerce_Gate('id', 'secret');
+$swapped = $gate_on->swap_account_login('/srv/www/.../form-login.php', 'myaccount/form-login.php');
+lpo_check(str_ends_with((string) $swapped, 'templates/myaccount-google-login.php'),
+    'configured gate swaps the my-account login template');
+$kept = $gate_on->swap_account_login('/srv/www/.../dashboard.php', 'myaccount/dashboard.php');
+lpo_check($kept === '/srv/www/.../dashboard.php', 'non-login templates are untouched');
+$template_html = (string) file_get_contents($template_file);
+lpo_check(str_contains($template_html, 'login_prompt'), 'template renders the google login prompt');
+lpo_check(!str_contains($template_html, 'type="password"'), 'template has no password field');
+$gate_off = new LPO_Commerce_Gate('', '');
+lpo_check($gate_off->swap_account_login('/original/form-login.php', 'myaccount/form-login.php') === '/original/form-login.php',
+    'unconfigured gate keeps the stock WooCommerce form');
 
 $failures = $GLOBALS['lpo_failures'];
 if ($failures > 0) {

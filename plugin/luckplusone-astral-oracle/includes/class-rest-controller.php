@@ -57,6 +57,11 @@ final class LPO_REST_Controller {
             'callback' => [$this, 'get_reading_route'],
             'permission_callback' => [$this, 'verify_nonce'],
         ]);
+        register_rest_route(self::NS, '/sessions/(?P<token>[a-f0-9]{64})/associate', [
+            'methods' => WP_REST_Server::CREATABLE,
+            'callback' => [$this, 'associate_session'],
+            'permission_callback' => [$this, 'verify_nonce_and_login'],
+        ]);
     }
 
     /** REST permission callback: the nonce travels in the X-WP-Nonce header. */
@@ -66,6 +71,30 @@ final class LPO_REST_Controller {
             return new WP_Error('rest_forbidden', 'Invalid request nonce.', ['status' => 403]);
         }
         return true;
+    }
+
+    /** Permission callback for the associate route: nonce plus a signed-in user. */
+    public function verify_nonce_and_login(WP_REST_Request $request) {
+        $nonce_check = $this->verify_nonce($request);
+        if ($nonce_check !== true) {
+            return $nonce_check;
+        }
+        if (!is_user_logged_in()) {
+            return new WP_Error('login_required', 'Sign in first.', ['status' => 401]);
+        }
+        return true;
+    }
+
+    /**
+     * Bind an anonymous session (created before sign-in) to the currently
+     * signed-in WordPress user so the reading survives on their account.
+     */
+    public function associate_session(WP_REST_Request $request) {
+        $token = (string) $request->get_param('token');
+        if (!$this->repository->associate_user($token, get_current_user_id())) {
+            return new WP_Error('session_expired', 'This session has expired.', ['status' => 410]);
+        }
+        return new WP_REST_Response(['associated' => true], 200);
     }
 
     /** Proxy city lookup to FastAPI /geocode. */
@@ -142,6 +171,10 @@ final class LPO_REST_Controller {
             'chart' => $chart,
             'history' => [],
             'ip' => $ip,
+            // A signed-in WordPress user owns their session from the start;
+            // anonymous visitors stay unbound (user_id NULL) until they sign
+            // in and the browser replays the associate call.
+            'user_id' => function_exists('get_current_user_id') ? get_current_user_id() : 0,
         ]);
         if (empty($created['token'])) {
             return new WP_Error('db_error', 'Could not start the session.', ['status' => 500]);
