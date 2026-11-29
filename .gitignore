@@ -13,6 +13,10 @@ secrets/
 # Local connection credentials for the Oracle host (never commit).
 tools.md
 
+# Agent scratch notes and research artifacts (kept locally, never committed).
+.workbuddy/
+output/
+
 # Local scratch, backups and leftover virtualenvs.
 .tmp/
 .local-backup-*/
