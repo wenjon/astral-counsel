@@ -61,8 +61,7 @@
   14 项全绿。`configure-commerce.sh`（含 dry-run + 凭据校验）在当前凭据为空时安全
   SKIP，不碰生产配置（已验证 `woocommerce_enable_guest_checkout` 仍为 yes）。
   提供 `configure-commerce-rollback.sh`。日志脱敏检查 matches=0。全量 E2E **16 项全绿**。
-  注：真实 Google-only 结账/留言流程需用户配置 OAuth 凭据后运行 configure-commerce.sh
-  （并先完成 `Remaining Work` 第 1 项的 RS256 校验）。
+  注：真实 Google-only 结账/留言流程需用户配置 OAuth 凭据后运行 configure-commerce.sh。
 - 线上站点：`https://luckplusone.cfifa.com/`
 - 线上首页仍显示 `LuckPlusOne is coming soon`（按要求保留）
 - `/astralcounsel/`（post 29）与 `/zh/astralcounsel/`（post 31）**已上线，HTTP 200**，短代码正常渲染
@@ -71,8 +70,8 @@
   WP REST 代理已连通；真实端到端占卜（geocode→chart→chat→reading）通过，
   六区块报告齐全。模型 mandate 因原模型下架显式更新为 `liquid/lfm-3-1.7b:free`。
 - Task 10.4：**部分完成**。匿名占卜、语言切换、来源参数、管理员入口、日志脱敏、
-  移动端布局与回滚均已实测；**真实 Google 登录未验收**，因为 OAuth 凭据尚未配置，
-  且 `verify_id_token()` 仍是 HS256 校验（见 `Remaining Work`）。
+  移动端布局与回滚均已实测；**真实 Google 登录未验收**，因为 OAuth 凭据尚未配置
+  （ID token 的 RS256 校验已在 Gate 4 完成）。
 - WordPress 插件与双语言页面、私有文章**已部署到生产主机**（Task 4-9 期间）
 
 服务器连接信息、WordPress 管理员信息、数据库信息、Google OAuth 凭据和模型 API
@@ -267,8 +266,8 @@ php -l（所有 PHP 文件）：No syntax errors detected
 
 注意：生产主机上 `google_client_id`/`google_client_secret`/`admin_entry_token`
 均未配置，身份功能在 `boot_identity()` 里按配置缺失跳过，默认 wp-login 保持可见。
-`verify_id_token()` 当前用 client_secret 作 HS256 密钥以便离线验证；上线前须替换为
-Google JWKS 的 RS256 验签（claim 校验 iss/aud/exp/email_verified/sub 已就位）。
+`verify_id_token()` 当时只是用 client_secret 作 HS256 密钥的占位实现，现已在 Gate 4
+换成 Google JWKS 的 RS256 验签。
 
 ### Task 4.3/4.4 验证（Oracle 主机，wp eval-file）
 
@@ -389,9 +388,24 @@ $env:PYTHONPATH='.'
 本机 `tests/scaffold/test_layout.py` 的备份脚本 dry-run 测试会因 MSYS bash PATH
 问题失败，属本机环境限制，不属于代码缺陷。
 
+本机跑 PHP 契约测试（无 WordPress、无数据库、无网络）：`tests/plugin/*.php` 默认在主机
+上用 `wp eval-file` 运行，也可以用仓库里的离线桩 `tests/plugin/local/run-test.php`
+在本机跑，它提供最小 WP 桩（内存 transient、内存用户表）：
+
+```powershell
+$phpDir = Split-Path (Get-Command php).Source
+$env:OPENSSL_CONF = "$phpDir\extras\ssl\openssl.cnf"
+php -d "extension_dir=$phpDir\ext" -d extension=php_openssl.dll `
+  tests\plugin\local\run-test.php test-google-auth.php
+```
+
+Windows 上的 WinGet PHP 默认没有加载 openssl，所以上面显式启用。需要
+`rest_get_server()` 的段落（`test-auth-controller.php` 的 `/me`）在桩中会自动跳过，
+主机上照常执行。主机结果仍是最终依据。
+
 ## Closed Gates
 
-Task 3 的三道交接关卡均已在第 44 轮关闭。以下清单保留为历史验收标准与回归约束，
+已关闭的关卡都由真实证据支撑。以下清单保留为历史验收标准与回归约束，
 不是待办事项。
 
 ### Gate 1 - Task 3 对最新提交的全新只读复审（已关闭）
@@ -430,24 +444,40 @@ Task 3 的三道交接关卡均已在第 44 轮关闭。以下清单保留为历
 第 44 轮双 `CLEAN` 之后已执行：更新 SDD 台账、确认 `tasks.md` 3.1 至 3.4 保持 `[x]`、
 复核 apply 进度，随后才开始 Task 4.1。
 
+### Gate 4 - ID token 改为 Google JWKS 的 RS256（已关闭，2026-11-29）
+
+`class-google-auth.php` 的 `verify_id_token()` 已从“client_secret 作 HS256 密钥”的占位
+实现换成真实校验：按 header 的 `kid` 从 `https://www.googleapis.com/oauth2/v3/certs`
+取 RSA 公钥（`n`/`e` 经 DER 组装成 SPKI PEM，`openssl_pkey_get_public` 必须能解析），
+再用 `openssl_verify(..., OPENSSL_ALGO_SHA256)` 验签。
+
+验证证据（本机离线，无网络）：`test-google-auth.php` 与 `test-auth-controller.php`
+全部 OK；前者共 44 项检查，其中 RS256 契约 16 项、JWKS 抓取与缓存 8 项、
+未配置 client id 1 项。实现前先跑出 5 个 RED（真实 RS256 token 被拒、HS256 被接受、
+kid 未触发重取等），随后转 GREEN。
+
+回归约束：
+
+- `alg` 必须是 `RS256`。HS256（包括用 client_secret 自签的 token）与 `alg=none`
+  一律拒绝；`verify_signature()` 已删除，不得恢复 HMAC 路径。
+- 缺 `kid`、或 kid 不在当前 JWKS，先重取一次（`kid` 轮换的唯一表现），仍未命中即拒绝。
+- JWKS 存在 transient `lpo_google_jwks`（TTL 取响应的 `max-age`，限制在 60 秒至 24 小时）
+  以及实例内存副本；第二次校验复用缓存，不再发起请求。抓取失败时退回上一次缓存
+  （缓存里的键仍是 Google 签发的），没有缓存则失败关闭。
+- `iss` 接受 `https://accounts.google.com` 与 `accounts.google.com`；`aud` 为字符串时
+  必须等于 client id，为数组时必须包含 client id 且 `azp` 等于 client id。
+- `exp` 必须存在且晚于当前时间；`iat` 存在时不得晚于当前时间 + 300 秒（时钟偏移）。
+- `email_verified` 必须严格为真：布尔 `true` 或字符串 `"true"`，字符串 `"false"` 拒绝
+  （旧实现用 `empty()` 判断，会把这个字符串误当已验证）。
+- JWKS 中 `kty` 非 `RSA` 的键、以及解析不出 PEM 的键都不得用于验签。
+- 测试必须继续离线：注入本地生成的 RSA 密钥对、固定 JWKS 与注入式 HTTP transport，
+  禁止在测试里访问 Google。
+
 ## Remaining Work
 
 `tasks.md` 的 39 项已全部勾选；以下是关闭本 change 前真正剩余的收口工作。
 
-### 1. ID token 校验换成 Google JWKS 的 RS256（代码阻塞点）
-
-- `plugin/luckplusone-astral-oracle/includes/class-google-auth.php:115` 目前只接受
-  `alg=HS256`，并用 `client_secret` 做 HMAC 校验；Google 真实 ID token 一律是 RS256。
-  一旦配上真实凭据，登录会因 `alg` 不匹配直接失败。
-- 必须实现：按 header 的 `kid` 从 Google JWKS（`https://www.googleapis.com/oauth2/v3/certs`）
-  取公钥、用 `openssl_verify` 校验 RS256 签名；校验 `iss` 为 `accounts.google.com` 或
-  `https://accounts.google.com`、`aud` 等于配置的 client id、`exp`/`iat` 在允许窗口内、
-  `email_verified` 为真；拒绝 `alg=none` 与未知 `kid`。JWKS 需缓存（带 TTL 上限），
-  `kid` 缺失时最多重取一次。
-- 测试必须离线：注入本地生成的 RSA 密钥对与固定 JWKS，不访问 Google。先写失败测试
-  （HS256 token 必须被拒），再实现。
-
-### 2. 真实 Google OAuth 凭据与 Google-only 强制切换（需要用户提供凭据）
+### 1. 真实 Google OAuth 凭据与 Google-only 强制切换（需要用户提供凭据）
 
 - 在 `/etc/luckplusone/` 配置 client id/secret 后运行 `configure-commerce.sh`
   （先 dry-run），再演练 `configure-commerce-rollback.sh`。
@@ -455,14 +485,14 @@ Task 3 的三道交接关卡均已在第 44 轮关闭。以下清单保留为历
   匿名会话经 `POST /sessions/{token}/associate` 归属登录用户、未登录时结账与留言被拦、
   管理员默认入口 404 而私密入口可用。
 
-### 3. 可选的体验升级（来自 2026-11-29 西方占卜产品调研）
+### 2. 可选的体验升级（来自 2026-11-29 西方占卜产品调研）
 
 - P0：揭示节奏（Reveal My Reading 之前不提前透露结论）、建议式追问（每轮给 2 至 3 个
   可点选的回答方向）、AI 透明声明（首次交互说明这是 AI 的象征性解读）。
 - P1：SVG 星盘可视化、不知道出生时间时的“仅日期（快速）”入口前置、仪式感视觉层、
   历史会话归档。
 
-### 4. 归档
+### 3. 归档
 
 - 上述收口完成、Task 10.4 全绿后，运行 `openspec verify-change`，再执行
   `openspec archive-change` 并同步主规格。
@@ -502,6 +532,7 @@ plugin/luckplusone-astral-oracle/
 
 deploy/{systemd,nginx,scripts}   systemd 单元、Nginx 片段、备份/部署/回滚脚本
 tests/plugin/                    12 个 PHP 测试（在主机用 wp eval-file 运行）
+tests/plugin/local/              本机离线桩（wp-shim.php + run-test.php + wp-stub/）
 tests/e2e/                       5 个 Playwright spec
 ```
 
@@ -545,8 +576,9 @@ tests/e2e/                       5 个 Playwright spec
 - `/docs` 与 `/openapi.json` 对本地调用返回 200 并公开完整 schema；FastAPI 只监听
   `127.0.0.1:8765` 且 nginx 没有指向它的公开 location，因此该入口不对公网暴露，
   无需额外收口。若将来加公开反代，必须在边缘屏蔽这两个路径。
-- `verify_id_token()` 目前只校验 HS256（用 client_secret 做 HMAC）。真实 Google
-  ID token 是 RS256，配凭据前必须先完成 `Remaining Work` 第 1 项，否则登录不可用。
+- ID token 校验依赖 Google JWKS。键集缓存在 transient 与实例内存里，`kid` 轮换会触发
+  一次重取；抓取失败时退回上次缓存。若 Google 长时间不可达且缓存已过期，登录会失败
+  关闭（安全优先），不影响匿名占卜。
 - 聊天回复与报告字段共享 1200 字符上限，和入站消息同一尺度。WordPress 客户端如果把
   整份报告拼成一条 assistant 历史消息回传，必须先截断或摘要，否则下一轮会被 422 拒绝。
 - 来源隐藏检测覆盖来源标签、URL 形态和模型常引用的品牌名（Wikipedia 等），任意
@@ -617,13 +649,11 @@ tests/e2e/                       5 个 Playwright spec
    `codex/astral-counsel`、`5637558`、`96a055b` 均已过期，实现工作树
    `C:\Users\Administrator\.codex\worktrees\astral-counsel\命理大师` 只是历史快照，
    不要在那里继续开发。
-3. 先做 `Remaining Work` 第 1 项：把 `verify_id_token()` 换成 Google JWKS 的 RS256
-   校验，按 TDD 先写失败测试（HS256 token 必须被拒），测试全程离线注入密钥对。
-4. 拿到用户提供的 OAuth 凭据后运行 `configure-commerce.sh`（先 dry-run）并完成
-   Task 10.4 的真实登录验收。
-5. 任何领域改动（安全、语言、确定性、来源隔离）都必须先加失败测试再改实现，
+3. 拿到用户提供的 OAuth 凭据后运行 `configure-commerce.sh`（先 dry-run），再完成
+   Task 10.4 的真实登录验收（RS256 校验已就位，不再需要前置改造）。
+4. 任何领域改动（安全、语言、确定性、来源隔离）都必须先加失败测试再改实现，
    并重新跑 Python、PHP 与 Playwright 三套测试。
-6. 收口完成后运行 `openspec verify-change`，再执行 `openspec archive-change`。
+5. 收口完成后运行 `openspec verify-change`，再执行 `openspec archive-change`。
 
 ## Definition of Done
 

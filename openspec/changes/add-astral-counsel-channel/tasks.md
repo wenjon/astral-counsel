@@ -4,9 +4,8 @@
 
 - 当前进度为 `39/39`，全部任务完成；Task 3 在第 44 轮以两名全新只读复审者的
   `CLEAN` 关闭，`openspec validate add-astral-counsel-channel --strict` 通过。
-- 剩余收口工作见 `HANDOFF.md` 的 `Remaining Work`：真实 Google OAuth 凭据、把
-  `verify_id_token()` 由 HS256 换成 Google JWKS 的 RS256，以及配好凭据后的真实站点
-  登录验收。
+- 剩余收口工作见 `HANDOFF.md` 的 `Remaining Work`：真实 Google OAuth 凭据、配好凭据后
+  的真实站点登录验收，以及可选的体验升级。ID token 的 RS256/JWKS 校验已完成（Gate 4）。
 - 当前实现快照、验证证据、风险和剩余工作顺序见 `HANDOFF.md`。
 
 ## 1. 基线与项目骨架

@@ -38,20 +38,47 @@ function lpo_check(bool $condition, string $message): void
     }
 }
 
+$b64url = static function (string $raw): string {
+    return rtrim(strtr(base64_encode($raw), '+/', '-_'), '=');
+};
+
+// A throwaway RSA keypair stands in for Google's signing key; the JWKS is
+// injected so the token exchange test stays offline.
+$lpo_key = openssl_pkey_new([
+    'private_key_bits' => 2048,
+    'private_key_type' => OPENSSL_KEYTYPE_RSA,
+]);
+if ($lpo_key === false) {
+    fwrite(STDERR, "FAIL (RED): openssl cannot create a test key\n");
+    exit(1);
+}
+openssl_pkey_export($lpo_key, $lpo_private_pem);
+$lpo_details = openssl_pkey_get_details($lpo_key);
+$lpo_jwks = ['keys' => [[
+    'kty' => 'RSA',
+    'kid' => 'test-key',
+    'use' => 'sig',
+    'alg' => 'RS256',
+    'n' => $b64url($lpo_details['rsa']['n']),
+    'e' => $b64url($lpo_details['rsa']['e']),
+]]];
+
 $config = [
     'client_id' => 'test-client',
     'client_secret' => 'test-secret',
     'redirect_uri' => 'https://example.test/wp-json/luckplusone/auth/v1/google/callback',
+    'jwks_provider' => static fn (): array => $lpo_jwks,
 ];
 $auth = new LPO_Google_Auth($config);
 
-/** Build a valid HS256 ID token the offline verifier will accept. */
-function lpo_id_token(string $secret, string $sub, string $email): string
+/** Build a Google-shaped RS256 ID token the offline verifier will accept. */
+function lpo_id_token(string $sub, string $email): string
 {
+    global $lpo_private_pem;
     $b64 = static function (array $data): string {
         return rtrim(strtr(base64_encode(wp_json_encode($data)), '+/', '-_'), '=');
     };
-    $header = $b64(['alg' => 'HS256', 'typ' => 'JWT']);
+    $header = $b64(['alg' => 'RS256', 'typ' => 'JWT', 'kid' => 'test-key']);
     $claims = $b64([
         'sub' => $sub,
         'email' => $email,
@@ -60,10 +87,11 @@ function lpo_id_token(string $secret, string $sub, string $email): string
         'aud' => 'test-client',
         'iss' => 'https://accounts.google.com',
         'exp' => time() + 600,
+        'iat' => time(),
     ]);
     $input = $header . '.' . $claims;
-    $sig = rtrim(strtr(base64_encode(hash_hmac('sha256', $input, $secret, true)), '+/', '-_'), '=');
-    return $input . '.' . $sig;
+    openssl_sign($input, $signature, $lpo_private_pem, OPENSSL_ALGO_SHA256);
+    return $input . '.' . rtrim(strtr(base64_encode($signature), '+/', '-_'), '=');
 }
 
 $created_user_id = 0;
@@ -120,7 +148,7 @@ try {
     echo "== complete_login: success ==\n";
     $transport = function (string $url, array $payload) use (&$calls): array {
         $calls[] = ['url' => $url, 'payload' => $payload];
-        return ['status' => 200, 'body' => ['id_token' => lpo_id_token('test-secret', 'google-sub-auth-1', 'person@example.com')]];
+        return ['status' => 200, 'body' => ['id_token' => lpo_id_token('google-sub-auth-1', 'person@example.com')]];
     };
     $calls = [];
     $good = new LPO_Auth_Controller($auth, $config, $transport);
@@ -148,19 +176,23 @@ try {
     lpo_check($bad_result['ok'] === false, 'unverifiable id token fails the login');
 
     echo "== /me via REST server ==\n";
-    wp_set_current_user(0);
-    $controller->register_routes();
-    $response = rest_get_server()->dispatch(new WP_REST_Request('GET', '/luckplusone/auth/v1/me'));
-    $me = $response->get_data();
-    lpo_check($response->get_status() === 200 && is_array($me) && $me['logged_in'] === false,
-        'anonymous /me reports logged_in false');
-    wp_set_current_user($created_user_id);
-    $response2 = rest_get_server()->dispatch(new WP_REST_Request('GET', '/luckplusone/auth/v1/me'));
-    $me2 = $response2->get_data();
-    lpo_check($response2->get_status() === 200 && ($me2['logged_in'] ?? false) === true,
-        'signed-in /me reports logged_in true');
-    lpo_check(!str_contains(wp_json_encode($me2), '@example.com'), 'me payload leaks no email');
-    wp_set_current_user(0);
+    // The REST server only exists inside WordPress; the local offline harness
+    // skips this block and still covers the rest of the contract.
+    if (function_exists('rest_get_server') && class_exists('WP_REST_Request')) {
+        wp_set_current_user(0);
+        $controller->register_routes();
+        $response = rest_get_server()->dispatch(new WP_REST_Request('GET', '/luckplusone/auth/v1/me'));
+        $me = $response->get_data();
+        lpo_check($response->get_status() === 200 && is_array($me) && $me['logged_in'] === false,
+            'anonymous /me reports logged_in false');
+        wp_set_current_user($created_user_id);
+        $response2 = rest_get_server()->dispatch(new WP_REST_Request('GET', '/luckplusone/auth/v1/me'));
+        $me2 = $response2->get_data();
+        lpo_check($response2->get_status() === 200 && ($me2['logged_in'] ?? false) === true,
+            'signed-in /me reports logged_in true');
+        lpo_check(!str_contains(wp_json_encode($me2), '@example.com'), 'me payload leaks no email');
+        wp_set_current_user(0);
+    }
 
 } catch (Throwable $e) {
     echo '  FAIL - unexpected exception: ' . $e->getMessage() . "\n";

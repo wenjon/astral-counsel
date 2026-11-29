@@ -19,7 +19,7 @@ astral-counsel
 - 插件、Google 登录、知识内容、前端、商业权限与部署均已实现
 - 线上 `/astralcounsel/` 与 `/zh/astralcounsel/` 为 `200`；站点其余部分仍为
   `LuckPlusOne is coming soon`
-- 未完成：真实 Google 登录需要用户配置 OAuth 凭据，且 `verify_id_token()` 必须先由
-  HS256 换成 Google JWKS 的 RS256 校验
+- 未完成：真实 Google 登录需要用户配置 OAuth 凭据；ID token 的 RS256/JWKS 校验已完成
+  （见 `HANDOFF.md` 的 Gate 4）
 
 接手前先阅读 `HANDOFF.md`，其中列出当前快照、验证证据与真正剩余的收口工作。

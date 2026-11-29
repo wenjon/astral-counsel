@@ -258,7 +258,7 @@ PHP 或 Nginx 无法保持流，前端使用完整响应并逐字显示，不改
   Playwright 16 passed。
 - 线上站点仍显示 `LuckPlusOne is coming soon`（按要求保留），占卜页
   `/astralcounsel/` 与 `/zh/astralcounsel/` 为 `200`（2026-11-29 由 `/oracle/` 改名）。
-- 真实 Google 登录仍待用户配置 OAuth 凭据；`verify_id_token()` 目前只校验 HS256，
-  配凭据前必须改为 Google JWKS 的 RS256 校验。
+- 真实 Google 登录仍待用户配置 OAuth 凭据；`verify_id_token()` 已完成 Google JWKS 的
+  RS256 验签（2026-11-29，见 `HANDOFF.md` 的 Gate 4）。
 
 完整交接状态、未关闭问题和推荐顺序见 `HANDOFF.md`。
