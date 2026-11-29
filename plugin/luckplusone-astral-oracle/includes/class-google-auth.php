@@ -74,7 +74,9 @@ final class LPO_Google_Auth {
 
     /** The Google consent URL a browser must be redirected to. */
     public function authorize_url(string $state, string $code_challenge): string {
-        return add_query_arg([
+        // RFC 3986 encoding: the scope's spaces become %20, which is what
+        // Google's consent endpoint expects (add_query_arg would not encode).
+        $query = http_build_query([
             'client_id' => $this->client_id,
             'redirect_uri' => $this->redirect_uri,
             'response_type' => 'code',
@@ -82,7 +84,8 @@ final class LPO_Google_Auth {
             'state' => $state,
             'code_challenge' => $code_challenge,
             'code_challenge_method' => 'S256',
-        ], 'https://accounts.google.com/o/oauth2/v2/auth');
+        ], '', '&', PHP_QUERY_RFC3986);
+        return 'https://accounts.google.com/o/oauth2/v2/auth?' . $query;
     }
 
     /**

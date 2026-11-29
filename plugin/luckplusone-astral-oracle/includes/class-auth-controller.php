@@ -37,8 +37,27 @@ final class LPO_Auth_Controller {
         $this->transport = $transport ?? [$this, 'http_transport'];
     }
 
-    /** Register the public auth routes (no nonce: OAuth round-trips cannot carry one). */
+    /** Register every auth route. */
     public function register_routes(): void {
+        $this->register_me_route();
+        $this->register_oauth_routes();
+    }
+
+    /**
+     * Only the identity probe. Registered on every deploy: with Google
+     * unconfigured it still answers so the front-end scripts get a clean
+     * logged_in=false instead of a 404.
+     */
+    public function register_me_route(): void {
+        register_rest_route(self::NS, '/me', [
+            'methods' => WP_REST_Server::READABLE,
+            'callback' => [$this, 'me'],
+            'permission_callback' => '__return_true',
+        ]);
+    }
+
+    /** Only the OAuth round-trip routes. Registered once consent can work. */
+    public function register_oauth_routes(): void {
         register_rest_route(self::NS, '/google/start', [
             'methods' => WP_REST_Server::READABLE,
             'callback' => [$this, 'start'],
@@ -47,11 +66,6 @@ final class LPO_Auth_Controller {
         register_rest_route(self::NS, '/google/callback', [
             'methods' => WP_REST_Server::READABLE,
             'callback' => [$this, 'callback'],
-            'permission_callback' => '__return_true',
-        ]);
-        register_rest_route(self::NS, '/me', [
-            'methods' => WP_REST_Server::READABLE,
-            'callback' => [$this, 'me'],
             'permission_callback' => '__return_true',
         ]);
     }

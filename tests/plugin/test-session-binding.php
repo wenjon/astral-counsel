@@ -99,14 +99,20 @@ try {
     lpo_check(is_wp_error($no_login) && lpo_code($no_login) === 'login_required',
         'associate permission rejects signed-out visitors');
     wp_set_current_user((int) $synthetic_user_id);
+    // WP nonces are user-bound: a nonce minted while signed out does not
+    // validate for the signed-in user. Mint a fresh one for this identity.
+    $signed_nonce = wp_create_nonce('lpo_astral_rest');
     $with_login = $controller->verify_nonce_and_login(
-        lpo_request('/luckplusone/astral/v1/sessions/x/associate', [], $valid_nonce)
+        lpo_request('/luckplusone/astral/v1/sessions/x/associate', [], $signed_nonce)
     );
     lpo_check($with_login === true, 'associate permission accepts the signed-in user');
     $bad_nonce = $controller->verify_nonce_and_login(
         lpo_request('/luckplusone/astral/v1/sessions/x/associate', [], 'nope')
     );
     lpo_check(is_wp_error($bad_nonce), 'associate permission still checks the nonce');
+    lpo_check(is_wp_error($controller->verify_nonce_and_login(
+        lpo_request('/luckplusone/astral/v1/sessions/x/associate', [], $valid_nonce)
+    )), 'nonce minted signed-out is rejected for the signed-in user');
 
     echo "== create_session stamps the user id ==\n";
     $created = $controller->create_session(lpo_request('/luckplusone/astral/v1/sessions', [
@@ -133,8 +139,10 @@ try {
 
     echo "== associate binds the anonymous session ==\n";
     wp_set_current_user((int) $synthetic_user_id);
+    // Direct method calls bypass route attribute matching, so the token must
+    // be set as an explicit param (the REST server would fill it from the URL).
     $assoc = $controller->associate_session(
-        lpo_request('/luckplusone/astral/v1/sessions/' . $anon_token . '/associate', [], $valid_nonce)
+        lpo_request('/luckplusone/astral/v1/sessions/' . $anon_token . '/associate', ['token' => $anon_token], $signed_nonce)
     );
     lpo_check(!is_wp_error($assoc) && (lpo_data($assoc)['associated'] ?? false) === true,
         'associate_session succeeds for the signed-in user');
@@ -144,7 +152,8 @@ try {
 
     echo "== associate rejects unknown tokens ==\n";
     $missing = $controller->associate_session(
-        lpo_request('/luckplusone/astral/v1/sessions/' . str_repeat('e', 64) . '/associate', [], $valid_nonce)
+        lpo_request('/luckplusone/astral/v1/sessions/' . str_repeat('e', 64) . '/associate',
+            ['token' => str_repeat('e', 64)], $signed_nonce)
     );
     lpo_check(lpo_code($missing) === 'session_expired', 'unknown token returns session_expired');
 

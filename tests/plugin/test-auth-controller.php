@@ -83,7 +83,8 @@ try {
     lpo_check(str_contains($consent, 'client_id=test-client'), 'consent URL carries client_id');
     lpo_check(str_contains($consent, 'response_type=code'), 'consent URL uses the code flow');
     lpo_check(str_contains($consent, 'code_challenge_method=S256'), 'consent URL uses S256 PKCE');
-    lpo_check(str_contains($consent, 'openid+email+profile'), 'consent URL requests openid email profile');
+    lpo_check(str_contains($consent, 'openid%20email%20profile') || str_contains($consent, 'openid+email+profile'),
+        'consent URL requests openid email profile');
     lpo_check(str_contains($consent, 'state='), 'consent URL carries a state');
     // The stored state payload must carry the PKCE verifier and the redirect.
     preg_match('/state=([a-f0-9]{48})/', $consent, $m);

@@ -95,13 +95,13 @@ final class LPO_Astral_Plugin {
             'lpo-oracle',
             plugins_url('assets/css/oracle.css', LPO_PLUGIN_FILE),
             [],
-            '0.1.0'
+            '0.2.0'
         );
         wp_enqueue_script(
             'lpo-oracle',
             plugins_url('assets/js/oracle.js', LPO_PLUGIN_FILE),
             [],
-            '0.1.0',
+            '0.2.0',
             true
         );
         wp_set_script_translations('lpo-oracle', 'luckplusone-astral-oracle', dirname(LPO_PLUGIN_FILE) . '/languages');
@@ -113,7 +113,7 @@ final class LPO_Astral_Plugin {
             'lpo-knowledge-mode',
             plugins_url('assets/js/knowledge-mode.js', LPO_PLUGIN_FILE),
             [],
-            '0.1.0',
+            '0.2.0',
             true
         );
         wp_enqueue_script('lpo-knowledge-mode');
@@ -127,23 +127,26 @@ final class LPO_Astral_Plugin {
     private function boot_identity(): void {
         $client_id = $this->config('google_client_id');
         $client_secret = $this->config('google_client_secret');
-        if ($client_id !== '' && $client_secret !== '') {
-            $auth = new LPO_Google_Auth([
-                'client_id' => $client_id,
-                'client_secret' => $client_secret,
-                'redirect_uri' => home_url('/wp-json/luckplusone/auth/v1/google/callback'),
-            ]);
-            $auth->remove_password_forms();
 
-            // Wire the OAuth round-trip: start redirects to Google consent,
-            // callback exchanges the code and logs the user in, /me exposes
-            // the safe identity payload to the front-end scripts.
-            $auth_controller = new LPO_Auth_Controller($auth, [
-                'client_id' => $client_id,
-                'client_secret' => $client_secret,
-                'redirect_uri' => home_url('/wp-json/luckplusone/auth/v1/google/callback'),
-            ]);
-            add_action('rest_api_init', [$auth_controller, 'register_routes']);
+        // The identity probe is always available; the OAuth round-trip and the
+        // Google-only shop forms only activate with a complete client, so a
+        // half-configured deploy keeps the stock behaviour instead of breaking
+        // sign-in for everyone.
+        $auth = new LPO_Google_Auth([
+            'client_id' => $client_id,
+            'client_secret' => $client_secret,
+            'redirect_uri' => home_url('/wp-json/luckplusone/auth/v1/google/callback'),
+        ]);
+        $auth_controller = new LPO_Auth_Controller($auth, [
+            'client_id' => $client_id,
+            'client_secret' => $client_secret,
+            'redirect_uri' => home_url('/wp-json/luckplusone/auth/v1/google/callback'),
+        ]);
+        add_action('rest_api_init', [$auth_controller, 'register_me_route']);
+
+        if ($client_id !== '' && $client_secret !== '') {
+            $auth->remove_password_forms();
+            add_action('rest_api_init', [$auth_controller, 'register_oauth_routes']);
 
             // Only with a complete OAuth client does the shop switch to
             // Google-only checkout and comments; the gate is inert otherwise.
