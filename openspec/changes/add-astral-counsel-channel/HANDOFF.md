@@ -478,6 +478,42 @@ kid 未触发重取等），随后转 GREEN。
 - 测试必须继续离线：注入本地生成的 RSA 密钥对、固定 JWKS 与注入式 HTTP transport，
   禁止在测试里访问 Google。
 
+#### 主机复跑（尚未执行：本机 SSH 凭据已失效）
+
+用户已授权在主机上复跑这两个契约测试（测试自建的临时用户会在 `finally` 里删除）。
+阻塞点：`tools.md` 记录的私钥 `E:\Users\Administrator\Downloads\ssh-key-2026-10-04.key`、
+`D:\tmp\.oracle_cred`/`.oracle_password`、`C:\Python313\python.exe`（paramiko）在本机均
+已不存在；`ssh -o BatchMode=yes ubuntu@144.24.21.154` 返回
+`Permission denied (publickey,password)`。恢复任一凭据后按下面顺序执行：
+
+```bash
+HOST=ubuntu@144.24.21.154
+SITE=/srv/www/luckplusone
+PLUGIN=$SITE/wp-content/plugins/luckplusone-astral-oracle
+STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+
+# 1. 先确认主机 PHP 有 openssl（否则 RS256 不可用，登录会全部失败关闭）
+ssh $HOST "php -m | grep -x openssl"
+
+# 2. 备份线上文件，再装仓库里的新版本
+scp plugin/luckplusone-astral-oracle/includes/class-google-auth.php $HOST:/tmp/
+ssh $HOST "sudo cp -a $PLUGIN/includes/class-google-auth.php /tmp/class-google-auth.php.$STAMP.bak \
+  && sudo install -m 644 -o www-data -g www-data /tmp/class-google-auth.php \
+     $PLUGIN/includes/class-google-auth.php"
+
+# 3. 跑两个契约测试
+scp tests/plugin/test-google-auth.php tests/plugin/test-auth-controller.php $HOST:/tmp/
+ssh $HOST "wp eval-file /tmp/test-google-auth.php --path=$SITE \
+  && wp eval-file /tmp/test-auth-controller.php --path=$SITE"
+
+# 4. 任一项失败就回滚
+ssh $HOST "sudo install -m 644 -o www-data -g www-data \
+  /tmp/class-google-auth.php.$STAMP.bak $PLUGIN/includes/class-google-auth.php"
+```
+
+注意：主机上的 `test-auth-controller.php` 会执行 `/me` 的 REST 段落（本机离线桩跳过），
+所以主机结果覆盖更多路径。测试会留下 `/tmp/test-*.php` 与 `.bak` 文件，收尾时删除。
+
 ## Remaining Work
 
 `tasks.md` 的 39 项已全部勾选；以下是关闭本 change 前真正剩余的收口工作。
