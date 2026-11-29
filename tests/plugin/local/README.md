@@ -23,5 +23,10 @@ Rules of the road:
 - Sections that need `rest_get_server()` skip themselves when it is missing
   (`test-auth-controller.php`'s `/me` block), so the same file still runs in
   both places.
+- Do not reach top-level variables through `global` in a test file: this
+  harness `require`s the file at global scope, but `wp eval-file` evaluates it
+  inside a method, where those variables are locals. (This bit the RS256 test
+  once: it passed here and failed on the host.) Shared fixtures belong in a
+  function static instead.
 - Never add plugin logic here. If a test needs a WordPress function the shim
   lacks, add the smallest faithful stand-in, not a pretend-success stub.

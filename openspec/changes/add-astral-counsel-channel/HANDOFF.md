@@ -172,8 +172,8 @@ Host：PHP 12 个测试文件全绿、Playwright E2E 16/16、FastAPI health ok�
 ```
 
 上表的主机 PHP 结果来自 RS256 改造之前。改造后（2026-11-29）本机离线桩
-`test-google-auth.php` 44 项、`test-auth-controller.php` 24 项全绿；**主机复跑尚未执行**，
-因为测试会创建并删除一个临时用户，属于要授权的写操作。
+`test-google-auth.php` 44 项、`test-auth-controller.php` 24 项全绿，随后已在主机复跑并全绿
+（44 项 / 24 项，EXIT=0，见 Gate 4 的“主机复跑”）。
 
 ### Task 10 验证（Oracle 主机，真实部署）
 
@@ -262,7 +262,7 @@ Tavily 来源通过主机 `~/.hermes/skills/tavily-search/tavily.py search` 获�
 
 ```text
 test-google-auth.php：改动前 24 项全绿（state/PKCE/ID token/用户映射/me 不泄露）；
-  2026-11-29 换成 RS256/JWKS 后为 44 项，本机离线桩全绿，主机复跑待授权
+  2026-11-29 换成 RS256/JWKS 后为 44 项，本机离线桩与主机（wp eval-file）均全绿
 test-admin-entry.php：12 项全绿（隐藏路径/robots 无 token/限频/nonce）
 test-session-association.php：7 项全绿（关联/坏 token/表单隐藏）
 全量 5 个 PHP 测试：全部 OK；astral_sessions row_count=0；测试用户已删除
@@ -478,13 +478,35 @@ kid 未触发重取等），随后转 GREEN。
 - 测试必须继续离线：注入本地生成的 RSA 密钥对、固定 JWKS 与注入式 HTTP transport，
   禁止在测试里访问 Google。
 
-#### 主机复跑（尚未执行：本机 SSH 凭据已失效）
+#### 主机复跑（已完成，2026-11-29 23:31–23:36 UTC+8）
 
-用户已授权在主机上复跑这两个契约测试（测试自建的临时用户会在 `finally` 里删除）。
-阻塞点：`tools.md` 记录的私钥 `E:\Users\Administrator\Downloads\ssh-key-2026-10-04.key`、
-`D:\tmp\.oracle_cred`/`.oracle_password`、`C:\Python313\python.exe`（paramiko）在本机均
-已不存在；`ssh -o BatchMode=yes ubuntu@144.24.21.154` 返回
-`Permission denied (publickey,password)`。恢复任一凭据后按下面顺序执行：
+结果（Oracle 主机，真实 WordPress 7.1.5 / PHP 8.3.6，`php -m` 确认有 openssl）：
+
+```text
+新文件：17603 字节，php -l 无语法错误；旧文件备份 /tmp/class-google-auth.php.20261129T153041Z.bak
+wp eval-file /tmp/test-google-auth.php      -> 44 项全 ok，EXIT=0（测试用户 19 已删除）
+wp eval-file /tmp/test-auth-controller.php  -> 24 项全 ok，EXIT=0（测试用户 20 已删除）
+wp eval-file /tmp/test-session-association.php -> 7 项全 ok，EXIT=0
+站点：/astralcounsel/ 200、/zh/astralcounsel/ 200
+状态：wp plugin list -> active；users=1；wp_astral_sessions row_count=0；无 debug.log
+```
+
+过程中发现并修掉一个**测试自身**的缺陷：`wp eval-file` 会把文件 eval 在一个方法作用域内，
+顶层变量不是全局变量，所以 `test-auth-controller.php` 里用 `global $lpo_private_pem` 拿不到
+密钥，主机首跑报 `openssl_sign(): Supplied key param cannot be coerced into a private key`
+并连带 5 项失败。改成函数 `static` 持钥（`lpo_test_keypair()`）后主机复跑全绿。这条经验
+已写进 `tests/plugin/local/README.md`：测试文件里不要用 `global` 取顶层变量。
+
+注意：主机上的 `test-auth-controller.php` 会执行 `/me` 的 REST 段落（本机离线桩跳过），
+所以主机结果覆盖更多路径。
+
+另有一条与代码无关的运维发现：`tools.md` 记录的 SSH 主机密钥指纹
+`SHA256:add7157b…` 与实测不符。实测两个 IP（144.24.21.154 与 129.146.163.7）返回同一个
+`ssh-ed25519` 密钥 `SHA256:rdcVe4EhZt29qH9eUUTozXdIzdw0cSuzh1lgJJN+lfM`，且主机名
+`instance-20261004-2115`、WordPress 路径、插件文件、站点状态都与记录一致，判断是记录过期
+或主机密钥被重建过一次，已在 `tools.md` 里更正。若用户确认主机密钥未变更过，需要再查一次。
+
+复跑命令（换新证据时按此顺序执行）：
 
 ```bash
 HOST=ubuntu@144.24.21.154

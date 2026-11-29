@@ -38,43 +38,58 @@ function lpo_check(bool $condition, string $message): void
     }
 }
 
-$b64url = static function (string $raw): string {
-    return rtrim(strtr(base64_encode($raw), '+/', '-_'), '=');
-};
-
-// A throwaway RSA keypair stands in for Google's signing key; the JWKS is
-// injected so the token exchange test stays offline.
-$lpo_key = openssl_pkey_new([
-    'private_key_bits' => 2048,
-    'private_key_type' => OPENSSL_KEYTYPE_RSA,
-]);
-if ($lpo_key === false) {
-    fwrite(STDERR, "FAIL (RED): openssl cannot create a test key\n");
-    exit(1);
+/**
+ * One throwaway RSA keypair stands in for Google's signing key; the JWKS is
+ * injected so the token exchange test stays offline. It lives in a function
+ * static because `wp eval-file` evaluates this file inside a method, so a
+ * top-level variable is not reachable through `global`.
+ *
+ * @return array{pem:string, jwk:array<string,string>}
+ */
+function lpo_test_keypair(): array
+{
+    static $pair = null;
+    if ($pair === null) {
+        $key = openssl_pkey_new([
+            'private_key_bits' => 2048,
+            'private_key_type' => OPENSSL_KEYTYPE_RSA,
+        ]);
+        if ($key === false) {
+            fwrite(STDERR, "FAIL (RED): openssl cannot create a test key\n");
+            exit(1);
+        }
+        openssl_pkey_export($key, $private_pem);
+        $details = openssl_pkey_get_details($key);
+        $b64url = static function (string $raw): string {
+            return rtrim(strtr(base64_encode($raw), '+/', '-_'), '=');
+        };
+        $pair = [
+            'pem' => $private_pem,
+            'jwk' => [
+                'kty' => 'RSA',
+                'kid' => 'test-key',
+                'use' => 'sig',
+                'alg' => 'RS256',
+                'n' => $b64url($details['rsa']['n']),
+                'e' => $b64url($details['rsa']['e']),
+            ],
+        ];
+    }
+    return $pair;
 }
-openssl_pkey_export($lpo_key, $lpo_private_pem);
-$lpo_details = openssl_pkey_get_details($lpo_key);
-$lpo_jwks = ['keys' => [[
-    'kty' => 'RSA',
-    'kid' => 'test-key',
-    'use' => 'sig',
-    'alg' => 'RS256',
-    'n' => $b64url($lpo_details['rsa']['n']),
-    'e' => $b64url($lpo_details['rsa']['e']),
-]]];
 
 $config = [
     'client_id' => 'test-client',
     'client_secret' => 'test-secret',
     'redirect_uri' => 'https://example.test/wp-json/luckplusone/auth/v1/google/callback',
-    'jwks_provider' => static fn (): array => $lpo_jwks,
+    'jwks_provider' => static fn (): array => ['keys' => [lpo_test_keypair()['jwk']]],
 ];
 $auth = new LPO_Google_Auth($config);
 
 /** Build a Google-shaped RS256 ID token the offline verifier will accept. */
 function lpo_id_token(string $sub, string $email): string
 {
-    global $lpo_private_pem;
+    $private_pem = lpo_test_keypair()['pem'];
     $b64 = static function (array $data): string {
         return rtrim(strtr(base64_encode(wp_json_encode($data)), '+/', '-_'), '=');
     };
@@ -90,7 +105,7 @@ function lpo_id_token(string $sub, string $email): string
         'iat' => time(),
     ]);
     $input = $header . '.' . $claims;
-    openssl_sign($input, $signature, $lpo_private_pem, OPENSSL_ALGO_SHA256);
+    openssl_sign($input, $signature, $private_pem, OPENSSL_ALGO_SHA256);
     return $input . '.' . rtrim(strtr(base64_encode($signature), '+/', '-_'), '=');
 }
 
