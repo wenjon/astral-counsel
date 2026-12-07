@@ -3,11 +3,12 @@
 ## Context
 
 LuckPlusOne 当前是 WordPress 7.1.5，使用 GeneratePress 3.6.1，已启用
-WooCommerce、Polylang、Jetpack 和 WP Super Cache。站点目前只有默认文章、商城
+WooCommerce、Polylang 和 WP Super Cache。站点目前只有默认文章、商城
 基础页面和空导航，没有既有 Astral Counsel 实现。
 
-Oracle 主机可运行 Python、PHP-FPM、Nginx 和 Codex CLI。Codex 当前使用
-OpenRouter 的 `dots-studio/dots-3-note-preview:free`。服务器还具备
+Oracle 主机可运行 Python、PHP-FPM、Nginx 和 Codex CLI。模型 mandate 原为
+OpenRouter 的 `dots-studio/dots-3-note-preview:free`，该模型于 2026-11 被 OpenRouter
+永久下架（404），已显式更新为 `liquid/lfm-3-1.7b:free`（见 HANDOFF Gate 4）。服务器还具备
 `tavily-search` 技能和可用 API Key。完整设计约束见
 `docs/superpowers/specs/2026-11-23-astral-oracle-design.md`，行为契约见本 change
 的四个 capability specs。
@@ -56,7 +57,7 @@ HTTP 而不是 `codex exec`，原因是响应延迟更低、输出契约更稳�
 
 ```text
 OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
-OPENROUTER_MODEL=dots-studio/dots-3-note-preview:free
+OPENROUTER_MODEL=liquid/lfm-3-1.7b:free
 OPENROUTER_API_KEY=<protected>
 ```
 
@@ -135,26 +136,35 @@ plugin/luckplusone-astral-oracle/
     class-rest-controller.php
     class-session-repository.php
     class-google-auth.php
+    class-auth-controller.php
     class-admin-entry.php
+    class-commerce-gate.php
     class-knowledge-notes.php
+    class-knowledge-panel.php
     class-localization.php
   assets/
     css/oracle.css
     js/oracle.js
+    js/knowledge-mode.js
     images/astral-counsel.webp
+    templates/myaccount-google-login.php
   languages/
     luckplusone-astral-oracle.pot
     luckplusone-astral-oracle-zh_CN.po
+    luckplusone-astral-oracle-zh_CN.mo
 
 services/astral-oracle/
   pyproject.toml
   app/main.py
   app/settings.py
   app/chart.py
+  app/chart_terms.py
   app/geocoder.py
   app/model.py
   app/prompts.py
   app/schemas.py
+  app/policy.py
+  app/{safety,determinism,language}_data.py
   tests/
 
 tests/plugin/
@@ -180,14 +190,18 @@ deploy/
 
 ```text
 POST /wp-json/luckplusone/astral/v1/sessions
+GET  /wp-json/luckplusone/astral/v1/sessions/{token}
 POST /wp-json/luckplusone/astral/v1/places
 POST /wp-json/luckplusone/astral/v1/sessions/{token}/messages
 POST /wp-json/luckplusone/astral/v1/sessions/{token}/reading
-GET  /wp-json/luckplusone/astral/v1/me
+POST /wp-json/luckplusone/astral/v1/sessions/{token}/associate
+GET  /wp-json/luckplusone/auth/v1/me
 GET  /wp-json/luckplusone/auth/v1/google/start
 GET  /wp-json/luckplusone/auth/v1/google/callback
-POST /wp-json/luckplusone/auth/v1/logout
 ```
+
+注：`POST /logout` 在早期设计中列出但未实现；当前无登出路由，用户通过 WordPress
+默认机制或会话过期退出。
 
 内部 FastAPI：
 

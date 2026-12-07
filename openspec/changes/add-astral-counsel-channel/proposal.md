@@ -48,5 +48,5 @@ LuckPlusOne 目前只有 WordPress 默认内容和 WooCommerce 商店，缺少�
 - 修改 Polylang 页面与导航、WooCommerce 结账和评论设置。
 - 新增 Google OAuth 配置与受保护服务器凭据。
 - 新增 Nginx 登录路径保护、限频和私密管理员入口。
-- 使用 OpenRouter 模型 `dots-studio/dots-3-note-preview:free`。
+- 使用 OpenRouter 模型 `liquid/lfm-3-1.7b:free`（原 `dots-studio/dots-3-note-preview:free` 已被 OpenRouter 下架，见 HANDOFF Gate 4）。
 - 新增 Python、WordPress 和浏览器端到端测试。

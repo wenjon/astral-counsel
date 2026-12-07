@@ -10,12 +10,11 @@
 
 - 仓库：`D:\github\命理大师`
 - 分支：`main`（本地领先 `origin/main`，远端仍停在旧的 `5637558`）
-- 当前 HEAD：`9ab3e38`（`refactor(astral-oracle): always-on /me probe, RFC3986 scope
-  encoding, asset bump 0.2.0`）
+- 当前 HEAD：`0a86212`（`chore: ignore the agent scratch dir and the local research output`）
 - OpenSpec 进度：`39/39`，**全部完成**
 - 模型 mandate：`liquid/lfm-3-1.7b:free`（原 dots-studio 模型已被 OpenRouter 下架，见 Task 10 验证段）
-- 工作树：本轮文档对齐提交后 clean；`.tmp/`、`.workbuddy/`、`output/`、`.venv-astral/`
-  与 `.local-backup-20261128-161949/` 为本地未跟踪目录
+- 工作树：clean；`.tmp/`、`.venv-astral/` 与 `.local-backup-20261128-161949/` 为本地未跟踪目录
+  （`.workbuddy/` 和 `output/` 已由 `.gitignore` 覆盖）
 - 规划状态：proposal、四个 capability specs、design、tasks 均已存在
 - Task 1：完成
 - Task 2：完成
@@ -162,7 +161,7 @@ Task 3 **已完成**，`tasks.md` 3.1-3.4 保持 `[x]`。
 
 ## Current Verification
 
-### 2026-11-29 复核（本机，`main` @ `9ab3e38`）
+### 2026-11-29 复核（本机，`main` @ `0a86212`）
 
 ```text
 openspec validate add-astral-counsel-channel --strict   -> Change '...' is valid（CLI 1.15.0）
@@ -708,8 +707,8 @@ tests/e2e/                       5 个 Playwright spec
 
 1. 阅读 `proposal.md`、`design.md`、四个 specs、`tasks.md` 与本文档的
    `Remaining Work`。
-2. 确认 HEAD 与分支：当前为 `main` @ `9ab3e38`；早期文档写过的
-   `codex/astral-counsel`、`5637558`、`96a055b` 均已过期，实现工作树
+2. 确认 HEAD 与分支：当前为 `main` @ `0a86212`；早期文档写过的
+   `codex/astral-counsel`、`5637558`、`96a055b`、`9ab3e38` 均已过期，实现工作树
    `C:\Users\Administrator\.codex\worktrees\astral-counsel\命理大师` 只是历史快照，
    不要在那里继续开发。
 3. 拿到用户提供的 OAuth 凭据后运行 `configure-commerce.sh`（先 dry-run），再完成
