@@ -196,12 +196,13 @@ POST /wp-json/luckplusone/astral/v1/sessions/{token}/messages
 POST /wp-json/luckplusone/astral/v1/sessions/{token}/reading
 POST /wp-json/luckplusone/astral/v1/sessions/{token}/associate
 GET  /wp-json/luckplusone/auth/v1/me
+POST /wp-json/luckplusone/auth/v1/logout
 GET  /wp-json/luckplusone/auth/v1/google/start
 GET  /wp-json/luckplusone/auth/v1/google/callback
 ```
 
-注：`POST /logout` 在早期设计中列出但未实现；当前无登出路由，用户通过 WordPress
-默认机制或会话过期退出。
+注：`POST /logout` 已于 2026-12-07 实现（TDD，本地 shim + 主机 `wp eval-file` 双绿）：
+需要有效 REST nonce（action `lpo_auth_logout`），销毁当前登录会话；匿名调用为无操作。
 
 内部 FastAPI：
 

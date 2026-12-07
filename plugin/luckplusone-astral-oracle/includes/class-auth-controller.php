@@ -40,6 +40,7 @@ final class LPO_Auth_Controller {
     /** Register every auth route. */
     public function register_routes(): void {
         $this->register_me_route();
+        $this->register_logout_route();
         $this->register_oauth_routes();
     }
 
@@ -54,6 +55,35 @@ final class LPO_Auth_Controller {
             'callback' => [$this, 'me'],
             'permission_callback' => '__return_true',
         ]);
+    }
+
+    /**
+     * POST /logout — the signed-in user ends their session. The REST nonce
+     * keeps a stray cross-site request from ending someone else's session.
+     */
+    public function register_logout_route(): void {
+        register_rest_route(self::NS, '/logout', [
+            'methods' => WP_REST_Server::CREATABLE,
+            'callback' => [$this, 'logout'],
+            'permission_callback' => '__return_true',
+        ]);
+    }
+
+    /** End the current session. Anonymous callers are a no-op, not an error. */
+    public function logout($request) {
+        $params = is_object($request) && method_exists($request, 'get_params')
+            ? (array) $request->get_params()
+            : (array) $request;
+
+        if (!wp_verify_nonce($params['_wpnonce'] ?? '', 'lpo_auth_logout')) {
+            return new WP_Error('invalid_nonce', 'Invalid nonce.');
+        }
+
+        if (is_user_logged_in()) {
+            wp_logout();
+        }
+
+        return rest_ensure_response(['logged_out' => true]);
     }
 
     /** Only the OAuth round-trip routes. Registered once consent can work. */

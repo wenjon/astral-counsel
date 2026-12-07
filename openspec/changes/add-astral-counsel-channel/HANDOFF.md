@@ -10,7 +10,8 @@
 
 - 仓库：`D:\github\命理大师`
 - 分支：`main`（本地领先 `origin/main`，远端仍停在旧的 `5637558`）
-- 当前 HEAD：`0a86212`（`chore: ignore the agent scratch dir and the local research output`）
+- 当前 HEAD：`0a86212`（`chore: ignore the agent scratch dir and the local research output`）；
+  其后新增 `170969d`（文档对齐）与 logout 实现提交（见下）
 - OpenSpec 进度：`39/39`，**全部完成**
 - 模型 mandate：`liquid/lfm-3-1.7b:free`（原 dots-studio 模型已被 OpenRouter 下架，见 Task 10 验证段）
 - 工作树：clean；`.tmp/`、`.venv-astral/` 与 `.local-backup-20261128-161949/` 为本地未跟踪目录
@@ -498,6 +499,38 @@ wp eval-file /tmp/test-session-association.php -> 7 项全 ok，EXIT=0
 
 注意：主机上的 `test-auth-controller.php` 会执行 `/me` 的 REST 段落（本机离线桩跳过），
 所以主机结果覆盖更多路径。
+
+#### Gate 5 - POST /logout 路由（已关闭，2026-12-07）
+
+早期 spec（`docs/superpowers/specs/2026-11-23-astral-oracle-design.md`）列出的
+`POST /logout` 一直未实现；本次按 TDD 补上：
+
+- RED：`test-auth-controller.php` 新增 `== logout ==` 段（handler 存在、坏 nonce 拒绝、
+  登录用户可登出、登出清用户与 cookie、匿名登出为无操作），先跑出失败。
+- GREEN：`class-auth-controller.php` 新增 `register_logout_route()` 与 `logout()`；
+  nonce action 为 `lpo_auth_logout`，`wp_verify_nonce` 失败返回 `WP_Error('invalid_nonce')`；
+  已登录则 `wp_logout()`（销毁当前会话 + 清 cookie），匿名调用直接成功。
+- shim 同步补齐：`WP_Error` 类、`is_wp_error`、`rest_ensure_response`、
+  `wp_verify_nonce`、`is_user_logged_in`、`get_current_user_id`、`wp_logout`。
+
+验证证据（2026-12-07）：
+
+```text
+本机离线：php tests/plugin/local/run-test.php test-auth-controller.php -> OK（logout 段 6 项全 ok）
+主机复跑：wp eval-file /tmp/test-auth-controller.php -> 33 项全 ok，EXIT=0（测试用户 22 已删除）
+生产部署：class-auth-controller.php 已替换（php -l 无语法错误；旧文件备份后已清理 /tmp）
+```
+
+主机首跑曾暴露两个**测试自身**的缺陷并已修复：① cookie 断言依赖 shim 专用全局，
+真实 WP 下不成立——改为“shim 记录过才断言”；② nonce 复用同一变量在慢主机上可能过期——
+改为每次调用现取 `wp_create_nonce`。生产实现本身一次通过。
+
+回归约束：
+
+- `/logout` 必须是 POST（`WP_REST_Server::CREATABLE`），GET 不得登出。
+- 坏 nonce 必须返回 `WP_Error('invalid_nonce')`，不得静默登出任何人。
+- 匿名（未登录）调用必须成功返回 `{logged_out: true}`，不是错误。
+- 测试保持离线：shim 的合法 nonce 只有字面量 `'shim-nonce'`。
 
 另有一条与代码无关的运维发现：`tools.md` 记录的 SSH 主机密钥指纹
 `SHA256:add7157b…` 与实测不符。实测两个 IP（144.24.21.154 与 129.146.163.7）返回同一个

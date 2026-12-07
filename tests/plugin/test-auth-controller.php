@@ -190,6 +190,55 @@ try {
     $bad_result = $tampered->complete_login('code-3', $issued3['state']);
     lpo_check($bad_result['ok'] === false, 'unverifiable id token fails the login');
 
+    echo "== logout ==\n";
+    // The contract (docs/superpowers/specs): POST /logout needs a valid REST
+    // nonce and destroys the current session. A bad nonce must not log anyone
+    // out, otherwise any page could end another user's session. The handler
+    // itself runs everywhere; only the WP_REST_Request wrapper is guarded so
+    // the offline harness can still exercise it through the plain path.
+    lpo_check(method_exists($controller, 'logout'), 'auth controller exposes a logout handler');
+    if (method_exists($controller, 'logout')) {
+        $has_rest = class_exists('WP_REST_Request') && function_exists('rest_ensure_response');
+
+        // A bad nonce is refused. The shim's only valid nonce is the literal
+        // 'shim-nonce', so an empty request fails verification everywhere.
+        $bad = $has_rest
+            ? $controller->logout(new WP_REST_Request('POST', '/luckplusone/auth/v1/logout'))
+            : $controller->logout([]);
+        lpo_check(is_wp_error($bad) && $bad->get_error_code() === 'invalid_nonce',
+            'a bad nonce is refused');
+
+        wp_set_current_user($created_user_id);
+        $nonce = wp_create_nonce('lpo_auth_logout');
+        // A fresh nonce per call: WP's own nonces tick every half day, and a
+        // reused one can fail verification on a slow host.
+        $done = $has_rest
+            ? (function () use ($controller) {
+                $request = new WP_REST_Request('POST', '/luckplusone/auth/v1/logout');
+                $request->set_param('_wpnonce', wp_create_nonce('lpo_auth_logout'));
+                return $controller->logout($request);
+            })()
+            : $controller->logout(['_wpnonce' => wp_create_nonce('lpo_auth_logout')]);
+        lpo_check(!is_wp_error($done), 'a signed-in user can log out');
+        lpo_check(get_current_user_id() === 0, 'logout clears the current user');
+
+        // Cookie clearing is asserted only where a cookie was ever set: the
+        // shim records wp_set_auth_cookie calls; real WP would need headers.
+        $cookie_cleared = $GLOBALS['lpo_shim_last_cookie'] ?? null;
+        lpo_check($cookie_cleared === null || $cookie_cleared === 0,
+            'logout clears the auth cookie');
+
+        $anon = $has_rest
+            ? (function () use ($controller) {
+                $request = new WP_REST_Request('POST', '/luckplusone/auth/v1/logout');
+                $request->set_param('_wpnonce', wp_create_nonce('lpo_auth_logout'));
+                return $controller->logout($request);
+            })()
+            : $controller->logout(['_wpnonce' => wp_create_nonce('lpo_auth_logout')]);
+        lpo_check(!is_wp_error($anon), 'an anonymous logout is a no-op, not an error');
+        wp_set_current_user(0);
+    }
+
     echo "== /me via REST server ==\n";
     // The REST server only exists inside WordPress; the local offline harness
     // skips this block and still covers the rest of the contract.

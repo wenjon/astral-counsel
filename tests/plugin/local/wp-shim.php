@@ -59,9 +59,36 @@ function wp_salt($scheme = 'auth')
     return 'lpo-shim-salt-' . $scheme;
 }
 
+class WP_Error
+{
+    private $code;
+    private $message;
+
+    public function __construct($code = '', $message = '')
+    {
+        $this->code = $code;
+        $this->message = $message;
+    }
+
+    public function get_error_code()
+    {
+        return $this->code;
+    }
+
+    public function get_error_message()
+    {
+        return $this->message;
+    }
+}
+
 function is_wp_error($thing)
 {
-    return false;
+    return $thing instanceof WP_Error;
+}
+
+function rest_ensure_response($data)
+{
+    return $data;
 }
 
 function is_email($email)
@@ -114,6 +141,27 @@ function wp_parse_url($url, $component = -1)
 function wp_create_nonce($action = -1)
 {
     return 'shim-nonce';
+}
+
+function wp_verify_nonce($nonce, $action = -1)
+{
+    return is_string($nonce) && $nonce === 'shim-nonce' ? 1 : false;
+}
+
+function is_user_logged_in()
+{
+    return (int) ($GLOBALS['lpo_shim_current_user'] ?? 0) > 0;
+}
+
+function get_current_user_id()
+{
+    return (int) ($GLOBALS['lpo_shim_current_user'] ?? 0);
+}
+
+function wp_logout()
+{
+    $GLOBALS['lpo_shim_last_cookie'] = 0;
+    wp_set_current_user(0);
 }
 
 function wp_set_current_user($user_id)
